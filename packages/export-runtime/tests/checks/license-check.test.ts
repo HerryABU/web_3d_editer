@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkExportLicenses, createExportFiles, formatLicenseViolations } from '../../src/index.ts';
+import { checkExportLicenses, createExportFiles, formatLicenseViolations } from '../../src/node.ts';
 
 test('acceptance 9: injected GPL dependency blocks export and reports its path', () => {
   const root = mkdtempSync(join(tmpdir(), 'web3d-license-'));

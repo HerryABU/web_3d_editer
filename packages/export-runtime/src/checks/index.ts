@@ -1,1 +1,1 @@
-export * from './license-check.ts';
+export * from './browser-license-check.ts';

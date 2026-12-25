@@ -1,2 +1,1 @@
-export * from './checks/index.ts';
-export * from './export/index.ts';
+export * from './checks/browser-license-check.ts';
