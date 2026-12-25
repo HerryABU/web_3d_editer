@@ -27,3 +27,13 @@ test('builds sandboxed iframe document with engine import map', () => {
   assert.match(doc.html, /console\.log\("ok"\)/);
   assert.ok(doc.lineOffset > 5);
 });
+
+test('injects optional overlay markup after the render canvas and keeps error lines aligned', () => {
+  const plain = buildPreviewHtml('threejs', 'console.log(1);');
+  assert.doesNotMatch(plain.html, /id="studio-overlay"/);
+  const overlay = '<div id="studio-overlay">\n  <span>HUD</span>\n</div>';
+  const doc = buildPreviewHtml('threejs', 'console.log(1);', overlay);
+  assert.match(doc.html, /<canvas id="render-canvas"><\/canvas>\n<div id="studio-overlay">\n  <span>HUD<\/span>\n<\/div>\n<script>/);
+  assert.match(doc.html, /"three":"\/vendor\/three\.mjs"/);
+  assert.equal(doc.lineOffset, plain.lineOffset + 2);
+});

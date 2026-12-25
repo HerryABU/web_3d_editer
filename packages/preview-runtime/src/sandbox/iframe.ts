@@ -10,7 +10,7 @@ function escapeClosingScript(code: string): string {
   return code.replace(/<\/script/gi, '<\\/script');
 }
 
-export function buildPreviewHtml(engine: EngineId, compiledJs: string): PreviewDocument {
+export function buildPreviewHtml(engine: EngineId, compiledJs: string, overlayHtml = ''): PreviewDocument {
   const importMap = JSON.stringify({ imports: importMapForEngine(engine) });
   const prefix = `<!doctype html>
 <html>
@@ -24,6 +24,7 @@ export function buildPreviewHtml(engine: EngineId, compiledJs: string): PreviewD
 </head>
 <body>
 <canvas id="render-canvas"></canvas>
+${overlayHtml}
 <script>
   window.addEventListener('error', (event) => {
     parent.postMessage({ type: 'preview-error', message: event.message, stack: event.error && event.error.stack || '' }, '*');
