@@ -1,0 +1,109 @@
+import {
+  modeDescriptor,
+  type BlockType, type GameLevelConfig, type PageDocument, type PageKind, type ProjectDocument, type TextBlock,
+} from '@web3d/project-model';
+import { allowedPageKinds, pageKindLabel } from '../pages/page-kinds.ts';
+import { AddBlockBar } from './AddBlockBar.tsx';
+import { BlockEditor } from './BlockEditor.tsx';
+import { LevelConfigEditor } from './LevelConfigEditor.tsx';
+
+export interface PageEditorPanelProps {
+  project: ProjectDocument;
+  page: PageDocument | null;
+  pageIndex: number;
+  selectedBlockId: string | null;
+  onSelectPage: (id: string) => void;
+  onUpdatePage: (patch: Partial<Pick<PageDocument, 'title' | 'subtitle' | 'kind'>>) => void;
+  onUpdateLevel: (patch: Partial<GameLevelConfig>) => void;
+  onSelectBlock: (id: string) => void;
+  onAddBlock: (type: BlockType) => void;
+  onUpdateBlock: (blockId: string, patch: Partial<TextBlock>) => void;
+  onMoveBlock: (blockId: string, direction: -1 | 1) => void;
+  onRemoveBlock: (blockId: string) => void;
+}
+
+/** 中间「页面编辑」视图：像 PPT / Word 一样在纸面上直接编辑标题与文本块。 */
+export function PageEditorPanel(props: PageEditorPanelProps) {
+  const { project, page } = props;
+  const total = project.pages.length;
+  const mode = modeDescriptor(project.mode);
+  if (!page) {
+    return (
+      <section className="page-editor">
+        <div className="inspector-empty">当前模式还没有{mode.pageNoun}，请在左侧内容面板新建。</div>
+      </section>
+    );
+  }
+  const kinds = allowedPageKinds(project.mode);
+  const prevPage = project.pages[props.pageIndex - 1];
+  const nextPage = project.pages[props.pageIndex + 1];
+
+  return (
+    <section className="page-editor">
+      <div className="page-editor-toolbar">
+        <span className="viewport-badge">页面编辑 · {mode.pageNoun} {String(props.pageIndex + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}</span>
+        <button disabled={!prevPage} onClick={() => prevPage && props.onSelectPage(prevPage.id)}>← 上一页</button>
+        <button disabled={!nextPage} onClick={() => nextPage && props.onSelectPage(nextPage.id)}>下一页 →</button>
+        <span className="pe-hint">像编辑幻灯片 / Word 一样：直接点击文字修改，用「+」添加段落、要点、数据卡或按钮</span>
+      </div>
+      <div className="page-editor-stage">
+        <article className={`pe-sheet pe-mode-${project.mode}`}>
+          <div className="pe-sheet-head">
+            <span className="pe-kind">{mode.pageNoun} · {pageKindLabel(page.kind)}</span>
+            {kinds.length > 1 && (
+              <select
+                className="pe-kind-select"
+                value={page.kind}
+                aria-label="页面类型"
+                onChange={(e) => props.onUpdatePage({ kind: e.target.value as PageKind })}
+              >
+                {kinds.map((kind) => (
+                  <option key={kind} value={kind}>{pageKindLabel(kind)}</option>
+                ))}
+              </select>
+            )}
+          </div>
+          <input
+            className="pe-title-input"
+            value={page.title}
+            placeholder="点击输入页面标题"
+            aria-label="页面标题"
+            onChange={(e) => props.onUpdatePage({ title: e.target.value })}
+          />
+          <input
+            className="pe-subtitle-input"
+            value={page.subtitle}
+            placeholder="副标题 / 一句话说明（可选）"
+            aria-label="页面副标题"
+            onChange={(e) => props.onUpdatePage({ subtitle: e.target.value })}
+          />
+          {page.kind === 'level' && page.level && (
+            <div className="pe-level-box">
+              <LevelConfigEditor level={page.level} onChange={props.onUpdateLevel} />
+            </div>
+          )}
+          <div className="pe-blocks">
+            {page.blocks.map((block, index) => (
+              <BlockEditor
+                key={block.id}
+                block={block}
+                selected={props.selectedBlockId === block.id}
+                pages={project.pages}
+                index={index}
+                total={page.blocks.length}
+                onSelect={() => props.onSelectBlock(block.id)}
+                onChange={(patch) => props.onUpdateBlock(block.id, patch)}
+                onMove={(direction) => props.onMoveBlock(block.id, direction)}
+                onRemove={() => props.onRemoveBlock(block.id)}
+              />
+            ))}
+            {page.blocks.length === 0 && (
+              <div className="pe-empty">这一页还没有内容。点击下方按钮添加标题、段落、要点列表、提示框、数据卡或按钮。</div>
+            )}
+          </div>
+          <AddBlockBar onAdd={props.onAddBlock} />
+        </article>
+      </div>
+    </section>
+  );
+}

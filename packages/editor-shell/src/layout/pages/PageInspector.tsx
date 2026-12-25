@@ -4,6 +4,7 @@ import {
 } from '@web3d/project-model';
 import { LevelConfigEditor } from '../page-editor/LevelConfigEditor.tsx';
 import { BlockOutline } from './BlockOutline.tsx';
+import { allowedPageKinds } from './page-kinds.ts';
 
 export interface PageInspectorProps {
   page: PageDocument | null;
@@ -22,19 +23,13 @@ export interface PageInspectorProps {
   onOpenEditor: () => void;
 }
 
-function allowedKinds(mode: ProjectMode): PageKind[] {
-  if (mode === 'game') return ['level'];
-  if (mode === 'demo') return ['demo'];
-  return ['slide', 'doc'];
-}
-
 /** 右侧「页面」页签：页面元信息、关卡参数、文本块大纲。 */
 export function PageInspector(props: PageInspectorProps) {
   const { page, mode } = props;
   if (!page) {
     return <div className="inspector-empty">{modeDescriptor(mode).pageNoun}尚未创建，请在左侧内容面板新建。</div>;
   }
-  const kinds = allowedKinds(mode);
+  const kinds = allowedPageKinds(mode);
   return (
     <div className="inspector-body page-inspector">
       <div className="inspector-section">

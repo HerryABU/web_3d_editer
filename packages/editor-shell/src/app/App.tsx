@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { checkBrowserExportLicenses } from '@web3d/export-runtime';
 import { buildPreviewHtml, compileGeneratedCode } from '@web3d/preview-runtime';
-import { coerceProject, modeDescriptor, pageKindForMode, type BlockType, type GameLevelConfig, type PageDocument } from '@web3d/project-model';
+import { coerceProject, modeDescriptor, pageKindForMode, type BlockType, type GameLevelConfig, type PageDocument, type TextBlock } from '@web3d/project-model';
 import { createSceneExportManifest } from '@web3d/scene-codegen';
 import {
   addEntity, defaultComponent, removeEntity, renameEntity, reparentEntity, setComponent,
@@ -14,6 +14,7 @@ import { BlueprintPanel } from '../layout/BlueprintPanel.tsx';
 import { HierarchyPanel } from '../layout/HierarchyPanel.tsx';
 import { AssetsPanel, type PrefabSpec } from '../layout/AssetsPanel.tsx';
 import { InspectorPanel } from '../layout/inspector/InspectorPanel.tsx';
+import { PageEditorPanel } from '../layout/page-editor/PageEditorPanel.tsx';
 import { PagesPanel } from '../layout/pages/PagesPanel.tsx';
 import { PageInspector } from '../layout/pages/PageInspector.tsx';
 import { TopBar } from '../layout/TopBar.tsx';
@@ -53,6 +54,7 @@ export function App() {
   const activeBlueprint = state.selectedBlueprintId ? scene.blueprints[state.selectedBlueprintId] || null : null;
   const selectedPage = project.pages.find((page) => page.id === state.selectedPageId) || project.pages[0] || null;
   const selectedPageIndex = selectedPage ? project.pages.findIndex((page) => page.id === selectedPage.id) : -1;
+  const showViewport = state.centerView === 'viewport' || state.playing;
   const versions = useMemo(() => Object.fromEntries(
     licenses.dependencies
       .filter((d) => ['three', '@babylonjs/core', 'playcanvas', '@dimforge/rapier3d-compat', '@babylonjs/havok'].includes(d.name))
@@ -152,6 +154,9 @@ export function App() {
     onAddBlock: (blockType: BlockType) => {
       if (selectedPage) dispatch({ type: 'add-block', pageId: selectedPage.id, blockType, afterBlockId: state.selectedBlockId });
     },
+    onUpdateBlock: (blockId: string, patch: Partial<TextBlock>) => {
+      if (selectedPage) dispatch({ type: 'update-block', pageId: selectedPage.id, blockId, patch });
+    },
     onMoveBlock: (blockId: string, direction: -1 | 1) => {
       if (selectedPage) dispatch({ type: 'move-block', pageId: selectedPage.id, blockId, direction });
     },
@@ -244,23 +249,45 @@ export function App() {
           )}
         </aside>
         <div className="center-column">
-          <ViewportPanel
-            engine={scene.engine}
-            scene={scene}
-            selectedEntityId={state.selectedEntityId}
-            gizmoMode={state.gizmoMode}
-            projection={state.projection}
-            wireframe={state.wireframe}
-            playing={state.playing}
-            previewHtml={state.previewHtml}
-            focusRequest={focusTick}
-            onSelect={(id) => dispatch({ type: 'select-entity', id })}
-            onTransform={(id, transform: TransformComponent) => commit(setComponent(scene, id, 'transform', transform), '变换对象', true)}
-            onGizmo={(gizmo) => dispatch({ type: 'set-gizmo', mode: gizmo })}
-            onProjection={(view) => dispatch({ type: 'set-projection', view })}
-            onToggleWireframe={() => dispatch({ type: 'toggle-wireframe' })}
-            onFocus={() => setFocusTick((n) => n + 1)}
-          />
+          <div className="center-tabs">
+            <button className={state.centerView === 'viewport' && !state.playing ? 'active' : ''} onClick={() => dispatch({ type: 'set-center-view', view: 'viewport' })}>3D 视口</button>
+            <button className={state.centerView === 'pages' && !state.playing ? 'active' : ''} onClick={() => dispatch({ type: 'set-center-view', view: 'pages' })}>页面编辑 · {mode.pageNoun}</button>
+            <span className="center-tab-hint">场景树 / 3D 编辑与 Office 式页面文本编辑可随时切换</span>
+          </div>
+          {showViewport ? (
+            <ViewportPanel
+              engine={scene.engine}
+              scene={scene}
+              selectedEntityId={state.selectedEntityId}
+              gizmoMode={state.gizmoMode}
+              projection={state.projection}
+              wireframe={state.wireframe}
+              playing={state.playing}
+              previewHtml={state.previewHtml}
+              focusRequest={focusTick}
+              onSelect={(id) => dispatch({ type: 'select-entity', id })}
+              onTransform={(id, transform: TransformComponent) => commit(setComponent(scene, id, 'transform', transform), '变换对象', true)}
+              onGizmo={(gizmo) => dispatch({ type: 'set-gizmo', mode: gizmo })}
+              onProjection={(view) => dispatch({ type: 'set-projection', view })}
+              onToggleWireframe={() => dispatch({ type: 'toggle-wireframe' })}
+              onFocus={() => setFocusTick((n) => n + 1)}
+            />
+          ) : (
+            <PageEditorPanel
+              project={project}
+              page={selectedPage}
+              pageIndex={selectedPageIndex}
+              selectedBlockId={selectedPage && state.selectedBlockId ? state.selectedBlockId : null}
+              onSelectPage={(id) => dispatch({ type: 'select-page', id })}
+              onUpdatePage={pageActions.onUpdatePage}
+              onUpdateLevel={pageActions.onUpdateLevel}
+              onSelectBlock={(id) => pageActions.onSelectBlock(id)}
+              onAddBlock={pageActions.onAddBlock}
+              onUpdateBlock={pageActions.onUpdateBlock}
+              onMoveBlock={pageActions.onMoveBlock}
+              onRemoveBlock={pageActions.onRemoveBlock}
+            />
+          )}
           <BottomPanel
             tab={state.bottomTab}
             result={result}

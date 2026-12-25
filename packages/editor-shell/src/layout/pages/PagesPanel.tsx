@@ -1,13 +1,10 @@
 import {
-  GAME_GOAL_LABELS, PAGE_KIND_CATALOG, modeDescriptor,
+  GAME_GOAL_LABELS, modeDescriptor,
   type PageDocument, type PageKind, type ProjectMode,
 } from '@web3d/project-model';
+import { pageKindLabel } from './page-kinds.ts';
 
 const KIND_ICON: Record<PageKind, string> = { slide: '▤', doc: '❐', demo: '◈', level: '🎮' };
-
-export function pageKindLabel(kind: PageKind): string {
-  return PAGE_KIND_CATALOG.find((item) => item.kind === kind)?.label || kind;
-}
 
 export interface PagesPanelProps {
   pages: PageDocument[];

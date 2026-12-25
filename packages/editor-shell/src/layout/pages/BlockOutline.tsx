@@ -1,4 +1,5 @@
 import { BLOCK_CATALOG, blockSummary, type BlockType, type TextBlock } from '@web3d/project-model';
+import { AddBlockBar } from '../page-editor/AddBlockBar.tsx';
 
 export interface BlockOutlineProps {
   blocks: TextBlock[];
@@ -13,18 +14,7 @@ export interface BlockOutlineProps {
 export function BlockOutline(props: BlockOutlineProps) {
   return (
     <div className="block-outline">
-      <div className="block-add-row">
-        {BLOCK_CATALOG.map((entry) => (
-          <button
-            key={entry.type}
-            className="chip-button"
-            title={entry.summary}
-            onClick={() => props.onAddBlock(entry.type)}
-          >
-            + {entry.label}
-          </button>
-        ))}
-      </div>
+      <AddBlockBar onAdd={props.onAddBlock} />
       {props.blocks.length === 0 && <div className="outline-empty">该页面还没有文本块，点击上方按钮添加。</div>}
       {props.blocks.map((block, index) => (
         <div
