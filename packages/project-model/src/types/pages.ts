@@ -54,6 +54,18 @@ export function pageKindForMode(mode: ProjectMode): PageKind {
   }
 }
 
+export const GAME_GOAL_LABELS: Record<GameGoal, string> = {
+  collect: '收集能量',
+  reach: '抵达信标',
+  survive: '限时生存',
+};
+
+export function describeLevelGoal(level: GameLevelConfig): string {
+  if (level.goal === 'collect') return `收集 ${level.targetCount} 个能量核心`;
+  if (level.goal === 'reach') return `依次抵达 ${level.targetCount} 座信标`;
+  return `在危险体中存活 ${level.targetCount} 秒`;
+}
+
 export function defaultLevelConfig(index = 0): GameLevelConfig {
   return {
     goal: 'collect',

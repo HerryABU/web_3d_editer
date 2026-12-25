@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDefaultScene } from '@web3d/scene-model';
 import {
-  PROJECT_MODE_CATALOG, UI_FRAMEWORK_CATALOG,
-  createModePages, createProject, withFramework, withMode, withName, withScene,
+  GAME_GOAL_LABELS, PROJECT_MODE_CATALOG, UI_FRAMEWORK_CATALOG,
+  createModePages, createProject, describeLevelGoal, withFramework, withMode, withName, withScene,
 } from '../../src/index.ts';
 
 test('mode catalog exposes four project modes', () => {
@@ -31,6 +31,9 @@ test('game preset is multi-level with collect / reach / survive goals', () => {
   assert.deepEqual(pages.map((p) => p.level?.goal), ['collect', 'reach', 'survive']);
   assert.deepEqual(pages.map((p) => p.level?.targetCount), [6, 3, 30]);
   assert.ok(pages.every((p) => p.level && p.level.playerSpeed > 0 && p.level.spawnRadius > 0));
+  assert.deepEqual(pages.map((p) => GAME_GOAL_LABELS[p.level!.goal]), ['收集能量', '抵达信标', '限时生存']);
+  assert.equal(describeLevelGoal(pages[0].level!), '收集 6 个能量核心');
+  assert.equal(describeLevelGoal(pages[2].level!), '在危险体中存活 30 秒');
 });
 
 test('document preset behaves like simple slides with text blocks', () => {
