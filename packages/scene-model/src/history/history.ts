@@ -1,17 +1,17 @@
 import type { SceneDocument } from '../types/index.ts';
 
-export interface HistoryState {
-  past: SceneDocument[];
-  present: SceneDocument;
-  future: SceneDocument[];
+export interface HistoryState<T = SceneDocument> {
+  past: T[];
+  present: T;
+  future: T[];
   label: string;
 }
 
-export function createHistory(scene: SceneDocument): HistoryState {
-  return { past: [], present: scene, future: [], label: '初始状态' };
+export function createHistory<T>(present: T): HistoryState<T> {
+  return { past: [], present, future: [], label: '初始状态' };
 }
 
-export function commitHistory(state: HistoryState, next: SceneDocument, label: string, limit = 80): HistoryState {
+export function commitHistory<T>(state: HistoryState<T>, next: T, label: string, limit = 80): HistoryState<T> {
   if (next === state.present) return state;
   return {
     past: [...state.past, state.present].slice(-limit),
@@ -21,7 +21,7 @@ export function commitHistory(state: HistoryState, next: SceneDocument, label: s
   };
 }
 
-export function undoHistory(state: HistoryState): HistoryState {
+export function undoHistory<T>(state: HistoryState<T>): HistoryState<T> {
   if (!state.past.length) return state;
   const previous = state.past[state.past.length - 1];
   return {
@@ -32,7 +32,7 @@ export function undoHistory(state: HistoryState): HistoryState {
   };
 }
 
-export function redoHistory(state: HistoryState): HistoryState {
+export function redoHistory<T>(state: HistoryState<T>): HistoryState<T> {
   if (!state.future.length) return state;
   const next = state.future[0];
   return {
