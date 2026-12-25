@@ -155,6 +155,7 @@ function renderHud(snapshot: GameSnapshot): void {
 
 const game = createGame(canvas, {
   onUpdate: (snapshot: GameSnapshot) => {
+    if (snapshot.status === 'idle') return;
     if (snapshot.status === 'won' || snapshot.status === 'lost') {
       const won = snapshot.status === 'won';
       setText('gv-result-title', won ? '关卡完成' : '挑战失败');

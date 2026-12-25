@@ -85,6 +85,11 @@ test('game preview entry is valid TypeScript and matches the overlay element ids
   }
   assert.match(source, /'render-canvas'/, 'entry expects the sandbox canvas id');
   assert.doesNotMatch(overlay, /render-canvas/, 'canvas is provided by buildPreviewHtml, not the overlay');
+  assert.match(source, /if \(snapshot\.status === 'idle'\) return;/, 'idle frames must keep the level-select screen visible');
+  assert.ok(
+    source.indexOf("snapshot.status === 'idle'") < source.indexOf("show('hud')"),
+    'idle guard must run before the HUD is shown',
+  );
   assert.match(source, /import \{ createGame \} from '\.\/game\/runtime'/);
   assert.match(source, /game\.startLevel\(index\)/);
   assert.match(source, /action === 'exit'[\s\S]*?game\.stop\(\)/);
