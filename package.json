@@ -9,9 +9,9 @@
   "scripts": {
     "dev": "npm run build:vendor && npm run dev -w @web3d/editor-shell",
     "build": "npm run build:vendor && npm run build -w @web3d/editor-shell && npm run build -w @web3d/circuit-module",
-    "build:vendor": "node scripts/build-vendor.mjs",
+    "build:vendor": "node scripts/build/build-vendor.mjs",
     "start": "npm run dev",
-    "test": "tsx --test packages/*/tests/*.test.ts tests/*.test.ts",
+    "test": "node --import tsx --test \"packages/*/tests/**/*.test.ts\" \"tests/**/*.test.ts\"",
     "check:licenses": "node scripts/checks/check-licenses.mjs",
     "check:dependencies": "node scripts/checks/check-dependencies.mjs",
     "check": "npm run check:licenses && npm run check:dependencies && npm test && npm run build",
