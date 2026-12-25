@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 1,
+  "whitelist": [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "zlib",
+    "ISC"
+  ],
+  "blacklist": [
+    "GPL-2.0",
+    "GPL-3.0",
+    "AGPL-3.0",
+    "LGPL-2.1",
+    "LGPL-3.0",
+    "MPL-2.0",
+    "SSPL-1.0"
+  ],
+  "generatedFrom": "package.json + packages/*/package.json",
+  "dependencies": [
+    {
+      "name": "@babylonjs/core",
+      "version": "9.40.0",
+      "license": "Apache-2.0",
+      "path": "node_modules\\@babylonjs\\core",
+      "declaredVersion": "9.40.0",
+      "from": "package.json"
+    },
+    {
+      "name": "@babylonjs/havok",
+      "version": "1.3.14",
+      "license": "MIT",
+      "path": "node_modules\\@babylonjs\\havok",
+      "declaredVersion": "1.3.14",
+      "from": "package.json"
+    },
+    {
+      "name": "@dimforge/rapier3d-compat",
+      "version": "0.21.0",
+      "license": "Apache-2.0",
+      "path": "node_modules\\@dimforge\\rapier3d-compat",
+      "declaredVersion": "0.21.0",
+      "from": "package.json"
+    },
+    {
+      "name": "@spice-ts/core",
+      "version": "0.3.0",
+      "license": "MIT",
+      "path": "node_modules\\@spice-ts\\core",
+      "declaredVersion": "0.3.0",
+      "from": "packages\\circuit-module\\package.json"
+    },
+    {
+      "name": "@types/node",
+      "version": "22.18.6",
+      "license": "MIT",
+      "path": "node_modules\\@types\\node",
+      "declaredVersion": "22.18.6",
+      "from": "package.json"
+    },
+    {
+      "name": "@types/react",
+      "version": "19.2.7",
+      "license": "MIT",
+      "path": "node_modules\\@types\\react",
+      "declaredVersion": "19.2.7",
+      "from": "package.json"
+    },
+    {
+      "name": "@types/react-dom",
+      "version": "19.2.3",
+      "license": "MIT",
+      "path": "node_modules\\@types\\react-dom",
+      "declaredVersion": "19.2.3",
+      "from": "package.json"
+    },
+    {
+      "name": "@types/three",
+      "version": "0.188.0",
+      "license": "MIT",
+      "path": "node_modules\\@types\\three",
+      "declaredVersion": "0.188.0",
+      "from": "package.json"
+    },
+    {
+      "name": "@vitejs/plugin-react",
+      "version": "5.1.1",
+      "license": "MIT",
+      "path": "node_modules\\@vitejs\\plugin-react",
+      "declaredVersion": "5.1.1",
+      "from": "package.json"
+    },
+    {
+      "name": "algebrite",
+      "version": "1.4.0",
+      "license": "MIT",
+      "path": "node_modules\\algebrite",
+      "declaredVersion": "1.4.0",
+      "from": "package.json"
+    },
+    {
+      "name": "esbuild-wasm",
+      "version": "0.28.2",
+      "license": "MIT",
+      "path": "node_modules\\esbuild-wasm",
+      "declaredVersion": "0.28.2",
+      "from": "package.json"
+    },
+    {
+      "name": "playcanvas",
+      "version": "2.25.0",
+      "license": "MIT",
+      "path": "node_modules\\playcanvas",
+      "declaredVersion": "2.25.0",
+      "from": "package.json"
+    },
+    {
+      "name": "prettier",
+      "version": "3.10.3",
+      "license": "MIT",
+      "path": "node_modules\\prettier",
+      "declaredVersion": "3.10.3",
+      "from": "package.json"
+    },
+    {
+      "name": "react",
+      "version": "19.3.1",
+      "license": "MIT",
+      "path": "node_modules\\react",
+      "declaredVersion": "19.3.1",
+      "from": "package.json"
+    },
+    {
+      "name": "react-dom",
+      "version": "19.3.1",
+      "license": "MIT",
+      "path": "node_modules\\react-dom",
+      "declaredVersion": "19.3.1",
+      "from": "package.json"
+    },
+    {
+      "name": "three",
+      "version": "0.188.0",
+      "license": "MIT",
+      "path": "node_modules\\three",
+      "declaredVersion": "0.188.0",
+      "from": "package.json"
+    },
+    {
+      "name": "tsx",
+      "version": "4.20.6",
+      "license": "MIT",
+      "path": "node_modules\\tsx",
+      "declaredVersion": "4.20.6",
+      "from": "package.json"
+    },
+    {
+      "name": "typescript",
+      "version": "5.9.3",
+      "license": "Apache-2.0",
+      "path": "node_modules\\typescript",
+      "declaredVersion": "5.9.3",
+      "from": "package.json"
+    },
+    {
+      "name": "vite",
+      "version": "7.1.12",
+      "license": "MIT",
+      "path": "node_modules\\vite",
+      "declaredVersion": "7.1.12",
+      "from": "package.json"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "name": "@web3d/editor-shell",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173"
+  },
+  "dependencies": {
+    "@web3d/codegen-core": "0.1.0",
+    "@web3d/codegen-templates": "0.1.0",
+    "@web3d/export-runtime": "0.1.0",
+    "@web3d/graph-model": "0.1.0",
+    "@web3d/preview-runtime": "0.1.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "5.1.1",
+    "vite": "7.1.12"
+  }
+}

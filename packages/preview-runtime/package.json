@@ -1,0 +1,17 @@
+{
+  "name": "@web3d/preview-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@web3d/codegen-core": "0.1.0",
+    "@web3d/codegen-templates": "0.1.0",
+    "@web3d/export-runtime": "0.1.0",
+    "esbuild-wasm": "0.28.2"
+  }
+}

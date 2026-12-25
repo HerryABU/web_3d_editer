@@ -1,0 +1,42 @@
+{
+  "name": "web-3d-editor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run build:vendor && npm run dev -w @web3d/editor-shell",
+    "build": "npm run build:vendor && npm run build -w @web3d/editor-shell && npm run build -w @web3d/circuit-module",
+    "build:vendor": "node scripts/build-vendor.mjs",
+    "start": "npm run dev",
+    "test": "tsx --test packages/*/tests/*.test.ts tests/*.test.ts",
+    "check:licenses": "node scripts/checks/check-licenses.mjs",
+    "check:dependencies": "node scripts/checks/check-dependencies.mjs",
+    "check": "npm run check:licenses && npm run check:dependencies && npm test && npm run build",
+    "licenses:refresh": "node scripts/checks/check-licenses.mjs --write"
+  },
+  "dependencies": {
+    "@babylonjs/core": "9.40.0",
+    "@babylonjs/havok": "1.3.14",
+    "@dimforge/rapier3d-compat": "0.21.0",
+    "algebrite": "1.4.0",
+    "esbuild-wasm": "0.28.2",
+    "playcanvas": "2.25.0",
+    "prettier": "3.10.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.18.6",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "@types/three": "0.188.0",
+    "@vitejs/plugin-react": "5.1.1",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3",
+    "vite": "7.1.12"
+  }
+}
