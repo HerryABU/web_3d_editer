@@ -21,6 +21,8 @@ export interface PageInspectorProps {
   onAddBlock: (type: BlockType) => void;
   onMoveBlock: (id: string, direction: -1 | 1) => void;
   onRemoveBlock: (id: string) => void;
+  onDuplicateBlock: (id: string) => void;
+  onReorderBlock: (id: string, toIndex: number) => void;
   onDuplicatePage: () => void;
   onRemovePage: () => void;
   onOpenEditor: () => void;
@@ -80,6 +82,8 @@ export function PageInspector(props: PageInspectorProps) {
           onAddBlock={props.onAddBlock}
           onMoveBlock={props.onMoveBlock}
           onRemoveBlock={props.onRemoveBlock}
+          onDuplicateBlock={props.onDuplicateBlock}
+          onReorderBlock={props.onReorderBlock}
         />
       </div>
       <div className="inspector-section page-inspector-actions">

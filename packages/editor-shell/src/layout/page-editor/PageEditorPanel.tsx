@@ -4,6 +4,7 @@ import {
   type SlideLayoutDescriptor, type TextBlock,
 } from '@web3d/project-model';
 import { allowedPageKinds, pageKindLabel } from '../pages/page-kinds.ts';
+import { useListDrag } from '../use-list-drag.ts';
 import { AddBlockBar } from './AddBlockBar.tsx';
 import { BlockEditor } from './BlockEditor.tsx';
 import { LayoutBar } from './LayoutBar.tsx';
@@ -23,11 +24,15 @@ export interface PageEditorPanelProps {
   onUpdateBlock: (blockId: string, patch: Partial<TextBlock>) => void;
   onMoveBlock: (blockId: string, direction: -1 | 1) => void;
   onRemoveBlock: (blockId: string) => void;
+  onDuplicateBlock: (blockId: string) => void;
+  onReorderBlock: (blockId: string, toIndex: number) => void;
 }
 
-/** 中间「页面编辑」视图：像 PPT / Word 一样在纸面上直接编辑标题与文本块。 */
+/** 中间「页面编辑」视图：像 PPT / Word 一样在纸面上直接编辑标题与文本块，支持拖拽排序与一键版式。 */
 export function PageEditorPanel(props: PageEditorPanelProps) {
   const { project, page } = props;
+  const blockIds = page ? page.blocks.map((block) => block.id) : [];
+  const drag = useListDrag(blockIds, props.onReorderBlock);
   const total = project.pages.length;
   const mode = modeDescriptor(project.mode);
   if (!page) {
@@ -47,7 +52,7 @@ export function PageEditorPanel(props: PageEditorPanelProps) {
         <span className="viewport-badge">页面编辑 · {mode.pageNoun} {String(props.pageIndex + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}</span>
         <button disabled={!prevPage} onClick={() => prevPage && props.onSelectPage(prevPage.id)}>← 上一页</button>
         <button disabled={!nextPage} onClick={() => nextPage && props.onSelectPage(nextPage.id)}>下一页 →</button>
-        <span className="pe-hint">像编辑幻灯片 / Word 一样：直接点击文字修改，用「+」添加段落、要点、数据卡或按钮</span>
+        <span className="pe-hint">像编辑幻灯片 / Word 一样：直接点击文字修改，拖拽左侧「⋮⋮」调整块顺序，Ctrl+D 复制选中块</span>
       </div>
       <LayoutBar page={page} onApply={props.onApplyLayout} />
       <div className="page-editor-stage">
@@ -95,10 +100,17 @@ export function PageEditorPanel(props: PageEditorPanelProps) {
                 pages={project.pages}
                 index={index}
                 total={page.blocks.length}
+                dragging={drag.draggingId === block.id}
+                dropPosition={drag.dropHint && drag.dropHint.id === block.id ? drag.dropHint.position : null}
                 onSelect={() => props.onSelectBlock(block.id)}
                 onChange={(patch) => props.onUpdateBlock(block.id, patch)}
                 onMove={(direction) => props.onMoveBlock(block.id, direction)}
                 onRemove={() => props.onRemoveBlock(block.id)}
+                onDuplicate={() => props.onDuplicateBlock(block.id)}
+                onDragStart={drag.startDrag(block.id)}
+                onDragEnd={drag.endDrag}
+                onDragOver={drag.dragOver(block.id)}
+                onDrop={drag.drop(block.id)}
               />
             ))}
             {page.blocks.length === 0 && (

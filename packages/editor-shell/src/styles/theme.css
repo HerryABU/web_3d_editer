@@ -296,3 +296,21 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .pe-layout-current { margin-left: auto; color: var(--muted); font-size: 10px; white-space: nowrap; }
 .pe-layout-inspector .pe-layout-bar { background: transparent; border-bottom: none; padding: 0; }
 .pe-layout-inspector .pe-layout-current { display: none; }
+/* 拖拽排序：页面列表 / 文本块 / 大纲共用的拖拽手柄与落点指示线 */
+.drag-handle { color: var(--muted); font-size: 10px; letter-spacing: -1px; cursor: grab; flex: 0 0 auto; user-select: none; padding: 0 2px; opacity: 0.55; }
+.drag-handle:hover { opacity: 1; color: var(--accent); }
+.drag-handle:active { cursor: grabbing; }
+.page-row, .pe-block, .outline-row { position: relative; }
+.page-row.dragging, .pe-block.dragging, .outline-row.dragging { opacity: 0.4; }
+.page-row.drop-before::before, .page-row.drop-after::after,
+.pe-block.drop-before::before, .pe-block.drop-after::after,
+.outline-row.drop-before::before, .outline-row.drop-after::after {
+  content: ''; position: absolute; left: 4px; right: 4px; height: 2px; border-radius: 2px;
+  background: var(--accent); box-shadow: 0 0 6px rgba(76, 141, 255, 0.8); pointer-events: none; z-index: 3;
+}
+.page-row.drop-before::before, .pe-block.drop-before::before, .outline-row.drop-before::before { top: -2px; }
+.page-row.drop-after::after, .pe-block.drop-after::after, .outline-row.drop-after::after { bottom: -2px; }
+.pe-drag-handle { color: #70809c; font-size: 12px; letter-spacing: -1px; cursor: grab; padding: 0 3px; user-select: none; border-radius: 3px; }
+.pe-drag-handle:hover { color: #2563eb; background: #e3ecfb; }
+.pe-drag-handle:active { cursor: grabbing; }
+.page-row .drag-handle, .outline-row .drag-handle { display: inline-block; }

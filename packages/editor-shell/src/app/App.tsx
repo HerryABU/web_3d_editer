@@ -92,6 +92,20 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  const selectedPageIdForKeys = selectedPage?.id || null;
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey && event.key.toLowerCase() === 'd')) return;
+      const target = event.target as HTMLElement;
+      if (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA') return;
+      if (!selectedPageIdForKeys || !state.selectedBlockId) return;
+      event.preventDefault();
+      dispatch({ type: 'duplicate-block', pageId: selectedPageIdForKeys, blockId: state.selectedBlockId });
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedPageIdForKeys, state.selectedBlockId]);
+
   useEffect(() => {
     if (!state.playing) return;
     let cancelled = false;
@@ -203,6 +217,12 @@ export function App() {
     onRemoveBlock: (blockId: string) => {
       if (selectedPage) dispatch({ type: 'remove-block', pageId: selectedPage.id, blockId });
     },
+    onDuplicateBlock: (blockId: string) => {
+      if (selectedPage) dispatch({ type: 'duplicate-block', pageId: selectedPage.id, blockId });
+    },
+    onReorderBlock: (blockId: string, toIndex: number) => {
+      if (selectedPage) dispatch({ type: 'reorder-block', pageId: selectedPage.id, blockId, toIndex });
+    },
   };
 
   const rightTabs: { id: WorkspaceRightTab; label: string }[] = [
@@ -282,6 +302,7 @@ export function App() {
               onDuplicate={(id) => dispatch({ type: 'duplicate-page', pageId: id })}
               onRemove={(id) => dispatch({ type: 'remove-page', pageId: id })}
               onMove={(id, direction) => dispatch({ type: 'move-page', pageId: id, direction })}
+              onReorder={(id, toIndex) => dispatch({ type: 'reorder-page', pageId: id, toIndex })}
             />
           )}
         </aside>
@@ -324,6 +345,8 @@ export function App() {
               onUpdateBlock={pageActions.onUpdateBlock}
               onMoveBlock={pageActions.onMoveBlock}
               onRemoveBlock={pageActions.onRemoveBlock}
+              onDuplicateBlock={pageActions.onDuplicateBlock}
+              onReorderBlock={pageActions.onReorderBlock}
             />
           )}
           <BottomPanel
@@ -379,6 +402,8 @@ export function App() {
               onAddBlock={pageActions.onAddBlock}
               onMoveBlock={pageActions.onMoveBlock}
               onRemoveBlock={pageActions.onRemoveBlock}
+              onDuplicateBlock={pageActions.onDuplicateBlock}
+              onReorderBlock={pageActions.onReorderBlock}
               onDuplicatePage={() => { if (selectedPage) dispatch({ type: 'duplicate-page', pageId: selectedPage.id }); }}
               onRemovePage={() => { if (selectedPage) dispatch({ type: 'remove-page', pageId: selectedPage.id }); }}
               onOpenEditor={() => dispatch({ type: 'set-center-view', view: 'pages' })}

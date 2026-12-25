@@ -2,6 +2,7 @@ import {
   GAME_GOAL_LABELS, modeDescriptor,
   type PageDocument, type PageKind, type ProjectMode,
 } from '@web3d/project-model';
+import { useListDrag } from '../use-list-drag.ts';
 import { pageKindLabel } from './page-kinds.ts';
 
 const KIND_ICON: Record<PageKind, string> = { slide: '▤', doc: '❐', demo: '◈', level: '🎮' };
@@ -15,11 +16,13 @@ export interface PagesPanelProps {
   onDuplicate: (id: string) => void;
   onRemove: (id: string) => void;
   onMove: (id: string, direction: -1 | 1) => void;
+  onReorder: (id: string, toIndex: number) => void;
 }
 
-/** 左侧「内容」页签：按模式列出页面 / 关卡 / 幻灯片，支持新建、复制、排序、删除。 */
+/** 左侧「内容」页签：按模式列出页面 / 关卡 / 幻灯片，支持新建、复制、拖拽排序、删除。 */
 export function PagesPanel(props: PagesPanelProps) {
   const noun = modeDescriptor(props.mode).pageNoun;
+  const drag = useListDrag(props.pages.map((page) => page.id), props.onReorder);
   return (
     <section className="panel pages-panel">
       <div className="panel-heading">
@@ -30,10 +33,12 @@ export function PagesPanel(props: PagesPanelProps) {
         {props.pages.map((page, index) => (
           <div
             key={page.id}
-            className={`page-row ${props.selectedPageId === page.id ? 'selected' : ''}`}
+            className={`page-row ${props.selectedPageId === page.id ? 'selected' : ''} ${drag.draggingId === page.id ? 'dragging' : ''} ${drag.dropClassOf(page.id)}`}
             onClick={() => props.onSelect(page.id)}
-            title={page.subtitle || page.title}
+            title={`${page.subtitle || page.title}（可拖拽调整顺序）`}
+            {...drag.draggableProps(page.id)}
           >
+            <span className="drag-handle" aria-hidden="true">⋮⋮</span>
             <span className="page-index">{String(index + 1).padStart(2, '0')}</span>
             <span className="page-icon">{KIND_ICON[page.kind] || '▤'}</span>
             <div className="page-text">
@@ -52,7 +57,7 @@ export function PagesPanel(props: PagesPanelProps) {
           </div>
         ))}
       </div>
-      <div className="pages-hint">点击页面即可选中；在右侧「页面」或中间页面视图编辑文本内容。</div>
+      <div className="pages-hint">拖拽页面可调整顺序；点击页面即可选中；在右侧「页面」或中间页面视图编辑文本内容。</div>
     </section>
   );
 }
