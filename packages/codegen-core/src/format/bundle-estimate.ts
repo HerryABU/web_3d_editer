@@ -7,5 +7,5 @@ export function estimateBundleBytes(code: string, imports: string[]): number {
   const physicsWeight = joined.includes('rapier') ? 2_100_000
     : joined.includes('havok') ? 1_800_000
     : 0;
-  return engineWeight + physicsWeight + Buffer.byteLength(code, 'utf8');
+  return engineWeight + physicsWeight + new TextEncoder().encode(code).length;
 }
