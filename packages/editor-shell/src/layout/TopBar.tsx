@@ -5,6 +5,7 @@ import {
 } from '@web3d/project-model';
 import type { ViewportEngine, ViewportProjection } from '@web3d/scene-model';
 import { t } from '../app/localization.ts';
+import { DesktopBadge } from './desktop/DesktopBadge.tsx';
 import { TemplateGallery } from './templates/TemplateGallery.tsx';
 
 export interface TopBarProps {
@@ -36,6 +37,7 @@ export function TopBar(props: TopBarProps) {
   return (
     <header className="top-bar">
       <div className="brand">WEB 3D STUDIO</div>
+      <DesktopBadge />
       <TemplateGallery
         currentEngine={scene.engine}
         currentFramework={project.framework}

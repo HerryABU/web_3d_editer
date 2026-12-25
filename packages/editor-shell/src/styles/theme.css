@@ -326,3 +326,5 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .motion-command-feedback { flex: 1 1 100%; font-size: 11px; line-height: 1.45; padding: 2px 2px 0; }
 .motion-command-feedback.ok { color: #7fe0a8; }
 .motion-command-feedback.error { color: #fca5a5; }
+/* Electron 桌面壳徽标 */
+.desktop-badge { font-size: 10px; color: #b7c8ff; background: #1e2a45; border: 1px solid #3b4d7a; border-radius: 999px; padding: 1px 7px; white-space: nowrap; flex: 0 0 auto; }
