@@ -314,3 +314,15 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .pe-drag-handle:hover { color: #2563eb; background: #e3ecfb; }
 .pe-drag-handle:active { cursor: grabbing; }
 .page-row .drag-handle, .outline-row .drag-handle { display: inline-block; }
+/* 傻瓜式动作命令条：一句话 / 一个动作按钮 → 生成行为蓝图与引擎代码 */
+.motion-command-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; padding: 5px 8px; background: #141a26; border-bottom: 1px solid var(--border); flex: 0 0 auto; }
+.motion-command-title { font-size: 11px; font-weight: 700; color: #fbbf24; white-space: nowrap; }
+.motion-command-input { flex: 1 1 240px; min-width: 180px; max-width: 360px; }
+.motion-command-bar .motion-command-input { border-color: #3b4a66; background: #0f141f; }
+.motion-command-bar .motion-command-input:focus { border-color: #fbbf24; }
+.motion-command-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.motion-command-chips .chip-button { background: #1d2638; border: 1px solid #34425c; color: #cfe0ff; padding: 2px 7px; font-size: 11px; }
+.motion-command-chips .chip-button:hover { border-color: #fbbf24; color: #fff; background: #2a3550; }
+.motion-command-feedback { flex: 1 1 100%; font-size: 11px; line-height: 1.45; padding: 2px 2px 0; }
+.motion-command-feedback.ok { color: #7fe0a8; }
+.motion-command-feedback.error { color: #fca5a5; }

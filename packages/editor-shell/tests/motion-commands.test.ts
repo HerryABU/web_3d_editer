@@ -4,7 +4,7 @@ import { compileScene } from '@web3d/scene-codegen';
 import { createDefaultScene } from '@web3d/scene-model';
 import {
   MOTION_COMMAND_CATALOG, applyMotionCommand, buildMotionBlueprint, findMotionCommand, meshEntities,
-  parseMotionCommand,
+  parseMotionCommand, runMotionCommand,
 } from '../src/app/motion-commands.ts';
 
 test('motion command catalog covers requested motions with Chinese command wording and defaults', () => {
@@ -99,4 +99,39 @@ test('command-built blueprints compile into real per-engine motion code', async 
   assert.match(babylonCode.code, /1 - e_e_cube_motion_parabola_b_motion_progress/);
   assert.match(babylonCode.code, /frameCallbacks\.push/);
   assert.match(babylonCode.code, /e_e_cube\.position\.y =/);
+});
+
+test('runMotionCommand resolves named entities or falls back to the selected entity', () => {
+  const scene = createDefaultScene('threejs');
+
+  const named = runMotionCommand(scene, '让立方体碰撞翻转', 'e_sphere');
+  assert.ok(named.ok);
+  if (named.ok) {
+    assert.equal(named.entity.id, 'e_cube', 'entity named in the command wins over selection');
+    assert.equal(named.kind, 'bounce');
+    assert.match(named.message, /立方体.*碰撞翻转.*motion-bounce/);
+    assert.equal(named.scene.entities.e_cube.components.behavior?.blueprintId, named.blueprintId);
+  }
+
+  const fallback = runMotionCommand(scene, '椭圆轨道', 'e_cube');
+  assert.ok(fallback.ok);
+  if (fallback.ok) {
+    assert.equal(fallback.entity.id, 'e_cube', 'unnamed command applies to the current selection');
+    assert.equal(fallback.kind, 'ellipse');
+    assert.equal(fallback.scene.entities.e_cube.components.behavior?.blueprintId, fallback.blueprintId);
+  }
+
+  const noTarget = runMotionCommand(scene, '抛物线运动', null);
+  assert.equal(noTarget.ok, false);
+  if (!noTarget.ok) assert.match(noTarget.error, /选中一个网格对象/);
+
+  const unknown = runMotionCommand(scene, '红烧肉', 'e_sphere');
+  assert.equal(unknown.ok, false);
+  if (!unknown.ok) assert.match(unknown.error, /没有识别到动作/);
+
+  const notMesh = runMotionCommand(scene, '转圈', 'e_light');
+  assert.equal(notMesh.ok, false);
+  if (!notMesh.ok) assert.match(notMesh.error, /不是网格对象/);
+
+  assert.equal(scene.entities.e_cube.components.behavior, undefined, 'original scene is never mutated');
 });

@@ -169,3 +169,45 @@ export function applyMotionCommand(scene: SceneDocument, entityId: string, kind:
   };
   return { ok: true, scene: nextScene, blueprintId, entity: nextEntity };
 }
+
+export type MotionRunResult =
+  | {
+    ok: true;
+    scene: SceneDocument;
+    blueprintId: string;
+    entity: Entity;
+    kind: MotionCommandKind;
+    label: string;
+    message: string;
+  }
+  | { ok: false; error: string };
+
+/**
+ * 傻瓜式「一句话生成代码」的完整动作：解析中文命令 → 命名的对象或当前选中对象 →
+ * 挂上运动行为蓝图，并返回可直接写入控制台 / 提交历史的说明。
+ */
+export function runMotionCommand(
+  scene: SceneDocument,
+  input: string,
+  selectedEntityId: string | null,
+): MotionRunResult {
+  const parsed = parseMotionCommand(input, scene);
+  if (parsed.error || !parsed.kind) return { ok: false, error: parsed.error || '没有识别到动作命令' };
+  const targetId = parsed.entityId ?? selectedEntityId;
+  if (!targetId) {
+    return { ok: false, error: '命令里没有点名对象，请先在场景树或视口里选中一个网格对象，例如：让球体做圆周运动' };
+  }
+  const applied = applyMotionCommand(scene, targetId, parsed.kind);
+  if (!applied.ok) return { ok: false, error: applied.error };
+  const command = findMotionCommand(parsed.kind);
+  const label = command ? command.label : parsed.kind;
+  return {
+    ok: true,
+    scene: applied.scene,
+    blueprintId: applied.blueprintId,
+    entity: applied.entity,
+    kind: parsed.kind,
+    label,
+    message: `已为「${applied.entity.name}」生成「${label}」行为蓝图（motion-${parsed.kind}），代码已更新，点 ▶ Play 查看运动效果`,
+  };
+}

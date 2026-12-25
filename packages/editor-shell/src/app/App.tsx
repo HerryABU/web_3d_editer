@@ -13,6 +13,7 @@ import {
 import licenses from '../../../../licenses.json';
 import { BottomPanel } from '../layout/BottomPanel.tsx';
 import { BlueprintPanel } from '../layout/BlueprintPanel.tsx';
+import { MotionCommandBar } from '../layout/commands/MotionCommandBar.tsx';
 import { HierarchyPanel } from '../layout/HierarchyPanel.tsx';
 import { AssetsPanel, type PrefabSpec } from '../layout/AssetsPanel.tsx';
 import { InspectorPanel } from '../layout/inspector/InspectorPanel.tsx';
@@ -22,6 +23,7 @@ import { PageInspector } from '../layout/pages/PageInspector.tsx';
 import { TopBar } from '../layout/TopBar.tsx';
 import { ViewportPanel } from '../layout/ViewportPanel.tsx';
 import { t } from './localization.ts';
+import { runMotionCommand } from './motion-commands.ts';
 import {
   createWorkspaceState, workspaceReducer,
   type WorkspaceRightTab,
@@ -148,6 +150,16 @@ export function App() {
 
   const handlePlay = () => {
     dispatch({ type: 'set-playing', playing: true });
+  };
+
+  const handleMotionCommand = (input: string): { ok: boolean; message: string } => {
+    const outcome = runMotionCommand(scene, input, state.selectedEntityId);
+    if (!outcome.ok) return { ok: false, message: outcome.error };
+    commit(outcome.scene, `动作命令：${outcome.label}`);
+    dispatch({ type: 'select-entity', id: outcome.entity.id });
+    dispatch({ type: 'select-blueprint', id: outcome.blueprintId });
+    dispatch({ type: 'log', entry: { level: 'info', text: outcome.message } });
+    return { ok: true, message: outcome.message };
   };
 
   const handleExport = () => {
@@ -312,6 +324,7 @@ export function App() {
             <button className={state.centerView === 'pages' && !state.playing ? 'active' : ''} onClick={() => dispatch({ type: 'set-center-view', view: 'pages' })}>页面编辑 · {mode.pageNoun}</button>
             <span className="center-tab-hint">场景树 / 3D 编辑与 Office 式页面文本编辑可随时切换</span>
           </div>
+          <MotionCommandBar scene={scene} selectedEntityId={state.selectedEntityId} onRun={handleMotionCommand} />
           {showViewport ? (
             <ViewportPanel
               engine={scene.engine}
