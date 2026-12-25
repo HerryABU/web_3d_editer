@@ -2,7 +2,7 @@ import type { EngineTemplateMap, NodeCodegen } from '../../registry/types.ts';
 import { physicsDescriptor, physicsKinds } from './descriptor.ts';
 import { axisVector, fixedDtConstant, numericPortOrConfig, shapeTypeOf } from './shared.ts';
 
-const codegen: NodeCodegen = (ctx) => {
+const codegen: NodeCodegen = (ctx): Record<string, string> => {
   const kind = ctx.node.type.replace('physics-', '');
   const statements: string[] = [];
   const out = ctx.outputVar('world');

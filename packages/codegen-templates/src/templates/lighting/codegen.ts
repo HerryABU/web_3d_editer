@@ -6,7 +6,7 @@ function has(ctx: Parameters<NodeCodegen>[0], id: string): boolean {
   return ctx.node.type === id;
 }
 
-const codegen: NodeCodegen = (ctx) => {
+const codegen: NodeCodegen = (ctx): Record<string, string> => {
   const statements: string[] = [];
   if (has(ctx, 'lighting-directional')) {
     const intensity = ctx.constant('intensity', ctx.config('intensity'));

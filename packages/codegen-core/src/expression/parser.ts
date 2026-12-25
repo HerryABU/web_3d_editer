@@ -40,25 +40,30 @@ export class ExpressionParser {
 
   private parseAdd(): Ast {
     let left = this.parseMul();
-    while (this.peek().kind === 'op' && (this.peek().value === '+' || this.peek().value === '-')) {
-      const op = this.next().value;
-      left = { kind: 'binary', op, left, right: this.parseMul() };
+    let token = this.peek();
+    while (token.kind === 'op' && (token.value === '+' || token.value === '-')) {
+      const op = this.next();
+      left = { kind: 'binary', op: op.kind === 'op' ? op.value : '+', left, right: this.parseMul() };
+      token = this.peek();
     }
     return left;
   }
 
   private parseMul(): Ast {
     let left = this.parsePower();
-    while (this.peek().kind === 'op' && (this.peek().value === '*' || this.peek().value === '/')) {
-      const op = this.next().value;
-      left = { kind: 'binary', op, left, right: this.parsePower() };
+    let token = this.peek();
+    while (token.kind === 'op' && (token.value === '*' || token.value === '/')) {
+      const op = this.next();
+      left = { kind: 'binary', op: op.kind === 'op' ? op.value : '*', left, right: this.parsePower() };
+      token = this.peek();
     }
     return left;
   }
 
   private parsePower(): Ast {
     const left = this.parseUnary();
-    if (this.peek().kind === 'op' && this.peek().value === '^') {
+    const token = this.peek();
+    if (token.kind === 'op' && token.value === '^') {
       this.next();
       return { kind: 'binary', op: '^', left, right: this.parsePower() };
     }
@@ -66,9 +71,10 @@ export class ExpressionParser {
   }
 
   private parseUnary(): Ast {
-    if (this.peek().kind === 'op' && (this.peek().value === '+' || this.peek().value === '-')) {
-      const op = this.next().value;
-      return { kind: 'unary', op, operand: this.parseUnary() };
+    const token = this.peek();
+    if (token.kind === 'op' && (token.value === '+' || token.value === '-')) {
+      this.next();
+      return { kind: 'unary', op: token.value, operand: this.parseUnary() };
     }
     return this.parsePrimary();
   }
@@ -80,15 +86,19 @@ export class ExpressionParser {
       if (blockedIdentifiers.has(token.value)) {
         throw new ExpressionError(`Identifier "${token.value}" is not allowed in expressions`);
       }
-      if (this.peek().kind === 'op' && this.peek().value === '(') {
+      const nextToken = this.peek();
+      if (nextToken.kind === 'op' && nextToken.value === '(') {
         if (!mathFunctions.has(token.value)) throw new ExpressionError(`Unknown function "${token.value}"`);
         this.expect('(');
         const args: Ast[] = [];
-        if (!(this.peek().kind === 'op' && this.peek().value === ')')) {
+        const closeToken = this.peek();
+        if (!(closeToken.kind === 'op' && closeToken.value === ')')) {
           args.push(this.parseAdd());
-          while (this.peek().kind === 'op' && this.peek().value === ',') {
+          let comma = this.peek();
+          while (comma.kind === 'op' && comma.value === ',') {
             this.next();
             args.push(this.parseAdd());
+            comma = this.peek();
           }
         }
         this.expect(')');

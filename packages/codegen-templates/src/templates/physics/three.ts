@@ -8,7 +8,7 @@ function colliderStatement(shape: string, radius: string, mass: string): string 
   return `RAPIER.ColliderDesc.cuboid(${radius}, ${radius}, ${radius}).setMass(${mass})`;
 }
 
-const codegen: NodeCodegen = (ctx) => {
+const codegen: NodeCodegen = (ctx): Record<string, string> => {
   const kind = ctx.node.type.replace('physics-', '');
   const statements: string[] = [];
   const out = ctx.outputVar('world');
