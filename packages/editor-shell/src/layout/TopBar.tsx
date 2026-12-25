@@ -5,6 +5,7 @@ import {
 } from '@web3d/project-model';
 import type { ViewportEngine, ViewportProjection } from '@web3d/scene-model';
 import { t } from '../app/localization.ts';
+import { TemplateGallery } from './templates/TemplateGallery.tsx';
 
 export interface TopBarProps {
   project: ProjectDocument;
@@ -17,6 +18,7 @@ export interface TopBarProps {
   onModeChange: (mode: ProjectMode) => void;
   onFrameworkChange: (framework: UiFramework) => void;
   onNewProject: (engine: ViewportEngine) => void;
+  onCreateFromTemplate: (templateId: string, framework: UiFramework, engine: ViewportEngine) => void;
   onUndo: () => void;
   onRedo: () => void;
   onProjection: (view: ViewportProjection) => void;
@@ -34,6 +36,11 @@ export function TopBar(props: TopBarProps) {
   return (
     <header className="top-bar">
       <div className="brand">WEB 3D STUDIO</div>
+      <TemplateGallery
+        currentEngine={scene.engine}
+        currentFramework={project.framework}
+        onCreate={props.onCreateFromTemplate}
+      />
       <label className="field">
         <span>{t('ui.projectName')}</span>
         <input value={project.name} onChange={(e) => props.onRename(e.target.value)} />

@@ -1,6 +1,7 @@
 const table: Record<string, string> = {
   'ui.projectName': '项目名称',
   'ui.newProject': '新建项目',
+  'ui.templates': '模板新建',
   'ui.save': '保存',
   'ui.load': '加载',
   'ui.generate': '生成代码',

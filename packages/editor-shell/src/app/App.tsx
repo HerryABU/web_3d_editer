@@ -221,6 +221,7 @@ export function App() {
         onModeChange={(nextMode) => dispatch({ type: 'set-mode', mode: nextMode })}
         onFrameworkChange={(framework) => dispatch({ type: 'set-framework', framework })}
         onNewProject={(engine: ViewportEngine) => dispatch({ type: 'new-project', engine })}
+        onCreateFromTemplate={(templateId, framework, engine) => dispatch({ type: 'create-from-template', templateId, framework, engine })}
         onUndo={() => dispatch({ type: 'undo' })}
         onRedo={() => dispatch({ type: 'redo' })}
         onProjection={(view) => dispatch({ type: 'set-projection', view })}

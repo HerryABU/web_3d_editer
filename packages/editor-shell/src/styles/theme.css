@@ -270,3 +270,20 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
   .field-mode select { max-width: 132px; }
   .field-framework select { max-width: 140px; }
 }
+/* 模板库：顶栏「模板新建」下拉画廊（傻瓜式一键建项目） */
+.template-gallery { flex: 0 0 auto; display: flex; align-items: center; }
+.template-trigger { background: linear-gradient(135deg, #2b4f9e, #2563eb); border-color: #3b82f6; color: #fff; font-weight: 600; }
+.template-backdrop { position: fixed; inset: 0; z-index: 90; background: rgba(8, 12, 20, 0.35); }
+.template-panel { position: fixed; top: 50px; left: 12px; z-index: 100; width: min(760px, calc(100vw - 24px)); max-height: calc(100vh - 80px); overflow-y: auto; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45); padding: 12px; }
+.template-panel-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-bottom: 10px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+.template-panel-head strong { margin-right: auto; font-size: 13px; color: #fff; }
+.template-option { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.template-group { margin-bottom: 10px; }
+.template-group-title { font-size: 11px; color: var(--muted); margin-bottom: 5px; letter-spacing: 0.03em; }
+.template-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.template-card { display: flex; align-items: flex-start; gap: 8px; text-align: left; padding: 9px 10px; background: #1b2230; border: 1px solid var(--border); border-radius: 8px; }
+.template-card:hover { border-color: var(--accent); background: #22304a; }
+.template-card-icon { font-size: 18px; line-height: 1.2; flex: 0 0 auto; }
+.template-card-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.template-card-label { font-weight: 700; color: #fff; font-size: 12px; }
+.template-card-summary { color: var(--muted); font-size: 10px; line-height: 1.45; white-space: normal; }
