@@ -82,7 +82,7 @@ export class BabylonViewport implements ViewportBackend {
     const record = entityId ? this.objects.get(entityId) : null;
     if (record && record.node instanceof BABYLON.Mesh) {
       this.highlight.addMesh(record.node, BABYLON.Color3.FromHexString('#2f6fd0'));
-      this.gizmo.attach(entityId, record.node);
+      this.gizmo.attach(entityId, record.node instanceof BABYLON.Mesh ? record.node : null);
     } else {
       this.gizmo.attach(null, null);
     }
@@ -112,7 +112,7 @@ export class BabylonViewport implements ViewportBackend {
   focusEntity(entityId: string): void {
     const record = this.objects.get(entityId);
     if (!record) return;
-    this.camera.setTarget(record.node.getAbsolutePosition());
+    this.camera.setTarget(record.node instanceof BABYLON.TransformNode ? record.node.getAbsolutePosition() : BABYLON.Vector3.Zero());
     this.camera.radius = 6;
   }
 

@@ -33,7 +33,7 @@ export function addEntity(
     components: { transform: defaultComponent('transform') },
   };
   for (const type of options.components || []) {
-    entity.components[type] = defaultComponent(type);
+    entity.components[type] = defaultComponent(type) as never;
   }
   const entities = { ...scene.entities, [id]: entity };
   if (parentId && entities[parentId]) {

@@ -2,14 +2,14 @@ import * as BABYLON from '@babylonjs/core';
 import type { Entity, MaterialComponent, MeshComponent, TransformComponent } from '@web3d/scene-model';
 
 export interface ObjectRecord {
-  node: BABYLON.TransformNode;
+  node: BABYLON.Node;
   componentSignature: string;
 }
 
 export const DEG_TO_RAD = Math.PI / 180;
 
 export function createObject(entity: Entity, scene: BABYLON.Scene): ObjectRecord {
-  let node: BABYLON.TransformNode;
+  let node: BABYLON.Node;
   if (entity.components.mesh) {
     const mesh = createMesh(entity, entity.components.mesh, scene);
     const material = createMaterial(entity.components.material, scene);
@@ -78,24 +78,31 @@ export function createMaterial(material: MaterialComponent | undefined, scene: B
   return result;
 }
 
-export function applyTransform(node: BABYLON.TransformNode, entity: Entity): void {
+export function applyTransform(node: BABYLON.Node, entity: Entity): void {
   const transform = entity.components.transform as TransformComponent;
-  node.position = new BABYLON.Vector3(...transform.position);
-  node.rotation = new BABYLON.Vector3(
-    transform.rotation[0] * DEG_TO_RAD,
-    transform.rotation[1] * DEG_TO_RAD,
-    transform.rotation[2] * DEG_TO_RAD,
-  );
-  node.scaling = new BABYLON.Vector3(...transform.scale);
-  if (node instanceof BABYLON.Mesh) node.setEnabled(entity.visible);
-  else node.getChildMeshes().forEach((m) => m.setEnabled(entity.visible));
+  if (node instanceof BABYLON.TransformNode) {
+    node.position = new BABYLON.Vector3(...transform.position);
+    node.rotation = new BABYLON.Vector3(
+      transform.rotation[0] * DEG_TO_RAD,
+      transform.rotation[1] * DEG_TO_RAD,
+      transform.rotation[2] * DEG_TO_RAD,
+    );
+    node.scaling = new BABYLON.Vector3(...transform.scale);
+    if (node instanceof BABYLON.Mesh) node.setEnabled(entity.visible);
+    else node.getChildMeshes().forEach((m) => m.setEnabled(entity.visible));
+  } else if (node instanceof BABYLON.PointLight || node instanceof BABYLON.DirectionalLight) {
+    node.position = new BABYLON.Vector3(...transform.position);
+  }
 }
 
-export function readTransform(node: BABYLON.TransformNode): TransformComponent {
+export function readTransform(node: BABYLON.Node): TransformComponent {
   const round = (value: number) => Math.round(value * 1000) / 1000;
+  const position = (node as BABYLON.TransformNode).position || new BABYLON.Vector3();
+  const rotation = (node as BABYLON.TransformNode).rotation || new BABYLON.Vector3();
+  const scale = (node as BABYLON.TransformNode).scaling || new BABYLON.Vector3(1, 1, 1);
   return {
-    position: [round(node.position.x), round(node.position.y), round(node.position.z)],
-    rotation: [round(node.rotation.x / DEG_TO_RAD), round(node.rotation.y / DEG_TO_RAD), round(node.rotation.z / DEG_TO_RAD)],
-    scale: [round(node.scaling.x), round(node.scaling.y), round(node.scaling.z)],
+    position: [round(position.x), round(position.y), round(position.z)],
+    rotation: [round(rotation.x / DEG_TO_RAD), round(rotation.y / DEG_TO_RAD), round(rotation.z / DEG_TO_RAD)],
+    scale: [round(scale.x), round(scale.y), round(scale.z)],
   };
 }

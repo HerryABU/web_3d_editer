@@ -23,7 +23,7 @@ export async function solveNetlist(netlist: string): Promise<CircuitResult> {
   const ac = raw.ac ? {
     frequencies: [...raw.ac.frequencies],
     magnitudes: Object.fromEntries(
-      [...raw.ac.voltages.entries()].map(([node, values]) => [node, values.map((v) => Math.abs(v.re + v.im))]),
+      [...raw.ac.voltages.entries()].map(([node, values]) => [node, values.map((v) => v.magnitude)]),
     ),
   } : null;
 
