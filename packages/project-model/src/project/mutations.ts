@@ -1,6 +1,6 @@
 import { createDefaultScene, type SceneDocument, type ViewportEngine } from '@web3d/scene-model';
 import type { ProjectDocument, ProjectMode, UiFramework } from '../types/index.ts';
-import { createModePages } from '../templates/index.ts';
+import { createModePages, findProjectTemplate } from '../templates/index.ts';
 
 export interface CreateProjectOptions {
   mode?: ProjectMode;
@@ -8,11 +8,14 @@ export interface CreateProjectOptions {
   name?: string;
   scene?: SceneDocument;
   engine?: ViewportEngine;
+  /** 可选：从模板目录直接生成页面（模式默认取模板所属模式） */
+  templateId?: string;
 }
 
-/** 创建完整项目文档（场景沿用现有场景树模型，页面按模式带默认预设）。 */
+/** 创建完整项目文档（场景沿用现有场景树模型，页面按模板或模式带预设）。 */
 export function createProject(options: CreateProjectOptions = {}): ProjectDocument {
-  const mode = options.mode || 'project';
+  const template = options.templateId ? findProjectTemplate(options.templateId) : undefined;
+  const mode = options.mode || template?.mode || 'project';
   const scene = options.scene || createDefaultScene(options.engine || 'threejs');
   return {
     schemaVersion: 1,
@@ -20,7 +23,7 @@ export function createProject(options: CreateProjectOptions = {}): ProjectDocume
     mode,
     framework: options.framework || 'react',
     scene,
-    pages: createModePages(mode),
+    pages: template ? template.buildPages() : createModePages(mode),
   };
 }
 

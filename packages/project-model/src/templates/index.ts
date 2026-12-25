@@ -18,6 +18,7 @@ export function createModePages(mode: ProjectMode): PageDocument[] {
   }
 }
 
+export * from './catalog.ts';
 export * from './project-pages.ts';
 export * from './demo-pages.ts';
 export * from './game-pages.ts';
