@@ -1,4 +1,5 @@
 import type { EngineId, TemplateDescriptor } from '@web3d/graph-model';
+import { behaviorTemplates } from '../templates/behavior/codegen.ts';
 import { expressionTemplates } from '../templates/expression/codegen.ts';
 import { geometryTemplates } from '../templates/geometry/index.ts';
 import { lightingTemplates } from '../templates/lighting/codegen.ts';
@@ -12,6 +13,7 @@ const union: TemplateWithCodegen[] = [
   ...physicsTemplates(),
   ...expressionTemplates(),
   ...lightingTemplates(),
+  ...behaviorTemplates(),
 ];
 
 const byEngine = Object.fromEntries(

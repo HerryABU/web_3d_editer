@@ -40,6 +40,7 @@ const table: Record<string, string> = {
   'node.expression.value': '符号表达式',
   'node.lighting.directional': '平行光',
   'node.lighting.material': '材质',
+  'node.behavior.self': '宿主实体',
   'port.mesh': '网格',
   'port.body': '刚体',
   'port.world': '物理世界',
