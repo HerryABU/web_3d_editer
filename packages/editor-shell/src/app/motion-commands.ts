@@ -208,6 +208,6 @@ export function runMotionCommand(
     entity: applied.entity,
     kind: parsed.kind,
     label,
-    message: `已为「${applied.entity.name}」生成「${label}」行为蓝图（motion-${parsed.kind}），代码已更新，点 ▶ Play 查看运动效果`,
+    message: `已为「${applied.entity.name}」生成「${label}」行为蓝图（motion-${parsed.kind}），生成代码已实时更新，可在「生成代码」面板查看并点 ▶ Play 预览`,
   };
 }

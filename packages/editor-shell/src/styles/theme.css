@@ -328,3 +328,4 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .motion-command-feedback.error { color: #fca5a5; }
 /* Electron 桌面壳徽标 */
 .desktop-badge { font-size: 10px; color: #b7c8ff; background: #1e2a45; border: 1px solid #3b4d7a; border-radius: 999px; padding: 1px 7px; white-space: nowrap; flex: 0 0 auto; }
+@media (max-width: 1400px) { .desktop-badge { display: none; } }
