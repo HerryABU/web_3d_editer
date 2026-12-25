@@ -1,8 +1,13 @@
-import type { GizmoMode, SceneDocument, ViewportEngine, ViewportProjection } from '@web3d/scene-model';
+import type { ProjectMode, UiFramework } from '@web3d/project-model';
+import {
+  PROJECT_MODE_CATALOG, UI_FRAMEWORK_CATALOG, modeDescriptor,
+  type ProjectDocument,
+} from '@web3d/project-model';
+import type { GizmoMode, ViewportEngine, ViewportProjection } from '@web3d/scene-model';
 import { t } from '../app/localization.ts';
 
 export interface TopBarProps {
-  scene: SceneDocument;
+  project: ProjectDocument;
   canUndo: boolean;
   canRedo: boolean;
   playing: boolean;
@@ -11,6 +16,8 @@ export interface TopBarProps {
   projection: ViewportProjection;
   versions: Record<string, string>;
   onRename: (name: string) => void;
+  onModeChange: (mode: ProjectMode) => void;
+  onFrameworkChange: (framework: UiFramework) => void;
   onNewProject: (engine: ViewportEngine) => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -25,13 +32,33 @@ export interface TopBarProps {
 }
 
 export function TopBar(props: TopBarProps) {
-  const { scene } = props;
+  const { project } = props;
+  const scene = project.scene;
+  const mode = modeDescriptor(project.mode);
   return (
     <header className="top-bar">
       <div className="brand">WEB 3D STUDIO</div>
       <label className="field">
         <span>{t('ui.projectName')}</span>
-        <input value={scene.name} onChange={(e) => props.onRename(e.target.value)} />
+        <input value={project.name} onChange={(e) => props.onRename(e.target.value)} />
+      </label>
+      <label className="field field-mode" title={mode.summary}>
+        <span>{t('ui.mode')}</span>
+        <select value={project.mode} onChange={(e) => props.onModeChange(e.target.value as ProjectMode)}>
+          {PROJECT_MODE_CATALOG.map((entry) => (
+            <option key={entry.id} value={entry.id}>{entry.icon} {entry.label}</option>
+          ))}
+        </select>
+      </label>
+      <label className="field field-framework" title="动态文本与交互界面生成的框架（独立项目输出 React 或 Vue 源码）">
+        <span>{t('ui.framework')}</span>
+        <select value={project.framework} onChange={(e) => props.onFrameworkChange(e.target.value as UiFramework)}>
+          {UI_FRAMEWORK_CATALOG.map((entry) => (
+            <option key={entry.id} value={entry.id}>
+              {entry.label} {entry.version}{entry.recommended ? ` ★${t('ui.recommended')}` : ''}
+            </option>
+          ))}
+        </select>
       </label>
       <label className="field">
         <span>{t('ui.engine')}</span>
@@ -45,12 +72,12 @@ export function TopBar(props: TopBarProps) {
         <button disabled={!props.canRedo} onClick={props.onRedo} title="Ctrl+Y">{t('ui.redo')}</button>
       </div>
       <div className="toolbar-group">
-        {(['translate', 'rotate', 'scale'] as const).map((mode, index) => (
+        {(['translate', 'rotate', 'scale'] as const).map((gizmo, index) => (
           <button
-            key={mode}
-            className={props.gizmoMode === mode && !props.playing ? 'active' : ''}
-            onClick={() => props.onGizmo(mode)}
-            title={`${mode} (Q/W/E)`}
+            key={gizmo}
+            className={props.gizmoMode === gizmo && !props.playing ? 'active' : ''}
+            onClick={() => props.onGizmo(gizmo)}
+            title={`${gizmo} (Q/W/E)`}
           >
             {['移动 W', '旋转 E', '缩放 R'][index]}
           </button>
@@ -76,7 +103,7 @@ export function TopBar(props: TopBarProps) {
           : <button className="play" onClick={props.onPlay}>▶ {t('ui.play')}</button>}
         <button onClick={props.onSave}>{t('ui.save')}</button>
         <button onClick={props.onLoad}>{t('ui.load')}</button>
-        <button className="primary" onClick={props.onExport}>{t('ui.export')}</button>
+        <button className="primary" onClick={props.onExport} title="生成独立 Vite 项目（React 或 Vue）并打包为 ZIP">导出 ZIP / 源码</button>
       </div>
     </header>
   );

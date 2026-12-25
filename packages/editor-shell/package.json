@@ -14,6 +14,8 @@
     "@web3d/export-runtime": "0.1.0",
     "@web3d/graph-model": "0.1.0",
     "@web3d/preview-runtime": "0.1.0",
+    "@web3d/project-codegen": "0.1.0",
+    "@web3d/project-model": "0.1.0",
     "@web3d/scene-codegen": "0.1.0",
     "@web3d/scene-model": "0.1.0",
     "@web3d/viewport-babylon": "0.1.0",
