@@ -3,4 +3,7 @@ export * from './bundle/index.ts';
 export * from './compile/index.ts';
 export * from './emit/common/text.ts';
 export * from './emit/common/styles.ts';
+export * from './preview/block-html.ts';
 export * from './preview/document-preview.ts';
+export * from './preview/pages-overlay.ts';
+export * from './preview/game-preview.ts';

@@ -1,23 +1,7 @@
-import type { PageDocument, ProjectDocument, TextBlock } from '@web3d/project-model';
+import type { PageDocument, ProjectDocument } from '@web3d/project-model';
 import { buildStyles } from '../emit/common/styles.ts';
 import { escapeHtml } from '../emit/common/text.ts';
-
-function renderBlock(block: TextBlock): string {
-  switch (block.type) {
-    case 'heading':
-      return `<h2 class="blk-heading level-${block.level}">${escapeHtml(block.text)}</h2>`;
-    case 'paragraph':
-      return `<p class="blk-paragraph">${escapeHtml(block.text)}</p>`;
-    case 'bullets':
-      return `<ul class="blk-bullets">${block.items.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`;
-    case 'callout':
-      return `<div class="blk-callout tone-${block.tone}">${escapeHtml(block.text)}</div>`;
-    case 'stat':
-      return `<div class="blk-stat"><span>${escapeHtml(block.label)}</span><strong>${escapeHtml(block.value)}</strong></div>`;
-    case 'button':
-      return `<button class="blk-button" data-action="${block.action}" data-target="${escapeHtml(block.targetPageId || '')}">${escapeHtml(block.label)}</button>`;
-  }
-}
+import { renderBlocksHtml } from './block-html.ts';
 
 function renderSlide(page: PageDocument, index: number, total: number): string {
   const counter = `${String(index + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
@@ -25,7 +9,7 @@ function renderSlide(page: PageDocument, index: number, total: number): string {
   <p class="eyebrow">SLIDE ${String(index + 1).padStart(2, '0')}</p>
   <h1>${escapeHtml(page.title)}</h1>
   ${page.subtitle ? `<p class="subtitle">${escapeHtml(page.subtitle)}</p>` : ''}
-  <div class="blocks">${page.blocks.map(renderBlock).join('')}</div>
+  <div class="blocks">${renderBlocksHtml(page.blocks)}</div>
   <p class="eyebrow" data-role="counter" style="margin-top:auto;padding-top:16px;color:#94a3b8">${counter}</p>
 </article>`;
 }
