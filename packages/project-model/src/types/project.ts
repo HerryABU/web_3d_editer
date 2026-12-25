@@ -1,0 +1,13 @@
+import type { SceneDocument } from '@web3d/scene-model';
+import type { UiFramework, ProjectMode } from './mode.ts';
+import type { PageDocument } from './pages.ts';
+
+export interface ProjectDocument {
+  schemaVersion: 1;
+  name: string;
+  mode: ProjectMode;
+  /** 动态文本 / 交互 UI 使用的框架（Vue 或 React） */
+  framework: UiFramework;
+  scene: SceneDocument;
+  pages: PageDocument[];
+}
