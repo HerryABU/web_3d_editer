@@ -27,14 +27,14 @@ button.mini { padding: 2px 6px; font-size: 11px; }
 input, select, textarea { border: 1px solid var(--border); background: #151a24; border-radius: 3px; padding: 4px 6px; outline: none; }
 input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .app-shell { height: 100%; display: flex; flex-direction: column; }
-.top-bar { height: 44px; flex: 0 0 44px; background: #131720; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; padding: 0 12px; }
+.top-bar { height: 44px; flex: 0 0 44px; background: #131720; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; padding: 0 10px; overflow-x: auto; }
 .brand { font-weight: 800; letter-spacing: 1px; color: var(--accent); white-space: nowrap; }
 .field { display: flex; align-items: center; gap: 5px; color: var(--muted); white-space: nowrap; }
-.field input { width: 120px; }
+.field input { width: 104px; }
 .toolbar-group { display: flex; gap: 3px; border-left: 1px solid var(--border); padding-left: 8px; }
 .version-indicator { display: flex; gap: 4px; flex-wrap: nowrap; overflow: hidden; font-size: 10px; color: var(--muted); }
 .version-indicator span { background: #1e2a3f; padding: 2px 5px; border-radius: 3px; white-space: nowrap; }
-.top-actions { margin-left: auto; display: flex; gap: 5px; }
+.top-actions { margin-left: auto; display: flex; gap: 5px; flex: 0 0 auto; }
 .workspace { flex: 1; display: flex; min-height: 0; }
 .left-dock { width: 240px; flex: 0 0 240px; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--border); min-height: 0; }
 .panel { display: flex; flex-direction: column; min-height: 0; }
@@ -152,8 +152,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .palette-license { font-size: 9px; color: var(--muted); }
 /* 项目模式 · 左侧页签与页面列表 */
 .top-bar { overflow-x: auto; }
-.field-mode select { max-width: 150px; }
-.field-framework select { max-width: 158px; }
+.field-mode select { max-width: 138px; }
+.field-framework select { max-width: 150px; }
 .left-tabs { display: flex; flex: 0 0 auto; background: var(--panel-alt); border-bottom: 1px solid var(--border); }
 .left-tabs button { flex: 1; border: none; border-radius: 0; background: transparent; padding: 7px 6px; border-bottom: 2px solid transparent; color: var(--muted); white-space: nowrap; }
 .left-tabs button:hover { color: var(--text); }
@@ -258,3 +258,15 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .project-preview-head { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 5px 10px; border-bottom: 1px solid var(--border); background: #1a202c; color: #9dc0ff; font-family: Consolas, 'Courier New', monospace; font-size: 11px; white-space: nowrap; overflow: hidden; }
 .project-preview-meta { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 .project-code { flex: 1; margin: 0; padding: 8px 10px; overflow: auto; font-family: Consolas, 'Courier New', monospace; font-size: 11.5px; line-height: 1.55; white-space: pre; color: #d8e1f0; tab-size: 2; }
+
+@media (max-width: 1560px) { .top-bar .version-indicator { display: none; } }
+.top-bar button, .top-bar select { white-space: nowrap; }
+.top-bar button, .top-bar .toolbar-group, .top-bar .field, .top-bar .brand { flex: 0 0 auto; }
+@media (max-width: 1400px) {
+  .top-bar { gap: 6px; padding: 0 8px; }
+  .top-bar .field > span { display: none; }
+  .top-bar .field input { width: 92px; }
+  .top-bar button { padding: 4px 7px; }
+  .field-mode select { max-width: 132px; }
+  .field-framework select { max-width: 140px; }
+}

@@ -3,7 +3,7 @@ import {
   PROJECT_MODE_CATALOG, UI_FRAMEWORK_CATALOG, modeDescriptor,
   type ProjectDocument,
 } from '@web3d/project-model';
-import type { GizmoMode, ViewportEngine, ViewportProjection } from '@web3d/scene-model';
+import type { ViewportEngine, ViewportProjection } from '@web3d/scene-model';
 import { t } from '../app/localization.ts';
 
 export interface TopBarProps {
@@ -11,8 +11,6 @@ export interface TopBarProps {
   canUndo: boolean;
   canRedo: boolean;
   playing: boolean;
-  wireframe: boolean;
-  gizmoMode: GizmoMode;
   projection: ViewportProjection;
   versions: Record<string, string>;
   onRename: (name: string) => void;
@@ -21,9 +19,7 @@ export interface TopBarProps {
   onNewProject: (engine: ViewportEngine) => void;
   onUndo: () => void;
   onRedo: () => void;
-  onGizmo: (mode: GizmoMode) => void;
   onProjection: (view: ViewportProjection) => void;
-  onToggleWireframe: () => void;
   onPlay: () => void;
   onStop: () => void;
   onSave: () => void;
@@ -72,25 +68,12 @@ export function TopBar(props: TopBarProps) {
         <button disabled={!props.canRedo} onClick={props.onRedo} title="Ctrl+Y">{t('ui.redo')}</button>
       </div>
       <div className="toolbar-group">
-        {(['translate', 'rotate', 'scale'] as const).map((gizmo, index) => (
-          <button
-            key={gizmo}
-            className={props.gizmoMode === gizmo && !props.playing ? 'active' : ''}
-            onClick={() => props.onGizmo(gizmo)}
-            title={`${gizmo} (Q/W/E)`}
-          >
-            {['移动 W', '旋转 E', '缩放 R'][index]}
-          </button>
-        ))}
-      </div>
-      <div className="toolbar-group">
-        <select value={props.projection} onChange={(e) => props.onProjection(e.target.value as ViewportProjection)}>
+        <select value={props.projection} onChange={(e) => props.onProjection(e.target.value as ViewportProjection)} title="视口投影方式">
           <option value="perspective">透视</option>
           <option value="top">顶视图</option>
           <option value="front">前视图</option>
           <option value="right">右视图</option>
         </select>
-        <button className={props.wireframe ? 'active' : ''} onClick={props.onToggleWireframe}>{t('ui.wireframe')}</button>
       </div>
       <div className="version-indicator">
         {(scene.engine === 'threejs' ? ['three', '@dimforge/rapier3d-compat'] : ['@babylonjs/core', '@babylonjs/havok']).map((name) => (

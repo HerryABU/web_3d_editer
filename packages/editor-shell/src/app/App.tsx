@@ -215,8 +215,6 @@ export function App() {
         canUndo={state.history.past.length > 0}
         canRedo={state.history.future.length > 0}
         playing={state.playing}
-        wireframe={state.wireframe}
-        gizmoMode={state.gizmoMode}
         projection={state.projection}
         versions={versions}
         onRename={(name) => dispatch({ type: 'rename-project', name })}
@@ -225,9 +223,7 @@ export function App() {
         onNewProject={(engine: ViewportEngine) => dispatch({ type: 'new-project', engine })}
         onUndo={() => dispatch({ type: 'undo' })}
         onRedo={() => dispatch({ type: 'redo' })}
-        onGizmo={(gizmoMode) => dispatch({ type: 'set-gizmo', mode: gizmoMode })}
         onProjection={(view) => dispatch({ type: 'set-projection', view })}
-        onToggleWireframe={() => dispatch({ type: 'toggle-wireframe' })}
         onPlay={handlePlay}
         onStop={() => dispatch({ type: 'set-playing', playing: false })}
         onSave={handleSave}
