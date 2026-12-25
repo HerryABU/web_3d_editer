@@ -92,6 +92,14 @@
       "from": "package.json"
     },
     {
+      "name": "@vitejs/plugin-vue",
+      "version": "6.1.2",
+      "license": "MIT",
+      "path": "node_modules\\@vitejs\\plugin-vue",
+      "declaredVersion": "6.1.2",
+      "from": "package.json"
+    },
+    {
       "name": "algebrite",
       "version": "1.4.0",
       "license": "MIT",
@@ -169,6 +177,14 @@
       "license": "MIT",
       "path": "node_modules\\vite",
       "declaredVersion": "7.1.12",
+      "from": "package.json"
+    },
+    {
+      "name": "vue",
+      "version": "3.5.48",
+      "license": "MIT",
+      "path": "node_modules\\vue",
+      "declaredVersion": "3.5.48",
       "from": "package.json"
     }
   ]
