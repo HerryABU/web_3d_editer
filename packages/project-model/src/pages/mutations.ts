@@ -126,6 +126,56 @@ export function removeBlock(pages: PageDocument[], pageId: string, blockId: stri
   }));
 }
 
+/** 把页面移动到指定下标（拖拽排序）；非法下标或原地移动返回原数组。 */
+export function reorderPage(pages: PageDocument[], pageId: string, toIndex: number): PageDocument[] {
+  const from = pages.findIndex((page) => page.id === pageId);
+  if (from < 0) return pages;
+  const to = Math.max(0, Math.min(pages.length - 1, Math.trunc(toIndex)));
+  if (!Number.isFinite(to) || to === from) return pages;
+  const next = [...pages];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
+  return next;
+}
+
+function cloneBlockWithId(block: TextBlock, id: string): TextBlock {
+  return block.type === 'bullets' ? { ...block, id, items: [...block.items] } : { ...block, id };
+}
+
+/** 复制文本块并插入到原块之后（PowerPoint 的 Ctrl+D 体验）。 */
+export function duplicateBlock(
+  pages: PageDocument[],
+  pageId: string,
+  blockId: string,
+): { pages: PageDocument[]; block: TextBlock | null } {
+  const page = findPage(pages, pageId);
+  const index = page ? page.blocks.findIndex((block) => block.id === blockId) : -1;
+  if (!page || index < 0) return { pages, block: null };
+  const copy = cloneBlockWithId(page.blocks[index], nextId('b'));
+  const next = replacePage(pages, pageId, (current) => {
+    const blocks = [...current.blocks];
+    blocks.splice(index + 1, 0, copy);
+    return { ...current, blocks };
+  });
+  return { pages: next, block: copy };
+}
+
+/** 把文本块移动到指定下标（拖拽排序）；非法下标或原地移动返回原数组。 */
+export function reorderBlock(pages: PageDocument[], pageId: string, blockId: string, toIndex: number): PageDocument[] {
+  const page = findPage(pages, pageId);
+  if (!page) return pages;
+  const from = page.blocks.findIndex((block) => block.id === blockId);
+  if (from < 0) return pages;
+  const to = Math.max(0, Math.min(page.blocks.length - 1, Math.trunc(toIndex)));
+  if (!Number.isFinite(to) || to === from) return pages;
+  return replacePage(pages, pageId, (current) => {
+    const blocks = [...current.blocks];
+    const [moved] = blocks.splice(from, 1);
+    blocks.splice(to, 0, moved);
+    return { ...current, blocks };
+  });
+}
+
 export function moveBlock(pages: PageDocument[], pageId: string, blockId: string, direction: -1 | 1): PageDocument[] {
   return replacePage(pages, pageId, (page) => {
     const index = page.blocks.findIndex((block) => block.id === blockId);
