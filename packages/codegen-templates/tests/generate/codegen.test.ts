@@ -53,7 +53,7 @@ test('acceptance 7: symbolic expression port emits Math.sin(t) * 2 with no symbo
   const result = await generateCode(graph, { stripNodeMarkers: true });
   assert.match(result.code, /Math\.sin\(t\) \* 2/);
   assert.doesNotMatch(result.code, /algebrite|@cortex-js|nerdamer/i);
-  const bundle = await buildExportBundle(graph);
+  const bundle = await buildExportBundle(graph, { dependencies: [] });
   assert.match(bundle.mainTs, /Math\.sin\(t\) \* 2/);
   assert.equal(bundle.dependencies['algebrite'], undefined);
 });

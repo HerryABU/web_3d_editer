@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import type { GraphDocument } from '@web3d/graph-model';
 import { generateCode } from './generator.ts';
 
@@ -25,6 +24,10 @@ export function dependenciesForGraph(graph: GraphDocument): Record<string, strin
   return Object.fromEntries(names.sort().map((name) => [name, dependencyVersions[name]]));
 }
 
+export interface LicenseTable {
+  dependencies: { name: string; version: string; license: string; path: string }[];
+}
+
 export interface ExportBundle {
   mainTs: string;
   packageJson: string;
@@ -33,7 +36,7 @@ export interface ExportBundle {
   templateVersions: Record<string, string>;
 }
 
-export async function buildExportBundle(graph: GraphDocument, licenseTablePath?: string): Promise<ExportBundle> {
+export async function buildExportBundle(graph: GraphDocument, licenseTable: LicenseTable): Promise<ExportBundle> {
   const generated = await generateCode(graph, { stripNodeMarkers: true });
   const dependencies = dependenciesForGraph(graph);
   const packageJson = JSON.stringify({
@@ -45,10 +48,9 @@ export async function buildExportBundle(graph: GraphDocument, licenseTablePath?:
     dependencies,
   }, null, 2) + '\n';
 
-  const selectedLicenses = licenseTablePath
-    ? readSelectedLicenses(licenseTablePath, Object.keys(dependencies))
-    : Object.fromEntries(Object.keys(dependencies).map((name) => [name, 'see licenses.json']));
-
+  const selectedLicenses = Object.fromEntries(
+    Object.keys(dependencies).map((name) => [name, licenseTable.dependencies.find((d) => d.name === name)?.license || 'UNKNOWN']),
+  );
   const licensesJson = JSON.stringify({
     schemaVersion: 1,
     engine: graph.engine,
@@ -63,11 +65,4 @@ export async function buildExportBundle(graph: GraphDocument, licenseTablePath?:
     dependencies,
     templateVersions: generated.templateVersions,
   };
-}
-
-function readSelectedLicenses(path: string, names: string[]): Record<string, string> {
-  const table = JSON.parse(readFileSync(path, 'utf8')) as { dependencies: { name: string; license: string }[] };
-  return Object.fromEntries(
-    names.map((name) => [name, table.dependencies.find((d) => d.name === name)?.license || 'UNKNOWN']),
-  );
 }
