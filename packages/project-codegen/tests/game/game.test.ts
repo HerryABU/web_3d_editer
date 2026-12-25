@@ -105,6 +105,7 @@ test('game mode + React + Three.js: emits level select, GameStage and Three runt
   assert.equal(paths.includes('src/blocks/BlockView.tsx'), false);
   assert.match(file(result, 'src/game/runtime.ts'), /from 'three'/);
   assert.match(file(result, 'src/game/runtime.ts'), /createGame\(canvas: HTMLCanvasElement/);
+  assert.match(file(result, 'src/game/runtime.ts'), /function startLevel[\s\S]*?running = true;[\s\S]*?core\.start/);
   assert.match(file(result, 'src/App.tsx'), /LEVELS/);
   assert.match(file(result, 'src/App.tsx'), /选择关卡/);
   assert.match(file(result, 'src/game/GameStage.tsx'), /下一关/);

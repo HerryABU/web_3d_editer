@@ -186,6 +186,7 @@ export function createGame(canvas: HTMLCanvasElement, hooks: GameHooks): GameHan
   frame = requestAnimationFrame(tick);
 
   function startLevel(levelIndex: number): void {
+    running = true;
     lastKey = '';
     last = performance.now();
     const snapshot = core.start(levelIndex);

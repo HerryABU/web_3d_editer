@@ -171,6 +171,7 @@ export function createGame(canvas: HTMLCanvasElement, hooks: GameHooks): GameHan
   engine.resize();
 
   function startLevel(levelIndex: number): void {
+    running = true;
     lastKey = '';
     const snapshot = core.start(levelIndex);
     rebuildArena();
