@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { checkBrowserExportLicenses } from '@web3d/export-runtime';
-import { buildPreviewHtml, compileGeneratedCode } from '@web3d/preview-runtime';
+import { buildPreviewHtml, bundleVirtualFiles, compileGeneratedCode } from '@web3d/preview-runtime';
+import {
+  GAME_PREVIEW_ENTRY, buildZip, gamePreviewEntrySource, renderDocumentPreviewHtml,
+  renderGamePreviewOverlayHtml, renderPagesOverlayHtml,
+} from '@web3d/project-codegen';
 import { coerceProject, modeDescriptor, pageKindForMode, type BlockType, type GameLevelConfig, type PageDocument, type TextBlock } from '@web3d/project-model';
-import { createSceneExportManifest } from '@web3d/scene-codegen';
 import {
   addEntity, defaultComponent, removeEntity, renameEntity, reparentEntity, setComponent,
   toggleVisibility,
@@ -25,9 +27,19 @@ import {
   type WorkspaceRightTab,
 } from './workspace-state.ts';
 import { useSceneCodegen } from './use-scene-codegen.ts';
+import { useProjectCodegen } from './use-project-codegen.ts';
 
-function downloadFile(name: string, content: string): void {
-  const url = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }));
+function downloadFile(name: string, content: string, type = 'text/plain;charset=utf-8'): void {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function downloadBytes(name: string, bytes: Uint8Array, type = 'application/zip'): void {
+  const url = URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type }));
   const link = document.createElement('a');
   link.href = url;
   link.download = name;
@@ -42,6 +54,9 @@ export function App() {
   const scene = project.scene;
   const mode = modeDescriptor(project.mode);
   const { result, error: generationError } = useSceneCodegen(scene);
+  const {
+    result: projectResult, error: projectError, blocked: projectBlocked, compiling: projectCompiling,
+  } = useProjectCodegen(project);
   const resultRef = useRef(result);
   resultRef.current = result;
   const log = useCallback((text: string, level: 'info' | 'error' = 'info') => dispatch({ type: 'log', entry: { level, text } }), []);
@@ -78,37 +93,59 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (!state.playing || !resultRef.current) return;
+    if (!state.playing) return;
     let cancelled = false;
-    compileGeneratedCode(resultRef.current.code)
-      .then((compiled) => {
+    const run = async () => {
+      if (project.mode === 'document') {
+        dispatch({ type: 'set-preview', html: renderDocumentPreviewHtml(project), lineOffset: 0 });
+        log(`文档 · 幻灯片预览已生成（${project.pages.length} 页 · ${project.framework === 'vue' ? 'Vue 3' : 'React 19'} 导出）`);
+        return;
+      }
+      if (project.mode === 'game') {
+        if (!projectResult) {
+          if (projectCompiling) return;
+          throw new Error(projectError || '独立项目尚未生成');
+        }
+        if (projectCompiling) return;
+        const gameFiles = projectResult.files
+          .filter((file) => /^src\/(content|game\/core|game\/runtime)\.ts$/.test(file.path))
+          .map((file) => ({ path: file.path, content: file.content }));
+        const bundle = await bundleVirtualFiles(
+          [...gameFiles, { path: GAME_PREVIEW_ENTRY, content: gamePreviewEntrySource() }],
+          GAME_PREVIEW_ENTRY,
+        );
         if (cancelled) return;
-        const doc = buildPreviewHtml(scene.engine, compiled.js);
+        const doc = buildPreviewHtml(scene.engine, bundle.js, renderGamePreviewOverlayHtml(project));
         dispatch({ type: 'set-preview', html: doc.html, lineOffset: doc.lineOffset });
-        log(`Play 模式已编译并运行（${compiled.lineCount} 行 TS）`);
-      })
-      .catch((err) => log(`Play 编译失败: ${String(err)}`, 'error'));
+        log(`游戏预览已打包并运行（${bundle.inputs.length} 个模块 · ${(bundle.size / 1024).toFixed(1)} KB · ${project.pages.filter((p) => p.kind === 'level').length} 关）`);
+        return;
+      }
+      const sceneCode = resultRef.current;
+      if (!sceneCode) throw new Error(generationError || '场景代码尚未生成');
+      const compiled = await compileGeneratedCode(sceneCode.code);
+      if (cancelled) return;
+      const doc = buildPreviewHtml(scene.engine, compiled.js, renderPagesOverlayHtml(project));
+      dispatch({ type: 'set-preview', html: doc.html, lineOffset: doc.lineOffset });
+      log(`Play 模式已编译并运行（${compiled.lineCount} 行 TS · ${mode.pageNoun}叠加层已注入）`);
+    };
+    run().catch((err) => { if (!cancelled) log(`Play 编译失败: ${String(err)}`, 'error'); });
     return () => { cancelled = true; };
-  }, [state.playing, scene]);
+  }, [state.playing, project, result, generationError, projectResult, projectError, projectCompiling, log, mode.pageNoun]);
 
   const handlePlay = () => {
-    if (!result) { log('场景代码尚未生成，无法运行', 'error'); return; }
     dispatch({ type: 'set-playing', playing: true });
   };
 
   const handleExport = () => {
     try {
-      const manifest = createSceneExportManifest(scene, licenses);
-      const licenseResult = checkBrowserExportLicenses(manifest.dependencies, licenses);
-      if (!licenseResult.ok) {
-        log(`EXPORT BLOCKED: ${licenseResult.violations.join('; ')}`, 'error');
-        return;
-      }
-      if (!result) throw new Error(generationError || '场景代码未生成');
-      downloadFile('main.ts', result.code);
-      downloadFile('package.json', manifest.packageJson);
-      downloadFile('licenses.json', manifest.licensesJson);
-      log('已导出 main.ts、package.json、licenses.json');
+      if (projectBlocked || projectError) throw new Error(projectError || '许可证白名单校验未通过');
+      if (!projectResult) throw new Error('独立项目尚未生成完成，请稍候再导出');
+      const zipFiles = projectResult.files.map((file) => ({
+        path: `${projectResult.slug}/${file.path}`,
+        content: file.content,
+      }));
+      downloadBytes(`${projectResult.slug}.zip`, buildZip(zipFiles));
+      log(`已导出独立项目 ${projectResult.slug}.zip（${projectResult.files.length} 个文件 · ${(projectResult.totalBytes / 1024).toFixed(1)} KB · ${projectResult.framework === 'vue' ? 'Vue 3' : 'React 19'}）`);
     } catch (err) { log(`导出失败: ${String(err)}`, 'error'); }
   };
 
@@ -294,7 +331,12 @@ export function App() {
             error={generationError}
             console={state.console}
             dataTables={scene.dataTables}
+            projectResult={projectResult}
+            projectError={projectError}
+            projectBlocked={projectBlocked}
+            projectCompiling={projectCompiling}
             onSetTab={(tab) => dispatch({ type: 'set-bottom-tab', tab })}
+            onExportProject={handleExport}
             onImportDataTable={(name, values) => commit({ ...scene, dataTables: { ...scene.dataTables, [name]: values } }, '导入数据表')}
           />
         </div>

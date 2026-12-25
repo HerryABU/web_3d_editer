@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import type { SceneCompileResult } from '@web3d/scene-codegen';
+import type { GeneratedProject } from '@web3d/project-codegen';
 import type { ConsoleEntry, WorkspaceState } from '../app/workspace-state.ts';
 import { t } from '../app/localization.ts';
+import { ProjectFilesPanel } from './project/ProjectFilesPanel.tsx';
 
 export interface BottomPanelProps {
   tab: WorkspaceState['bottomTab'];
@@ -9,11 +11,28 @@ export interface BottomPanelProps {
   error: string | null;
   console: ConsoleEntry[];
   dataTables: Record<string, number[]>;
+  projectResult: GeneratedProject | null;
+  projectError: string | null;
+  projectBlocked: boolean;
+  projectCompiling: boolean;
   onSetTab: (tab: WorkspaceState['bottomTab']) => void;
+  onExportProject: () => void;
   onImportDataTable: (name: string, values: number[]) => void;
 }
 
-export function BottomPanel({ tab, result, error, console: logs, dataTables, onSetTab, onImportDataTable }: BottomPanelProps) {
+const TAB_LABELS: Record<WorkspaceState['bottomTab'], string> = {
+  code: 'ui.code',
+  project: 'ui.projectFiles',
+  console: 'ui.console',
+  data: 'ui.dataTable',
+};
+
+export function BottomPanel(props: BottomPanelProps) {
+  const {
+    tab, result, error, console: logs, dataTables,
+    projectResult, projectError, projectBlocked, projectCompiling,
+    onSetTab, onExportProject, onImportDataTable,
+  } = props;
   const [dataText, setDataText] = useState('');
   const [dataError, setDataError] = useState('');
   const lines = (result?.code || '').split('\n');
@@ -21,13 +40,19 @@ export function BottomPanel({ tab, result, error, console: logs, dataTables, onS
   return (
     <section className="bottom-panel">
       <div className="bottom-tabs">
-        {(['code', 'console', 'data'] as const).map((item) => (
+        {(['code', 'project', 'console', 'data'] as const).map((item) => (
           <button key={item} className={tab === item ? 'active' : ''} onClick={() => onSetTab(item)}>
-            {t(`ui.${item === 'code' ? 'code' : item === 'console' ? 'console' : 'dataTable'}`)}
+            {t(TAB_LABELS[item])}
           </button>
         ))}
         <span className="code-stats">
-          {t('ui.lines')}: {result?.lineCount || 0} · {t('ui.bundle')}: {((result?.estimatedBundleBytes || 0) / 1024 / 1024).toFixed(2)} MB · 实体: {result?.entityCount || 0}
+          {tab === 'project' ? (
+            projectResult
+              ? <>独立项目: {projectResult.files.length} 文件 · {(projectResult.totalBytes / 1024).toFixed(1)} KB · {projectResult.framework === 'vue' ? 'Vue 3' : 'React 19'} · {projectResult.mode}</>
+              : (projectCompiling ? '正在生成独立项目…' : '独立项目未生成')
+          ) : (
+            <>{t('ui.lines')}: {result?.lineCount || 0} · {t('ui.bundle')}: {((result?.estimatedBundleBytes || 0) / 1024 / 1024).toFixed(2)} MB · 实体: {result?.entityCount || 0}</>
+          )}
         </span>
       </div>
       {tab === 'code' && (
@@ -44,6 +69,15 @@ export function BottomPanel({ tab, result, error, console: logs, dataTables, onS
             ))}
           </div>
         </div>
+      )}
+      {tab === 'project' && (
+        <ProjectFilesPanel
+          result={projectResult}
+          error={projectError}
+          blocked={projectBlocked}
+          compiling={projectCompiling}
+          onExport={onExportProject}
+        />
       )}
       {tab === 'console' && (
         <div className="console-body">
