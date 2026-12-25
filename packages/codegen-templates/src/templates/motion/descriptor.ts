@@ -21,6 +21,26 @@ const fields: Record<string, Record<string, ConfigFieldSchema>> = {
   driven: {
     followRotation: { type: 'boolean', default: true },
   },
+  circle: {
+    radius: { type: 'number', default: 3, minimum: 0.1 },
+    speed: { type: 'expression', default: '1' },
+  },
+  ellipse: {
+    radiusX: { type: 'number', default: 4, minimum: 0.1 },
+    radiusZ: { type: 'number', default: 2, minimum: 0.1 },
+    speed: { type: 'expression', default: '0.8' },
+  },
+  parabola: {
+    distance: { type: 'number', default: 6 },
+    peak: { type: 'number', default: 3, minimum: 0 },
+    duration: { type: 'number', default: 2, minimum: 0.1 },
+    loop: { type: 'boolean', default: true },
+  },
+  bounce: {
+    gravity: { type: 'number', default: 9.81, minimum: 0 },
+    restitution: { type: 'number', default: 0.65, minimum: 0, maximum: 1 },
+    drift: { type: 'expression', default: '1.2' },
+  },
 };
 
 const labels: Record<string, string> = {
@@ -29,6 +49,10 @@ const labels: Record<string, string> = {
   sine: 'node.motion.sine',
   path: 'node.motion.path',
   driven: 'node.motion.driven',
+  circle: 'node.motion.circle',
+  ellipse: 'node.motion.ellipse',
+  parabola: 'node.motion.parabola',
+  bounce: 'node.motion.bounce',
 };
 
 const inputPorts: Record<string, { id: string; labelKey: string; type: 'Mesh' | 'Expression' | 'Number' | 'PhysicsBody' }[]> = {
@@ -50,6 +74,17 @@ const inputPorts: Record<string, { id: string; labelKey: string; type: 'Mesh' | 
     { id: 'target', labelKey: 'port.target', type: 'Mesh' },
     { id: 'body', labelKey: 'port.body', type: 'PhysicsBody' },
   ],
+  circle: [
+    { id: 'target', labelKey: 'port.target', type: 'Mesh' },
+    { id: 'speed', labelKey: 'port.speed', type: 'Expression' },
+    { id: 'radius', labelKey: 'port.radius', type: 'Number' },
+  ],
+  ellipse: [
+    { id: 'target', labelKey: 'port.target', type: 'Mesh' },
+    { id: 'speed', labelKey: 'port.speed', type: 'Expression' },
+  ],
+  parabola: [{ id: 'target', labelKey: 'port.target', type: 'Mesh' }],
+  bounce: [{ id: 'target', labelKey: 'port.target', type: 'Mesh' }],
 };
 
 export function motionDescriptor(id: string, engine: EngineId): TemplateDescriptor {
@@ -70,4 +105,4 @@ export function motionDescriptor(id: string, engine: EngineId): TemplateDescript
   };
 }
 
-export const motionKinds = ['orbit', 'linear', 'sine', 'path', 'driven'] as const;
+export const motionKinds = ['orbit', 'linear', 'sine', 'path', 'driven', 'circle', 'ellipse', 'parabola', 'bounce'] as const;
