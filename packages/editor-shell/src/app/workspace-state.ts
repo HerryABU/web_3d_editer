@@ -1,9 +1,9 @@
 import {
-  addPage, addTextBlock, createProject, duplicatePage, findPage, frameworkDescriptor, modeDescriptor,
-  moveBlock, movePage, removeBlock, removePage, updateBlock, updateLevelConfig, updatePage, withFramework,
-  withMode, withPages,
+  addPage, addTextBlock, applySlideLayout, canApplySlideLayout, createProject, duplicateBlock, duplicatePage, findPage,
+  findProjectTemplate, frameworkDescriptor, modeDescriptor, moveBlock, movePage, removeBlock, removePage, reorderBlock,
+  reorderPage, updateBlock, updateLevelConfig, updatePage, withFramework, withMode, withPages,
   type BlockType, type GameLevelConfig, type PageDocument, type PageKind, type ProjectDocument, type ProjectMode,
-  type TextBlock, type UiFramework,
+  type SlideLayoutId, type TextBlock, type UiFramework,
 } from '@web3d/project-model';
 import {
   commitHistory, createHistory, redoHistory, undoHistory,
@@ -57,7 +57,10 @@ export type WorkspaceAction =
   | { type: 'set-mode'; mode: ProjectMode }
   | { type: 'set-framework'; framework: UiFramework }
   | { type: 'new-project'; engine: ViewportEngine }
+  | { type: 'create-from-template'; templateId: string; framework: UiFramework; engine: ViewportEngine }
   | { type: 'load-project'; project: ProjectDocument }
+  | { type: 'apply-layout'; pageId: string; layoutId: SlideLayoutId }
+  | { type: 'reorder-page'; pageId: string; toIndex: number }
   | { type: 'add-page'; kind?: PageKind; afterId?: string | null }
   | { type: 'duplicate-page'; pageId: string }
   | { type: 'remove-page'; pageId: string }
@@ -67,7 +70,9 @@ export type WorkspaceAction =
   | { type: 'add-block'; pageId: string; blockType: BlockType; afterBlockId?: string | null }
   | { type: 'update-block'; pageId: string; blockId: string; patch: Partial<TextBlock> }
   | { type: 'remove-block'; pageId: string; blockId: string }
+  | { type: 'duplicate-block'; pageId: string; blockId: string }
   | { type: 'move-block'; pageId: string; blockId: string; direction: -1 | 1 }
+  | { type: 'reorder-block'; pageId: string; blockId: string; toIndex: number }
   | { type: 'set-gizmo'; mode: GizmoMode }
   | { type: 'set-projection'; view: ViewportProjection }
   | { type: 'toggle-wireframe' }
@@ -229,6 +234,35 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
         console: appendLog(state, `已用 ${action.engine === 'threejs' ? 'Three.js' : 'Babylon.js'} 重新创建场景`),
       };
     }
+    case 'create-from-template': {
+      const template = findProjectTemplate(action.templateId);
+      if (!template) return state;
+      const fresh = createProject({
+        engine: action.engine, framework: action.framework, templateId: template.id, name: template.suggestedName,
+      });
+      const base = createWorkspaceState(action.engine, { project: fresh });
+      const pagesFirst = prefersPages(fresh.mode);
+      const text = `已从模板「${template.label}」创建项目（${fresh.pages.length} 页 · ${frameworkDescriptor(fresh.framework).label}${action.engine === 'threejs' ? ' · Three.js' : ' · Babylon.js'}）`;
+      return {
+        ...base,
+        leftTab: pagesFirst ? 'pages' : 'scene',
+        centerView: pagesFirst ? 'pages' : 'viewport',
+        rightTab: pagesFirst ? 'page' : 'inspector',
+        console: [...base.console, { level: 'info', text }],
+      };
+    }
+    case 'apply-layout': {
+      const target = findPage(project.pages, action.pageId);
+      if (!target || !canApplySlideLayout(target)) return state;
+      const pages = applySlideLayout(project.pages, action.pageId, action.layoutId);
+      if (pages === project.pages) return state;
+      return applyPages(state, pages, '套用版式', { selectBlockId: null });
+    }
+    case 'reorder-page': {
+      const pages = reorderPage(project.pages, action.pageId, action.toIndex);
+      if (pages === project.pages) return state;
+      return applyPages(state, pages, '拖拽调整页面顺序', { selectPageId: action.pageId });
+    }
     case 'load-project':
       return {
         ...createWorkspaceState(action.project.scene.engine, { project: action.project }),
@@ -265,8 +299,18 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
       return applyPages(state, updateBlock(project.pages, action.pageId, action.blockId, action.patch), '编辑文本块', { coalesce: true });
     case 'remove-block':
       return applyPages(state, removeBlock(project.pages, action.pageId, action.blockId), '删除文本块', { selectBlockId: null });
+    case 'duplicate-block': {
+      const copied = duplicateBlock(project.pages, action.pageId, action.blockId);
+      if (!copied.block) return state;
+      return applyPages(state, copied.pages, '复制文本块', { selectBlockId: copied.block.id });
+    }
     case 'move-block':
       return applyPages(state, moveBlock(project.pages, action.pageId, action.blockId, action.direction), '调整文本块顺序');
+    case 'reorder-block': {
+      const pages = reorderBlock(project.pages, action.pageId, action.blockId, action.toIndex);
+      if (pages === project.pages) return state;
+      return applyPages(state, pages, '拖拽调整文本块顺序');
+    }
     case 'set-gizmo':
       return { ...state, gizmoMode: action.mode };
     case 'set-projection':

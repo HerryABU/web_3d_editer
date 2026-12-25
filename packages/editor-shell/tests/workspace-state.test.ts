@@ -204,3 +204,70 @@ test('loading legacy scene JSON or a new project document is coerced safely', ()
   assert.equal(loaded.centerView, 'pages');
   assert.match(loaded.console.at(-1)!.text, /Deck/);
 });
+
+test('create-from-template builds a ready-to-edit project with chosen framework and engine', () => {
+  const state = run(createWorkspaceState('threejs'), {
+    type: 'create-from-template', templateId: 'doc-teaching', framework: 'vue', engine: 'babylonjs',
+  });
+  assert.equal(current(state).mode, 'document');
+  assert.equal(current(state).framework, 'vue');
+  assert.equal(current(state).scene.engine, 'babylonjs');
+  assert.equal(current(state).pages.length, 4);
+  assert.equal(state.leftTab, 'pages');
+  assert.equal(state.centerView, 'pages');
+  assert.equal(state.rightTab, 'page');
+  assert.equal(state.selectedPageId, current(state).pages[0].id);
+  assert.equal(state.history.past.length, 0);
+  assert.match(state.console.at(-1)!.text, /教学课件/);
+  assert.match(state.console.at(-1)!.text, /Vue/);
+  assert.equal(run(state, { type: 'create-from-template', templateId: 'missing', framework: 'react', engine: 'threejs' }), state);
+
+  const game = run(createWorkspaceState('threejs'), {
+    type: 'create-from-template', templateId: 'game-arena', framework: 'react', engine: 'threejs',
+  });
+  assert.equal(current(game).mode, 'game');
+  assert.equal(current(game).pages.length, 3);
+  assert.equal(game.centerView, 'pages');
+});
+
+test('apply-layout swaps the page blocks, clears block selection and is undoable', () => {
+  let state = run(createWorkspaceState('threejs'), { type: 'set-mode', mode: 'document' });
+  const pageId = current(state).pages[0].id;
+  state = run(state, { type: 'apply-layout', pageId, layoutId: 'stats' });
+  assert.equal(current(state).pages[0].blocks.length, 4);
+  assert.deepEqual(current(state).pages[0].blocks.map((b) => b.type), ['paragraph', 'stat', 'stat', 'stat']);
+  assert.equal(state.selectedBlockId, null);
+  assert.match(state.history.label, /版式/);
+
+  state = run(state, { type: 'undo' });
+  assert.ok(current(state).pages[0].blocks.some((b) => b.type === 'button'));
+
+  const game = run(createWorkspaceState('threejs'), { type: 'set-mode', mode: 'game' });
+  assert.equal(run(game, { type: 'apply-layout', pageId: current(game).pages[0].id, layoutId: 'cover' }), game);
+});
+
+test('reorder-page, duplicate-block and reorder-block flow through history', () => {
+  let state = run(createWorkspaceState('threejs'), { type: 'set-mode', mode: 'document' });
+  const ids = current(state).pages.map((p) => p.id);
+  state = run(state, { type: 'reorder-page', pageId: ids[0], toIndex: 2 });
+  assert.deepEqual(current(state).pages.map((p) => p.id), [ids[1], ids[2], ids[0]]);
+  assert.equal(run(state, { type: 'reorder-page', pageId: ids[0], toIndex: 2 }), state, 'same index is a no-op');
+
+  const pageId = state.selectedPageId!;
+  assert.equal(pageId, ids[0], 'dragged page stays selected');
+  const pageOf = () => current(state).pages.find((p) => p.id === pageId)!;
+  const blockCount = pageOf().blocks.length;
+  const blockId = pageOf().blocks[0].id;
+  state = run(state, { type: 'duplicate-block', pageId, blockId });
+  assert.equal(pageOf().blocks.length, blockCount + 1);
+  assert.equal(state.selectedBlockId, pageOf().blocks[1].id);
+  const copyId = state.selectedBlockId!;
+
+  state = run(state, { type: 'reorder-block', pageId, blockId: copyId, toIndex: 0 });
+  assert.equal(pageOf().blocks[0].id, copyId);
+  assert.equal(state.selectedBlockId, copyId, 'reorder keeps block selection');
+  assert.equal(run(state, { type: 'reorder-block', pageId, blockId: copyId, toIndex: 0 }), state);
+
+  state = run(state, { type: 'undo' }, { type: 'undo' });
+  assert.equal(pageOf().blocks.length, blockCount, 'undo restores block list');
+});
