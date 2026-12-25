@@ -1,15 +1,22 @@
 import { useRef, useState } from 'react';
-import type { EditorAction, EditorState } from '../app/editor-state.ts';
-import type { PortRef, TemplateLookup } from '@web3d/graph-model';
+import type { GraphDocument, PortRef, TemplateLookup } from '@web3d/graph-model';
 import { EdgeLayer } from './EdgeLayer.tsx';
 import { NodeCard } from './NodeCard.tsx';
 import { screenToCanvas, type Point } from './canvas-utils.ts';
 
 export interface GraphCanvasProps {
-  state: EditorState;
+  graph: GraphDocument;
   templates: TemplateLookup;
-  dispatch: React.Dispatch<EditorAction>;
-  onRequestGroup: () => void;
+  selectedNodeId: string | null;
+  selectedNodeIds: string[];
+  onAddNode: (nodeType: string, position: Point) => void;
+  onMoveNode: (id: string, position: Point) => void;
+  onConnect: (from: PortRef, to: PortRef) => void;
+  onRemoveEdge: (id: string) => void;
+  onRemoveNode: (id: string) => void;
+  onSelectNode: (id: string | null) => void;
+  onSelectArea: (ids: string[]) => void;
+  onGroupSelected?: (label: string) => void;
 }
 
 type Interaction =
@@ -18,12 +25,14 @@ type Interaction =
   | { kind: 'drag-node'; id: string; offset: Point }
   | { kind: 'box'; start: Point; current: Point };
 
-export function GraphCanvas({ state, templates, dispatch, onRequestGroup }: GraphCanvasProps) {
+export function GraphCanvas(props: GraphCanvasProps) {
   const [pan, setPan] = useState<Point>({ x: 20, y: 20 });
   const [zoom, setZoom] = useState(1);
   const [interaction, setInteraction] = useState<Interaction>({ kind: 'none' });
   const [cursor, setCursor] = useState<Point | null>(null);
+  const [connecting, setConnecting] = useState<PortRef | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const activeConnecting = connecting;
 
   const localPoint = (event: { clientX: number; clientY: number }): Point => {
     const rect = containerRef.current!.getBoundingClientRect();
@@ -32,18 +41,16 @@ export function GraphCanvas({ state, templates, dispatch, onRequestGroup }: Grap
 
   const handleWheel = (event: React.WheelEvent) => {
     event.preventDefault();
-    const next = Math.min(2, Math.max(0.4, zoom * (event.deltaY > 0 ? 0.9 : 1.1)));
-    setZoom(next);
+    setZoom(Math.min(2, Math.max(0.4, zoom * (event.deltaY > 0 ? 0.9 : 1.1))));
   };
 
   const handleBackgroundDown = (event: React.PointerEvent) => {
     if (event.target !== event.currentTarget) return;
     const point = localPoint(event);
-    if (event.shiftKey) {
-      setInteraction({ kind: 'box', start: point, current: point });
-    } else {
+    if (event.shiftKey) setInteraction({ kind: 'box', start: point, current: point });
+    else {
       setInteraction({ kind: 'pan', start: point, pan });
-      dispatch({ type: 'select-node', id: null });
+      props.onSelectNode(null);
     }
   };
 
@@ -54,7 +61,7 @@ export function GraphCanvas({ state, templates, dispatch, onRequestGroup }: Grap
     if (interaction.kind === 'pan') {
       setPan({ x: interaction.pan.x + screen.x - interaction.start.x, y: interaction.pan.y + screen.y - interaction.start.y });
     } else if (interaction.kind === 'drag-node') {
-      dispatch({ type: 'move-node', id: interaction.id, position: { x: canvas.x - interaction.offset.x, y: canvas.y - interaction.offset.y } });
+      props.onMoveNode(interaction.id, { x: canvas.x - interaction.offset.x, y: canvas.y - interaction.offset.y });
     } else if (interaction.kind === 'box') {
       setInteraction({ ...interaction, current: screen });
     }
@@ -64,15 +71,11 @@ export function GraphCanvas({ state, templates, dispatch, onRequestGroup }: Grap
     if (interaction.kind === 'box') {
       const start = screenToCanvas(interaction.start, pan, zoom);
       const end = screenToCanvas(interaction.current, pan, zoom);
-      const minX = Math.min(start.x, end.x);
-      const maxX = Math.max(start.x, end.x);
-      const minY = Math.min(start.y, end.y);
-      const maxY = Math.max(start.y, end.y);
-      const ids = state.graph.nodes.filter((n) => n.position.x >= minX && n.position.x <= maxX && n.position.y >= minY && n.position.y <= maxY).map((n) => n.id);
-      dispatch({ type: 'select-area', ids });
+      const minX = Math.min(start.x, end.x), maxX = Math.max(start.x, end.x);
+      const minY = Math.min(start.y, end.y), maxY = Math.max(start.y, end.y);
+      props.onSelectArea(props.graph.nodes.filter((n) => n.position.x >= minX && n.position.x <= maxX && n.position.y >= minY && n.position.y <= maxY).map((n) => n.id));
     }
     setInteraction({ kind: 'none' });
-    setCursor(null);
   };
 
   const handleDrop = (event: React.DragEvent) => {
@@ -80,26 +83,18 @@ export function GraphCanvas({ state, templates, dispatch, onRequestGroup }: Grap
     const nodeType = event.dataTransfer.getData('application/x-web3d-node');
     if (!nodeType) return;
     const point = screenToCanvas(localPoint(event), pan, zoom);
-    dispatch({ type: 'add-node', nodeType, position: { x: Math.round(point.x), y: Math.round(point.y) } });
+    props.onAddNode(nodeType, { x: Math.round(point.x), y: Math.round(point.y) });
   };
 
   const startNodeDrag = (id: string, event: React.PointerEvent) => {
     const canvas = screenToCanvas(localPoint(event), pan, zoom);
-    const node = state.graph.nodes.find((n) => n.id === id);
+    const node = props.graph.nodes.find((n) => n.id === id);
     if (!node) return;
     setInteraction({ kind: 'drag-node', id, offset: { x: canvas.x - node.position.x, y: canvas.y - node.position.y } });
   };
 
-  const startConnect = (port: PortRef) => {
-    dispatch({ type: 'set-issue', issue: null });
-    setConnecting(port);
-  };
-
-  const [connecting, setConnecting] = useState<PortRef | null>(null);
-  const activeConnecting = state.connectingFrom || connecting;
-
   const finishConnect = (port: PortRef) => {
-    if (activeConnecting) dispatch({ type: 'connect', from: activeConnecting, to: port });
+    if (activeConnecting) props.onConnect(activeConnecting, port);
     setConnecting(null);
     setCursor(null);
   };
@@ -119,7 +114,6 @@ export function GraphCanvas({ state, templates, dispatch, onRequestGroup }: Grap
       onPointerDown={handleBackgroundDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
-      onMouseUp={() => { if (activeConnecting && !cursor) setConnecting(null); }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={handleDrop}
     >
@@ -127,36 +121,37 @@ export function GraphCanvas({ state, templates, dispatch, onRequestGroup }: Grap
         <button onClick={() => setZoom((z) => Math.min(2, z * 1.15))}>放大</button>
         <button onClick={() => setZoom((z) => Math.max(0.4, z * 0.85))}>缩小</button>
         <button onClick={() => { setPan({ x: 20, y: 20 }); setZoom(1); }}>复位视图</button>
-        <button onClick={onRequestGroup} disabled={state.selectedNodeIds.length < 2}>分组选中 ({state.selectedNodeIds.length})</button>
+        {props.onGroupSelected && (
+          <button disabled={props.selectedNodeIds.length < 2} onClick={() => props.onGroupSelected?.('group')}>
+            分组选中 ({props.selectedNodeIds.length})
+          </button>
+        )}
         <span className="canvas-hint">Shift + 拖拽框选 · 拖拽输出端口到输入端口连线 · 点击连线删除</span>
       </div>
       <div className="canvas-world" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}>
         <EdgeLayer
-          graph={state.graph}
-          templates={templates}
+          graph={props.graph}
+          templates={props.templates}
           cursor={cursor}
           connectingFrom={activeConnecting}
-          onRemoveEdge={(id) => dispatch({ type: 'remove-edge', id })}
+          onRemoveEdge={props.onRemoveEdge}
         />
-        {state.graph.nodes.map((node) => (
+        {props.graph.nodes.map((node) => (
           <NodeCard
             key={node.id}
             node={node}
-            template={templates[node.type]}
-            selected={state.selectedNodeId === node.id || state.selectedNodeIds.includes(node.id)}
+            template={props.templates[node.type]}
+            selected={props.selectedNodeId === node.id || props.selectedNodeIds.includes(node.id)}
             connectingFrom={activeConnecting}
-            onSelect={(id) => dispatch({ type: 'select-node', id })}
+            onSelect={props.onSelectNode}
             onDragStart={startNodeDrag}
-            onStartConnect={startConnect}
+            onStartConnect={setConnecting}
             onFinishConnect={finishConnect}
-            onDelete={(id) => dispatch({ type: 'remove-node', id })}
+            onDelete={props.onRemoveNode}
           />
         ))}
       </div>
       {box && <div className="selection-box" style={box} />}
-      {state.graph.groups?.map((group) => (
-        <div className="group-badge" key={group.id}>{group.labelKey}: {group.nodeIds.length} 节点</div>
-      ))}
     </div>
   );
 }
