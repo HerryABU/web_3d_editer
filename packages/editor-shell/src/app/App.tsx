@@ -4,7 +4,7 @@ import {
   GAME_PREVIEW_ENTRY, buildZip, gamePreviewEntrySource, renderDocumentPreviewHtml,
   renderGamePreviewOverlayHtml, renderPagesOverlayHtml,
 } from '@web3d/project-codegen';
-import { coerceProject, modeDescriptor, pageKindForMode, type BlockType, type GameLevelConfig, type PageDocument, type TextBlock } from '@web3d/project-model';
+import { coerceProject, modeDescriptor, pageKindForMode, type BlockType, type GameLevelConfig, type PageDocument, type SlideLayoutDescriptor, type TextBlock } from '@web3d/project-model';
 import {
   addEntity, defaultComponent, removeEntity, renameEntity, reparentEntity, setComponent,
   toggleVisibility,
@@ -187,6 +187,9 @@ export function App() {
     onUpdateLevel: (patch: Partial<GameLevelConfig>) => {
       if (selectedPage) dispatch({ type: 'update-level', pageId: selectedPage.id, patch });
     },
+    onApplyLayout: (layoutId: SlideLayoutDescriptor['id']) => {
+      if (selectedPage) dispatch({ type: 'apply-layout', pageId: selectedPage.id, layoutId });
+    },
     onSelectBlock: (id: string | null) => dispatch({ type: 'select-block', id }),
     onAddBlock: (blockType: BlockType) => {
       if (selectedPage) dispatch({ type: 'add-block', pageId: selectedPage.id, blockType, afterBlockId: state.selectedBlockId });
@@ -315,6 +318,7 @@ export function App() {
               onSelectPage={(id) => dispatch({ type: 'select-page', id })}
               onUpdatePage={pageActions.onUpdatePage}
               onUpdateLevel={pageActions.onUpdateLevel}
+              onApplyLayout={pageActions.onApplyLayout}
               onSelectBlock={(id) => pageActions.onSelectBlock(id)}
               onAddBlock={pageActions.onAddBlock}
               onUpdateBlock={pageActions.onUpdateBlock}
@@ -370,6 +374,7 @@ export function App() {
               selectedBlockId={selectedPage && state.selectedBlockId ? state.selectedBlockId : null}
               onUpdatePage={pageActions.onUpdatePage}
               onUpdateLevel={pageActions.onUpdateLevel}
+              onApplyLayout={pageActions.onApplyLayout}
               onSelectBlock={(id) => pageActions.onSelectBlock(id)}
               onAddBlock={pageActions.onAddBlock}
               onMoveBlock={pageActions.onMoveBlock}

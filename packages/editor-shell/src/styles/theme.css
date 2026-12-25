@@ -287,3 +287,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .template-card-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .template-card-label { font-weight: 700; color: #fff; font-size: 12px; }
 .template-card-summary { color: var(--muted); font-size: 10px; line-height: 1.45; white-space: normal; }
+/* 一键版式条：页面编辑视图与右侧页面检视器共用 */
+.pe-layout-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 5px 10px; background: #1b202b; border-bottom: 1px solid var(--border); flex: 0 0 auto; }
+.pe-layout-title { color: var(--muted); font-size: 10px; letter-spacing: 0.05em; margin-right: 2px; white-space: nowrap; }
+.pe-layout-bar .chip-button { background: #1b2334; border: 1px solid var(--border); color: var(--text); padding: 2px 8px; }
+.pe-layout-bar .chip-button:hover { border-color: var(--accent); color: #fff; }
+.pe-layout-bar .chip-button.active { background: var(--accent-soft); border-color: var(--accent); color: #fff; font-weight: 600; }
+.pe-layout-current { margin-left: auto; color: var(--muted); font-size: 10px; white-space: nowrap; }
+.pe-layout-inspector .pe-layout-bar { background: transparent; border-bottom: none; padding: 0; }
+.pe-layout-inspector .pe-layout-current { display: none; }

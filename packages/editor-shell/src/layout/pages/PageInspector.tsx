@@ -1,8 +1,10 @@
 import {
   PAGE_KIND_CATALOG, modeDescriptor,
   type BlockType, type GameLevelConfig, type PageDocument, type PageKind, type ProjectMode,
+  type SlideLayoutDescriptor,
 } from '@web3d/project-model';
 import { LevelConfigEditor } from '../page-editor/LevelConfigEditor.tsx';
+import { LayoutBar } from '../page-editor/LayoutBar.tsx';
 import { BlockOutline } from './BlockOutline.tsx';
 import { allowedPageKinds } from './page-kinds.ts';
 
@@ -14,6 +16,7 @@ export interface PageInspectorProps {
   selectedBlockId: string | null;
   onUpdatePage: (patch: Partial<Pick<PageDocument, 'title' | 'subtitle' | 'kind'>>) => void;
   onUpdateLevel: (patch: Partial<GameLevelConfig>) => void;
+  onApplyLayout: (layoutId: SlideLayoutDescriptor['id']) => void;
   onSelectBlock: (id: string) => void;
   onAddBlock: (type: BlockType) => void;
   onMoveBlock: (id: string, direction: -1 | 1) => void;
@@ -60,6 +63,12 @@ export function PageInspector(props: PageInspectorProps) {
         <div className="inspector-section">
           <div className="inspector-section-title"><span>关卡配置</span></div>
           <LevelConfigEditor level={page.level} onChange={props.onUpdateLevel} />
+        </div>
+      )}
+      {page.kind !== 'level' && (
+        <div className="inspector-section pe-layout-inspector">
+          <div className="inspector-section-title"><span>一键版式</span></div>
+          <LayoutBar page={page} onApply={props.onApplyLayout} />
         </div>
       )}
       <div className="inspector-section">

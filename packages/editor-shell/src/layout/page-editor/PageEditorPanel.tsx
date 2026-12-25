@@ -1,10 +1,12 @@
 import {
   modeDescriptor,
-  type BlockType, type GameLevelConfig, type PageDocument, type PageKind, type ProjectDocument, type TextBlock,
+  type BlockType, type GameLevelConfig, type PageDocument, type PageKind, type ProjectDocument,
+  type SlideLayoutDescriptor, type TextBlock,
 } from '@web3d/project-model';
 import { allowedPageKinds, pageKindLabel } from '../pages/page-kinds.ts';
 import { AddBlockBar } from './AddBlockBar.tsx';
 import { BlockEditor } from './BlockEditor.tsx';
+import { LayoutBar } from './LayoutBar.tsx';
 import { LevelConfigEditor } from './LevelConfigEditor.tsx';
 
 export interface PageEditorPanelProps {
@@ -15,6 +17,7 @@ export interface PageEditorPanelProps {
   onSelectPage: (id: string) => void;
   onUpdatePage: (patch: Partial<Pick<PageDocument, 'title' | 'subtitle' | 'kind'>>) => void;
   onUpdateLevel: (patch: Partial<GameLevelConfig>) => void;
+  onApplyLayout: (layoutId: SlideLayoutDescriptor['id']) => void;
   onSelectBlock: (id: string) => void;
   onAddBlock: (type: BlockType) => void;
   onUpdateBlock: (blockId: string, patch: Partial<TextBlock>) => void;
@@ -46,6 +49,7 @@ export function PageEditorPanel(props: PageEditorPanelProps) {
         <button disabled={!nextPage} onClick={() => nextPage && props.onSelectPage(nextPage.id)}>下一页 →</button>
         <span className="pe-hint">像编辑幻灯片 / Word 一样：直接点击文字修改，用「+」添加段落、要点、数据卡或按钮</span>
       </div>
+      <LayoutBar page={page} onApply={props.onApplyLayout} />
       <div className="page-editor-stage">
         <article className={`pe-sheet pe-mode-${project.mode}`}>
           <div className="pe-sheet-head">
