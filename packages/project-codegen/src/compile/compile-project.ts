@@ -8,6 +8,7 @@ import {
 import { contentFile } from '../emit/common/content-file.ts';
 import { slugify } from '../emit/common/text.ts';
 import { emitFrameworkFiles } from '../emit/frameworks/index.ts';
+import { emitGameRuntime } from '../emit/game/index.ts';
 import {
   ProjectExportBlockedError,
   type GeneratedProject, type LicenseTable, type ProjectFile,
@@ -61,10 +62,6 @@ export async function compileProject(project: ProjectDocument, licenseTable: Lic
   const slug = slugify(project.name, 'web3d-project');
   const manifest = licenseManifest(licenseTable);
 
-  if (mode === 'game') {
-    throw new Error('游戏模式（多关卡运行时）将在 game 生成器中提供');
-  }
-
   const useScene = mode === 'project' || mode === 'demo';
 
   const runtimeDeps: Record<string, string> = {};
@@ -77,6 +74,9 @@ export async function compileProject(project: ProjectDocument, licenseTable: Lic
   if (useScene) {
     const sceneDeps = createSceneExportManifest(project.scene, manifest).dependencies;
     Object.assign(runtimeDeps, sceneDeps);
+  } else if (mode === 'game') {
+    const enginePackage = engine === 'threejs' ? 'three' : '@babylonjs/core';
+    runtimeDeps[enginePackage] = versionOf(licenseTable, enginePackage);
   }
 
   const devDeps: Record<string, string> = {
@@ -135,6 +135,9 @@ export async function compileProject(project: ProjectDocument, licenseTable: Lic
   if (useScene) {
     const scene = await compileScene(project.scene);
     files.push({ path: 'src/scene.ts', content: scene.code });
+  }
+  if (mode === 'game') {
+    files.push(...emitGameRuntime(engine));
   }
 
   files.push(...emitFrameworkFiles({

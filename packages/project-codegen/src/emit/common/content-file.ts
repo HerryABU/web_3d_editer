@@ -48,6 +48,14 @@ export interface PageDocument {
   level?: GameLevelConfig;
 }
 
+export const GOAL_LABEL: Record<GameGoal, string> = { collect: '收集', reach: '抵达', survive: '生存' };
+
+export function goalText(level: GameLevelConfig): string {
+  if (level.goal === 'collect') return '收集 ' + level.targetCount + ' 个能量核心';
+  if (level.goal === 'reach') return '依次抵达 ' + level.targetCount + ' 座信标';
+  return '在危险体中存活 ' + level.targetCount + ' 秒';
+}
+
 export const PROJECT = ${tsLiteral(meta)} as const;
 
 export const PAGES: PageDocument[] = ${tsLiteral(project.pages)};
