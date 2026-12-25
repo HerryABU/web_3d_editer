@@ -1,0 +1,16 @@
+{
+  "name": "@web3d/desktop-shell",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Electron desktop shell that wraps the Web3D Studio editor with native menus, secure preload bridge and dev/build loading",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "node ../../scripts/build/build-desktop.mjs",
+    "start": "node ../../scripts/desktop/launch-desktop.mjs"
+  },
+  "devDependencies": {
+    "electron": "40.8.5",
+    "esbuild": "0.25.12"
+  }
+}

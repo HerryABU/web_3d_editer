@@ -42,7 +42,7 @@ function collectDirectDependencies() {
     for (const section of ['dependencies', 'devDependencies']) {
       for (const [name, version] of Object.entries(json[section] || {})) {
         if (name.startsWith('@web3d/')) continue;
-        if (!deps.has(name)) deps.set(name, { version, from: manifest.replace(root + '/', '').replace(root + '\\', '') });
+        if (!deps.has(name)) deps.set(name, { version, from: manifest.replace(root + '/', '').replace(root + '\\', ''), fromDir: dirname(manifest) });
       }
     }
   }
@@ -52,7 +52,7 @@ function collectDirectDependencies() {
 const deps = collectDirectDependencies();
 const entries = [...deps.entries()]
   .sort((a, b) => a[0].localeCompare(b[0]))
-  .map(([name, meta]) => ({ ...licenseOf(name, root), declaredVersion: meta.version, from: meta.from }));
+  .map(([name, meta]) => ({ ...licenseOf(name, meta.fromDir), declaredVersion: meta.version, from: meta.from }));
 
 const blocked = entries.filter((e) => deny.some((d) => e.license.includes(d)) || !allow.includes(e.license));
 const document = {

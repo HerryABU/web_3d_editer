@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { IpcMain } from 'electron';
+import { DESKTOP_CHANNELS, type DesktopInfo } from '../src/shared/channels.ts';
+import { registerDesktopIpc } from '../src/main/ipc.ts';
+
+interface FakeWindow {
+  minimized: number;
+  maximized: boolean;
+  closed: number;
+  focused: number;
+}
+
+function setup() {
+  const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
+  const listeners = new Map<string, (event: unknown, ...args: unknown[]) => void>();
+  const ipc = {
+    handle: (channel: string, listener: (event: unknown, ...args: unknown[]) => unknown) => { handlers.set(channel, listener); },
+    on: (channel: string, listener: (event: unknown, ...args: unknown[]) => void) => { listeners.set(channel, listener); },
+  } as unknown as Pick<IpcMain, 'handle' | 'on'>;
+  const state: FakeWindow = { minimized: 0, maximized: false, closed: 0, focused: 0 };
+  const opened: string[] = [];
+  const window = {
+    minimize: () => { state.minimized += 1; },
+    isMaximized: () => state.maximized,
+    maximize: () => { state.maximized = true; },
+    unmaximize: () => { state.maximized = false; },
+    close: () => { state.closed += 1; },
+  };
+  registerDesktopIpc({
+    ipc,
+    getWindow: () => window as never,
+    versions: { app: '0.1.0', electron: '40.8.5', chrome: '130', node: '22' },
+    openExternal: (url) => { opened.push(url); },
+  });
+  return { handlers, listeners, state, opened };
+}
+
+test('desktop ipc exposes app info and versions', async () => {
+  const { handlers } = setup();
+  const info = await handlers.get(DESKTOP_CHANNELS.info)?.({}) as DesktopInfo;
+  assert.equal(info.versions.electron, '40.8.5');
+  assert.equal(info.versions.app, '0.1.0');
+  assert.equal(typeof info.platform, 'string');
+});
+
+test('desktop ipc only opens http(s) external urls', () => {
+  const { handlers, opened } = setup();
+  const open = handlers.get(DESKTOP_CHANNELS.openExternal)!;
+  assert.equal(open({}, 'https://example.com/docs'), true);
+  assert.equal(open({}, 'http://127.0.0.1:5173'), true);
+  assert.equal(open({}, 'file:///C:/Windows/System32/cmd.exe'), false);
+  assert.equal(open({}, 'javascript:alert(1)'), false);
+  assert.equal(open({}, 123), false);
+  assert.deepEqual(opened, ['https://example.com/docs', 'http://127.0.0.1:5173']);
+});
+
+test('desktop ipc window controls minimize, toggle maximize and close', () => {
+  const { listeners, state } = setup();
+  listeners.get(DESKTOP_CHANNELS.minimize)?.({});
+  assert.equal(state.minimized, 1);
+  listeners.get(DESKTOP_CHANNELS.toggleMaximize)?.({});
+  assert.equal(state.maximized, true);
+  listeners.get(DESKTOP_CHANNELS.toggleMaximize)?.({});
+  assert.equal(state.maximized, false);
+  listeners.get(DESKTOP_CHANNELS.close)?.({});
+  assert.equal(state.closed, 1);
+});

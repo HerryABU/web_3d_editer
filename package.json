@@ -8,6 +8,9 @@
   ],
   "scripts": {
     "dev": "npm run build:vendor && npm run dev -w @web3d/editor-shell",
+    "desktop": "node scripts/desktop/launch-desktop.mjs",
+    "desktop:dev": "node scripts/desktop/launch-desktop.mjs --dev",
+    "desktop:build": "npm run build:vendor && npm run build -w @web3d/editor-shell && npm run build -w @web3d/desktop-shell",
     "build": "npm run build:vendor && npm run build -w @web3d/editor-shell && npm run build -w @web3d/circuit-module",
     "build:vendor": "node scripts/build/build-vendor.mjs",
     "start": "npm run dev",
