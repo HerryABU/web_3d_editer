@@ -132,6 +132,14 @@
       "from": "package.json"
     },
     {
+      "name": "katex",
+      "version": "0.19.2",
+      "license": "MIT",
+      "path": "node_modules\\katex",
+      "declaredVersion": "^0.19.2",
+      "from": "package.json"
+    },
+    {
       "name": "playcanvas",
       "version": "2.25.0",
       "license": "MIT",

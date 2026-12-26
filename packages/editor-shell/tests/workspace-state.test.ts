@@ -271,3 +271,32 @@ test('reorder-page, duplicate-block and reorder-block flow through history', () 
   state = run(state, { type: 'undo' }, { type: 'undo' });
   assert.equal(pageOf().blocks.length, blockCount, 'undo restores block list');
 });
+
+
+test('seeded block insertion and project variables flow through workspace history', () => {
+  let state = run(createWorkspaceState('threejs'), { type: 'set-mode', mode: 'document' });
+  const pageId = current(state).pages[0].id;
+  const added = run(state, { type: 'add-page', kind: 'doc' });
+  const blankId = added.selectedPageId!;
+  assert.equal(current(added).pages.find((p) => p.id === blankId)!.blocks.length, 0, 'new page is blank');
+
+  state = run(added, { type: 'add-block', pageId: blankId, blockType: 'formula', patch: { source: '√(a^2 + b^2)' } });
+  const formula = current(state).pages.find((p) => p.id === blankId)!.blocks[0];
+  assert.equal(formula.type, 'formula');
+  assert.equal((formula as { source: string }).source, '√(a^2 + b^2)');
+  assert.equal(state.selectedBlockId, formula.id);
+  assert.match(state.history.label, /插入公式块/);
+
+  state = run(state, { type: 'add-block', pageId: blankId, blockType: 'scene3d' });
+  const sceneBlock = current(state).pages.find((p) => p.id === blankId)!.blocks[1];
+  assert.equal(sceneBlock.type, 'scene3d');
+  assert.match(state.history.label, /3D 演示/);
+
+  state = run(state, { type: 'set-project-variable', name: 'a', value: 3 });
+  state = run(state, { type: 'set-project-variable', name: 'b', value: 4 });
+  assert.deepEqual(current(state).variables, { a: 3, b: 4 });
+  assert.equal(run(state, { type: 'set-project-variable', name: '', value: 1 }), state);
+  state = run(state, { type: 'undo' });
+  assert.deepEqual(current(state).variables, { a: 3 });
+  assert.equal(pageId.length > 0, true);
+});

@@ -1,7 +1,7 @@
 import {
   addPage, addTextBlock, applySlideLayout, canApplySlideLayout, createProject, duplicateBlock, duplicatePage, findPage,
   findProjectTemplate, frameworkDescriptor, modeDescriptor, moveBlock, movePage, removeBlock, removePage, reorderBlock,
-  reorderPage, updateBlock, updateLevelConfig, updatePage, withFramework, withMode, withPages,
+  reorderPage, updateBlock, updateLevelConfig, updatePage, withFramework, withMode, withPages, withVariable,
   type BlockType, type GameLevelConfig, type PageDocument, type PageKind, type ProjectDocument, type ProjectMode,
   type SlideLayoutId, type TextBlock, type UiFramework,
 } from '@web3d/project-model';
@@ -67,7 +67,8 @@ export type WorkspaceAction =
   | { type: 'move-page'; pageId: string; direction: -1 | 1 }
   | { type: 'update-page'; pageId: string; patch: Partial<Pick<PageDocument, 'title' | 'subtitle' | 'kind'>> }
   | { type: 'update-level'; pageId: string; patch: Partial<GameLevelConfig> }
-  | { type: 'add-block'; pageId: string; blockType: BlockType; afterBlockId?: string | null }
+  | { type: 'add-block'; pageId: string; blockType: BlockType; afterBlockId?: string | null; patch?: Partial<TextBlock> }
+  | { type: 'set-project-variable'; name: string; value: number }
   | { type: 'update-block'; pageId: string; blockId: string; patch: Partial<TextBlock> }
   | { type: 'remove-block'; pageId: string; blockId: string }
   | { type: 'duplicate-block'; pageId: string; blockId: string }
@@ -291,9 +292,17 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
     case 'update-level':
       return applyPages(state, updateLevelConfig(project.pages, action.pageId, action.patch), '修改关卡配置', { coalesce: true });
     case 'add-block': {
-      const added = addTextBlock(project.pages, action.pageId, action.blockType, action.afterBlockId);
+      const added = addTextBlock(project.pages, action.pageId, action.blockType, action.afterBlockId, action.patch);
       if (!added.block) return state;
-      return applyPages(state, added.pages, '添加文本块', { selectBlockId: added.block.id });
+      const label = action.blockType === 'formula' ? '插入公式块'
+        : action.blockType === 'scene3d' ? '插入 3D 演示'
+          : action.blockType === 'textbox' ? '插入文本框' : '添加文本块';
+      return applyPages(state, added.pages, label, { selectBlockId: added.block.id });
+    }
+    case 'set-project-variable': {
+      const next = withVariable(project, action.name, action.value);
+      if (next === project) return state;
+      return commitProject(state, next, `修改变量 ${action.name.trim()}`, true);
     }
     case 'update-block':
       return applyPages(state, updateBlock(project.pages, action.pageId, action.blockId, action.patch), '编辑文本块', { coalesce: true });
