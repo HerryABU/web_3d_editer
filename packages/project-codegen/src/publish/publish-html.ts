@@ -176,6 +176,44 @@ const PDF_PRINT_CSS = `@media print {
   .pub-sheet { width: 100%; min-height: 0; padding: 28px 32px; border: 1px solid #d9e1ee; border-radius: 10px; box-shadow: none; }
 }`;
 
+/** 编辑器页面列表缩略图专用版式：单页铺满视口、无阴影/圆角/翻页计数，供离屏截图后重采样。 */
+const THUMBNAIL_PAGE_CSS = `.pub-page { min-height: 100vh; padding: 0; align-items: stretch; }
+.pub-sheet { width: 100%; min-height: 100vh; height: 100vh; box-sizing: border-box; padding: 22px 26px; border: none; border-radius: 0; box-shadow: none; }
+.pub-eyebrow { margin: 0 0 4px; font-size: 8px; }
+.pub-title { margin: 0 0 4px; font-size: 20px; }
+.pub-subtitle { margin: 0 0 10px; font-size: 11px; }
+.pub-counter { display: none; }
+.pub-blocks { gap: 6px 10px; }`;
+
+/**
+ * 单页缩略图源 HTML（编辑器页面列表用）：只渲染指定页（已转义），无脚本与翻页控件。
+ * 由桌面壳离屏截图并交给原生缩略图重采样；浏览器版不调用。
+ */
+export function publishPageThumbnailSource(project: ProjectDocument, index: number): string {
+  const page = project.pages[index];
+  if (!page) throw new RangeError(`页面索引越界：${index}`);
+  const scope: PreviewScope = project.variables || {};
+  const body = renderPublishPage(page, index, project.pages.length, scope);
+  return `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>${escapeHtml(page.title)} · ${escapeHtml(project.name)}</title>
+<style>
+${publishCss()}
+${THUMBNAIL_PAGE_CSS}
+</style>
+</head>
+<body class="pub-export pub-preset-plain">
+<main class="pub-stage" data-pub-stage>
+${body}
+</main>
+</body>
+</html>
+`;
+}
+
 /**
  * PDF / 打印源：plain 单文件版式（全部页面平铺、不注入翻页脚本），追加 @media print 分页规则。
  * 交给桌面壳 Chromium printToPDF 时每张 .pub-page 独立成页；不放翻页控件，避免混进 PDF。

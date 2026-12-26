@@ -6,7 +6,7 @@ import {
 } from '@web3d/project-model';
 import {
   HTML_LOGIC_PRESETS, PPT_SCRIPT, SCROLL_SCRIPT, MULTI_FILE_SCRIPT,
-  publishHtml, publishPageFilename, publishPdfSource, resolveHtmlPublishTier,
+  publishHtml, publishPageFilename, publishPageThumbnailSource, publishPdfSource, resolveHtmlPublishTier,
 } from '../../src/index.ts';
 
 function slideDeck(): ProjectDocument {
@@ -142,4 +142,23 @@ test('pdf source flattens every page with print pagination and no scripts', () =
   assert.match(html, /break-after: page/);
   assert.match(html, /<title>路演 &lt;2026&gt;<\/title>/);
   assert.match(html, /季度回顾/);
+});
+
+test('page thumbnail source renders one escaped page without scripts or controls', () => {
+  const deck = slideDeck();
+  const html = publishPageThumbnailSource(deck, 0);
+  assert.match(html, /<section class="pub-page"[^>]*data-index="0"/);
+  assert.equal((html.match(/<section class="pub-page"/g) || []).length, 1);
+  assert.match(html, /第一页 &lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.match(html, /季度回顾/);
+  assert.doesNotMatch(html, /<script/);
+  assert.doesNotMatch(html, /data-pub-prev/);
+  assert.doesNotMatch(html, /data-publish-page[^>]*\bhidden\b/);
+  assert.match(html, /height: 100vh/);
+  assert.match(html, /<title>第一页 &lt;script&gt;alert\(1\)&lt;\/script&gt; · 路演 &lt;2026&gt;<\/title>/);
+
+  const second = publishPageThumbnailSource(deck, 1);
+  assert.match(second, /SLIDE 02/);
+  assert.doesNotMatch(second, /季度回顾/);
+  assert.throws(() => publishPageThumbnailSource(deck, 9), /页面索引越界/);
 });
