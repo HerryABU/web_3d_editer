@@ -7,6 +7,8 @@ export interface PublishPageRenderOptions {
   hidden?: boolean;
   /** 追加在纸张底部的自定义 HTML（多文件模式用于放上一页/下一页链接） */
   footer?: string;
+  /** 真实 3D 舞台：含 scene3d 块的页面输出 iframe 占位而不是静态立方体 */
+  liveScene?: boolean;
 }
 
 /** 多文件模式下的页面文件名：01-<slug>.html（序号保证唯一，标题回退 page）。 */
@@ -26,7 +28,7 @@ export function renderPublishPage(page: PageDocument, index: number, total: numb
   <article class="pub-sheet">
     <p class="pub-eyebrow">SLIDE ${number}</p>
     <h1 class="pub-title">${escapeHtml(page.title)}</h1>${subtitle}
-    <div class="pub-blocks blocks">${renderBlocksHtml(page.blocks, scope)}</div>
+    <div class="pub-blocks blocks">${renderBlocksHtml(page.blocks, scope, { liveScene: options.liveScene })}</div>
     <p class="pub-counter">${counter}</p>${footer}
   </article>
 </section>`;

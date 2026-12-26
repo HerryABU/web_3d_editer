@@ -5,6 +5,9 @@ import type { PreviewScope } from '../preview/block-html.ts';
 import type { ProjectFile } from '../types.ts';
 import { publishPageFilename, renderPublishPage } from './page-html.ts';
 import { defaultPresetFor, resolveHtmlPublishTier } from './presets.ts';
+import {
+  SCENE_STAGE_SCRIPT, sceneStageImports, sceneStageVendorAssets,
+} from './scene-stage.ts';
 import { MULTI_FILE_SCRIPT, PPT_SCRIPT, SCROLL_SCRIPT } from './scripts.ts';
 import type {
   HtmlLogicPreset, HtmlPublishFormat, HtmlPublishOptions, HtmlPublishResult, HtmlPublishTier,
@@ -35,6 +38,10 @@ body.pub-preset-scroll .pub-page { scroll-snap-align: start; scroll-snap-stop: a
 .pub-btn { display: inline-block; border: 1px solid #d9e1ee; background: #fff; color: #1c2433; border-radius: 999px; padding: 6px 16px; font-size: 13px; text-decoration: none; }
 .pub-btn.is-disabled { opacity: 0.4; pointer-events: none; }
 .pub-nav-counter { color: #55627a; font-size: 12px; letter-spacing: 0.12em; }
+.blk-scene3d-live { background: #0a1020; }
+.blk-scene3d-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #0a1020; }
+.blk-scene3d-live::after { content: '3D LIVE'; }
+.blk-scene3d-live .blk-scene3d-meta { z-index: 1; text-shadow: 0 1px 4px rgba(8, 14, 28, 0.9); }
 @media (max-width: 720px) { .pub-sheet { padding: 28px 22px; } }
 `;
 
@@ -46,22 +53,53 @@ function utf8Bytes(text: string): number {
   return new TextEncoder().encode(text).length;
 }
 
+/** JSON 内联进 <script> 时把 `<` 转义为 \u003c，确保内容里不会出现 `</script>` 提前闭合标签。 */
+function jsonForScript(value: unknown): string {
+  return JSON.stringify(value).replace(/</g, '\\u003c');
+}
+
+interface LiveSceneContext {
+  code: string;
+  imports: Record<string, string>;
+  vendor: Record<string, string>;
+  /** 实际需要随成品提供的 vendor 文件名（three.mjs / rapier.mjs / ...） */
+  assets: string[];
+}
+
+/** 单文件成品：内联 vendor 源码 + 场景配置 + 舞台引导脚本（可见时由脚本转 Blob URL 挂载）。 */
+function singleFileScene(live: LiveSceneContext): string {
+  const vendorScripts = live.assets
+    .map((name) => `<script type="application/json" data-pub-vendor="${escapeHtml(name)}">${jsonForScript(live.vendor[name])}</script>`)
+    .join('\n');
+  const config = { mode: 'inline', base: './', code: live.code, imports: live.imports };
+  const parts = [vendorScripts, `<script type="application/json" data-pub-scene>${jsonForScript(config)}</script>`, `<script>\n${SCENE_STAGE_SCRIPT}\n</script>`];
+  return parts.filter((part) => part.length > 0).join('\n');
+}
+
+/** 多文件成品：每页只内联场景配置，运行时 assets/scene.js 与 vendor/*.mjs 共享。 */
+function multiFileSceneConfig(live: LiveSceneContext, base: string): string {
+  const config = { mode: 'files', base, code: live.code, imports: live.imports };
+  return `<script type="application/json" data-pub-scene>${jsonForScript(config)}</script>`;
+}
+
 function buildControls(pages: PageDocument[]): string {
   const dots = pages.map((page, index) => `<button type="button" data-pub-dot="${index}" class="${index === 0 ? 'active' : ''}" aria-label="第 ${index + 1} 页：${escapeHtml(page.title)}"></button>`).join('');
   return `<nav class="pub-controls" aria-label="翻页"><button type="button" data-pub-prev disabled>← 上一页</button><div class="pub-dots">${dots}</div><button type="button" data-pub-next>下一页 →</button></nav>`;
 }
 
-function singleFileHtml(project: ProjectDocument, tier: HtmlPublishTier, preset: HtmlLogicPreset, scope: PreviewScope): string {
+function singleFileHtml(project: ProjectDocument, tier: HtmlPublishTier, preset: HtmlLogicPreset, scope: PreviewScope, liveScene: LiveSceneContext | null): string {
   const pages = project.pages;
   const total = pages.length;
   const navigable = preset !== 'plain' && total > 1;
   const pagesHtml = pages
     .map((page, index) => renderPublishPage(page, index, total, scope, {
       hidden: preset === 'ppt' && navigable && index > 0,
+      liveScene: Boolean(liveScene),
     }))
     .join('\n');
   const controls = navigable ? `\n${buildControls(pages)}` : '';
   const script = navigable ? `\n<script>\n${preset === 'scroll' ? SCROLL_SCRIPT : PPT_SCRIPT}\n</script>` : '';
+  const sceneScripts = liveScene ? `\n${singleFileScene(liveScene)}` : '';
   return `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -76,7 +114,7 @@ ${publishCss()}
 <body class="pub-export pub-preset-${preset}">
 <main class="pub-stage" data-pub-stage>
 ${pagesHtml}
-</main>${controls}${script}
+</main>${controls}${script}${sceneScripts}
 </body>
 </html>
 `;
@@ -107,11 +145,17 @@ function multiFilePageNav(pages: PageDocument[], index: number, links: MultiPage
   return `\n  <nav class="pub-nav" aria-label="翻页">${prev}<span class="pub-nav-counter">${counter}</span>${next}</nav>`;
 }
 
-function multiFilePage(project: ProjectDocument, preset: HtmlLogicPreset, scope: PreviewScope, index: number): string {
+function multiFilePage(project: ProjectDocument, preset: HtmlLogicPreset, scope: PreviewScope, index: number, liveScene: LiveSceneContext | null): string {
   const pages = project.pages;
   const page = pages[index];
   const links = pageLinks(pages, index);
-  const body = renderPublishPage(page, index, pages.length, scope, { footer: multiFilePageNav(pages, index, links) });
+  const body = renderPublishPage(page, index, pages.length, scope, {
+    footer: multiFilePageNav(pages, index, links),
+    liveScene: Boolean(liveScene),
+  });
+  const pageHasScene = Boolean(liveScene) && page.blocks.some((block) => block.type === 'scene3d');
+  const sceneConfig = pageHasScene && liveScene ? `\n${multiFileSceneConfig(liveScene, links.assetPrefix)}` : '';
+  const sceneScript = pageHasScene ? `\n<script src="${links.assetPrefix}assets/scene.js"></script>` : '';
   return `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -123,22 +167,26 @@ function multiFilePage(project: ProjectDocument, preset: HtmlLogicPreset, scope:
 <body class="pub-export pub-preset-${preset}">
 <main class="pub-stage" data-pub-stage>
 ${body}
-</main>
-<script src="${links.assetPrefix}assets/publish.js"></script>
+</main>${sceneConfig}
+<script src="${links.assetPrefix}assets/publish.js"></script>${sceneScript}
 </body>
 </html>
 `;
 }
 
-function multiFileOutput(project: ProjectDocument, preset: HtmlLogicPreset, scope: PreviewScope): ProjectFile[] {
+function multiFileOutput(project: ProjectDocument, preset: HtmlLogicPreset, scope: PreviewScope, liveScene: LiveSceneContext | null): ProjectFile[] {
   const pages = project.pages;
   const files: ProjectFile[] = [];
   pages.forEach((page, index) => {
     const path = index === 0 ? 'index.html' : `pages/${publishPageFilename(page, index)}`;
-    files.push({ path, content: multiFilePage(project, preset, scope, index) });
+    files.push({ path, content: multiFilePage(project, preset, scope, index, liveScene) });
   });
   files.push({ path: 'assets/style.css', content: publishCss() });
   files.push({ path: 'assets/publish.js', content: MULTI_FILE_SCRIPT });
+  if (liveScene) {
+    files.push({ path: 'assets/scene.js', content: SCENE_STAGE_SCRIPT });
+    for (const name of liveScene.assets) files.push({ path: `vendor/${name}`, content: liveScene.vendor[name] });
+  }
   return files;
 }
 
@@ -153,9 +201,22 @@ export function publishHtml(project: ProjectDocument, options: HtmlPublishOption
   const format: HtmlPublishFormat = options.format || 'single-file';
   const preset: HtmlLogicPreset = options.preset || defaultPresetFor(tier);
   const scope: PreviewScope = project.variables || {};
+  const hasScene3d = project.pages.some((page) => page.blocks.some((block) => block.type === 'scene3d'));
+  let liveScene: LiveSceneContext | null = null;
+  if (options.sceneStage && hasScene3d) {
+    const code = options.sceneStage.code.trim();
+    if (!code) throw new Error('sceneStage.code 不能为空');
+    const assets = sceneStageVendorAssets(project);
+    const vendor = options.vendor || {};
+    const missing = assets.filter((name) => typeof vendor[name] !== 'string');
+    if (missing.length > 0) {
+      throw new Error(`缺少 3D 舞台运行时资源：${missing.join('、')}（请通过 publishHtml 的 vendor 选项传入）`);
+    }
+    liveScene = { code, imports: sceneStageImports(project), vendor, assets };
+  }
   const files: ProjectFile[] = format === 'multi-file'
-    ? multiFileOutput(project, preset, scope)
-    : [{ path: 'index.html', content: singleFileHtml(project, tier, preset, scope) }];
+    ? multiFileOutput(project, preset, scope, liveScene)
+    : [{ path: 'index.html', content: singleFileHtml(project, tier, preset, scope, liveScene) }];
   return {
     tier,
     format,
@@ -164,6 +225,7 @@ export function publishHtml(project: ProjectDocument, options: HtmlPublishOption
     pageCount: project.pages.length,
     files,
     totalBytes: files.reduce((sum, file) => sum + utf8Bytes(file.content), 0),
+    liveScene: Boolean(liveScene),
   };
 }
 

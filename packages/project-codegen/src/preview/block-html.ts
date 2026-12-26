@@ -31,8 +31,13 @@ function renderCubeMarkup(): string {
     + '</div></div>';
 }
 
+export interface BlockRenderOptions {
+  /** 真实 3D 舞台：scene3d 块输出 iframe 占位（发布页脚本在进入视口时注入 WebGL 场景） */
+  liveScene?: boolean;
+}
+
 /** 把单个文本块渲染为静态预览 HTML（所有用户文本均转义，供文档/页面/游戏预览共用）。 */
-export function renderBlockHtml(block: TextBlock, scope: PreviewScope = {}): string {
+export function renderBlockHtml(block: TextBlock, scope: PreviewScope = {}, options: BlockRenderOptions = {}): string {
   switch (block.type) {
     case 'heading':
       return `<h2 class="blk-heading level-${block.level}">${escapeHtml(block.text)}</h2>`;
@@ -80,13 +85,20 @@ export function renderBlockHtml(block: TextBlock, scope: PreviewScope = {}): str
     }
     case 'scene3d': {
       const height = Math.max(160, Math.min(560, Number.isFinite(block.height) ? block.height : 280));
+      const title = escapeHtml(block.title || '3D 演示');
+      const caption = escapeHtml(block.caption);
+      if (options.liveScene) {
+        return `<div class="blk-scene3d blk-scene3d-live" style="height:${height}px" data-scene-stage>`
+          + `<iframe class="blk-scene3d-frame" data-scene-frame title="${title}" loading="lazy"></iframe>`
+          + `<div class="blk-scene3d-meta"><strong>${title}</strong><span>${caption}</span></div></div>`;
+      }
       return `<div class="blk-scene3d" style="height:${height}px">${renderCubeMarkup()}`
-        + `<div class="blk-scene3d-meta"><strong>${escapeHtml(block.title || '3D 演示')}</strong>`
-        + `<span>${escapeHtml(block.caption)}</span></div></div>`;
+        + `<div class="blk-scene3d-meta"><strong>${title}</strong>`
+        + `<span>${caption}</span></div></div>`;
     }
   }
 }
 
-export function renderBlocksHtml(blocks: TextBlock[], scope: PreviewScope = {}): string {
-  return blocks.map((block) => renderBlockHtml(block, scope)).join('');
+export function renderBlocksHtml(blocks: TextBlock[], scope: PreviewScope = {}, options: BlockRenderOptions = {}): string {
+  return blocks.map((block) => renderBlockHtml(block, scope, options)).join('');
 }

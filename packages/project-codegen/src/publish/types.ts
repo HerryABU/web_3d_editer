@@ -14,9 +14,18 @@ export type HtmlPublishFormat = 'single-file' | 'multi-file';
 /** 逻辑预设：ppt 翻页 / scroll 滑动吸附 / plain 静态长页 */
 export type HtmlLogicPreset = 'ppt' | 'scroll' | 'plain';
 
+/** 已编译的 3D 场景舞台：浏览器可执行 ESM（裸导入由成品生成的 importmap 解析）。 */
+export interface HtmlSceneStage {
+  code: string;
+}
+
 export interface HtmlPublishOptions {
   format?: HtmlPublishFormat;
   preset?: HtmlLogicPreset;
+  /** 可选：真实 WebGL 舞台源码；提供后含 scene3d 块的项目输出 iframe + importmap 舞台（否则保留静态立方体占位） */
+  sceneStage?: HtmlSceneStage;
+  /** 3D 舞台运行时资源（键为 vendor 文件名，如 three.mjs / rapier.mjs / babylon.mjs / havok.mjs） */
+  vendor?: Record<string, string>;
 }
 
 export interface HtmlPublishPresetDescriptor {
@@ -35,4 +44,6 @@ export interface HtmlPublishResult {
   files: ProjectFile[];
   /** 全部文件 UTF-8 字节数之和 */
   totalBytes: number;
+  /** 是否已启用真实 WebGL 3D 舞台（sceneStage 有效且项目含 scene3d 块） */
+  liveScene: boolean;
 }
