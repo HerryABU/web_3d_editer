@@ -16,6 +16,14 @@ export function renderBlockHtml(block: TextBlock): string {
       return `<div class="blk-stat"><span>${escapeHtml(block.label)}</span><strong>${escapeHtml(block.value)}</strong></div>`;
     case 'button':
       return `<button class="blk-button" data-action="${block.action}" data-target="${escapeHtml(block.targetPageId || '')}">${escapeHtml(block.label)}</button>`;
+    case 'textbox':
+      return `<div class="blk-textbox">${block.title ? `<strong>${escapeHtml(block.title)}</strong>` : ''}<p>${escapeHtml(block.text)}</p></div>`;
+    case 'formula':
+      return `<div class="blk-formula">${escapeHtml(block.source)}</div>`;
+    case 'stateText':
+      return `<div class="blk-state-text">${escapeHtml(block.states[0]?.text || '')}</div>`;
+    case 'scene3d':
+      return `<div class="blk-scene3d">${escapeHtml(block.title)}</div>`;
   }
 }
 

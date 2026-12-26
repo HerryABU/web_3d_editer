@@ -24,6 +24,15 @@ export function isSceneDocument(value: unknown): value is SceneDocument {
   return doc.schemaVersion === 2 && !!doc.entities && Array.isArray(doc.rootIds) && typeof doc.engine === 'string';
 }
 
+function sanitizeVariables(raw: unknown): Record<string, number> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Record<string, number> = {};
+  for (const [name, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (name.trim() && typeof value === 'number' && Number.isFinite(value)) out[name] = value;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 /** 兼容加载：既接受新项目文件，也接受旧版场景文件（自动包进项目模式）。 */
 export function coerceProject(
   raw: unknown,
@@ -31,7 +40,9 @@ export function coerceProject(
 ): ProjectDocument | null {
   if (isProjectDocument(raw)) {
     const pages = raw.pages.length > 0 ? raw.pages : createModePages(raw.mode);
-    return { ...raw, pages };
+    const { variables: _rawVariables, ...rest } = raw;
+    const variables = sanitizeVariables(_rawVariables);
+    return { ...rest, pages, ...(variables ? { variables } : {}) };
   }
   if (isSceneDocument(raw)) {
     return createProject({

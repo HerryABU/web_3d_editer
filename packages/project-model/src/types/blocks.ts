@@ -1,4 +1,7 @@
-export type BlockType = 'heading' | 'paragraph' | 'bullets' | 'callout' | 'stat' | 'button';
+export type BlockType =
+  | 'heading' | 'paragraph' | 'textbox' | 'bullets' | 'callout' | 'stat' | 'button'
+  | 'formula' | 'stateText' | 'scene3d';
+
 export type BlockTone = 'info' | 'success' | 'warn';
 export type ButtonAction = 'next' | 'prev' | 'restart' | 'jump';
 
@@ -13,6 +16,15 @@ export interface ParagraphBlock {
   id: string;
   type: 'paragraph';
   text: string;
+}
+
+/** 文本框：自由排版的纯文本块，可开启 {变量}/{公式} 动态插值。 */
+export interface TextboxBlock {
+  id: string;
+  type: 'textbox';
+  title: string;
+  text: string;
+  dynamic: boolean;
 }
 
 export interface BulletsBlock {
@@ -43,7 +55,44 @@ export interface ButtonBlock {
   targetPageId?: string;
 }
 
-export type TextBlock = HeadingBlock | ParagraphBlock | BulletsBlock | CalloutBlock | StatBlock | ButtonBlock;
+/** 公式块：source 使用自然书写（√、log、a/b 等），展示时转为 LaTeX 渲染并输出结果。 */
+export interface FormulaBlock {
+  id: string;
+  type: 'formula';
+  source: string;
+  caption: string;
+  precision: number;
+  showValue: boolean;
+}
+
+/** 文本状态机中的一个状态：条件成立时输出对应文本，支持 {变量}/{公式} 插值。 */
+export interface StateTextCase {
+  id: string;
+  label: string;
+  when: string;
+  text: string;
+}
+
+/** 文本状态机块：按条件命中状态并输出动态文本。 */
+export interface StateTextBlock {
+  id: string;
+  type: 'stateText';
+  states: StateTextCase[];
+}
+
+/** 3D 演示块：在页面中嵌入一个可交互的 3D 舞台。 */
+export interface Scene3dBlock {
+  id: string;
+  type: 'scene3d';
+  title: string;
+  caption: string;
+  height: number;
+  focusEntityId?: string;
+}
+
+export type TextBlock =
+  | HeadingBlock | ParagraphBlock | TextboxBlock | BulletsBlock | CalloutBlock | StatBlock
+  | ButtonBlock | FormulaBlock | StateTextBlock | Scene3dBlock;
 
 export interface BlockDescriptor {
   type: BlockType;
@@ -52,12 +101,16 @@ export interface BlockDescriptor {
 }
 
 export const BLOCK_CATALOG: BlockDescriptor[] = [
+  { type: 'textbox', label: '文本框', summary: '自由文本框，可开启动态文本插值' },
   { type: 'heading', label: '标题', summary: '大标题或小节标题' },
   { type: 'paragraph', label: '段落', summary: '一段正文文本' },
   { type: 'bullets', label: '要点列表', summary: '多行要点，每行一条' },
   { type: 'callout', label: '提示框', summary: '带色调的强调说明' },
   { type: 'stat', label: '数据卡', summary: '标签 + 醒目数值' },
   { type: 'button', label: '按钮', summary: '下一页 / 上一页 / 重来 / 跳转' },
+  { type: 'formula', label: '公式', summary: '自然书写输入，LaTeX 渲染并输出结果' },
+  { type: 'stateText', label: '状态机文本', summary: '按条件切换并输出动态文本' },
+  { type: 'scene3d', label: '3D 演示', summary: '在页面中嵌入可交互 3D 舞台' },
 ];
 
 export function createBlock(type: BlockType, id: string): TextBlock {
@@ -66,6 +119,8 @@ export function createBlock(type: BlockType, id: string): TextBlock {
       return { id, type: 'heading', text: '新标题', level: 2 };
     case 'paragraph':
       return { id, type: 'paragraph', text: '在这里输入正文内容。' };
+    case 'textbox':
+      return { id, type: 'textbox', title: '', text: '在这里输入文本，开启动态文本后可用 {变量} 输出数值。', dynamic: false };
     case 'bullets':
       return { id, type: 'bullets', items: ['第一条要点', '第二条要点'] };
     case 'callout':
@@ -74,6 +129,19 @@ export function createBlock(type: BlockType, id: string): TextBlock {
       return { id, type: 'stat', label: '指标', value: '100%' };
     case 'button':
       return { id, type: 'button', label: '下一步', action: 'next' };
+    case 'formula':
+      return { id, type: 'formula', source: '√(9) + log(100)', caption: '', precision: 4, showValue: true };
+    case 'stateText':
+      return {
+        id,
+        type: 'stateText',
+        states: [
+          { id: `${id}_s1`, label: '达标', when: 'score >= 60', text: '达标：得分 {score}' },
+          { id: `${id}_s2`, label: '待提升', when: '', text: '继续加油：当前 {score} 分' },
+        ],
+      };
+    case 'scene3d':
+      return { id, type: 'scene3d', title: '3D 演示', caption: '拖拽旋转 · 滚轮缩放', height: 280 };
   }
 }
 
@@ -83,6 +151,8 @@ export function blockSummary(block: TextBlock): string {
       return block.text;
     case 'paragraph':
       return block.text;
+    case 'textbox':
+      return block.title ? `${block.title}：${block.text}` : block.text;
     case 'bullets':
       return block.items.join(' · ');
     case 'callout':
@@ -91,5 +161,11 @@ export function blockSummary(block: TextBlock): string {
       return `${block.label}: ${block.value}`;
     case 'button':
       return block.label;
+    case 'formula':
+      return block.caption || block.source;
+    case 'stateText':
+      return block.states.map((state) => state.label || '未命名状态').join(' / ');
+    case 'scene3d':
+      return block.title || '3D 演示';
   }
 }

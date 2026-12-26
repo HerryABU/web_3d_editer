@@ -10,4 +10,6 @@ export interface ProjectDocument {
   framework: UiFramework;
   scene: SceneDocument;
   pages: PageDocument[];
+  /** 页面动态公式 / 状态机文本 / 动态文本框使用的变量值 */
+  variables?: Record<string, number>;
 }

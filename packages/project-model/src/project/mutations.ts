@@ -48,3 +48,12 @@ export function withScene(project: ProjectDocument, scene: SceneDocument): Proje
 export function withPages(project: ProjectDocument, pages: ProjectDocument['pages']): ProjectDocument {
   return { ...project, pages };
 }
+
+/** 设置或更新项目级动态变量值（空变量名或非有限数值返回原对象）。 */
+export function withVariable(project: ProjectDocument, name: string, value: number): ProjectDocument {
+  const key = name.trim();
+  if (!key || !Number.isFinite(value)) return project;
+  const variables = project.variables || {};
+  if (variables[key] === value) return project;
+  return { ...project, variables: { ...variables, [key]: value } };
+}

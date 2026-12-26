@@ -23,12 +23,8 @@ export function addPage(
     title: options.title || (kind === 'level' ? `LEVEL ${String(index).padStart(2, '0')}` : `新页面 ${index}`),
     subtitle: options.subtitle || '',
     kind,
-    blocks: kind === 'level'
-      ? [
-          { id: nextId('b'), type: 'paragraph', text: '填写本关的任务简报。' },
-          { id: nextId('b'), type: 'bullets', items: ['WASD / 方向键移动', '完成关卡目标即可通关'] },
-        ]
-      : [{ id: nextId('b'), type: 'paragraph', text: '在这里输入页面内容。' }],
+    // 新页面从空白页开始：需要什么内容由用户在「插入」里逐个添加文本框、公式或 3D 演示
+    blocks: [],
     ...(kind === 'level' ? { level: defaultLevelConfig(pages.filter((p) => p.kind === 'level').length) } : {}),
   };
   const at = options.afterId ? pages.findIndex((p) => p.id === options.afterId) : -1;
@@ -91,8 +87,11 @@ export function addTextBlock(
   pageId: string,
   type: BlockType,
   afterBlockId?: string | null,
+  seed?: Partial<TextBlock>,
 ): { pages: PageDocument[]; block: TextBlock | null } {
-  const block = createBlock(type, nextId('b'));
+  const id = nextId('b');
+  const base = createBlock(type, id);
+  const block = (seed ? ({ ...base, ...seed, id, type } as TextBlock) : base);
   let inserted = false;
   const next = replacePage(pages, pageId, (page) => {
     const index = afterBlockId ? page.blocks.findIndex((b) => b.id === afterBlockId) : -1;
@@ -139,7 +138,11 @@ export function reorderPage(pages: PageDocument[], pageId: string, toIndex: numb
 }
 
 function cloneBlockWithId(block: TextBlock, id: string): TextBlock {
-  return block.type === 'bullets' ? { ...block, id, items: [...block.items] } : { ...block, id };
+  if (block.type === 'bullets') return { ...block, id, items: [...block.items] };
+  if (block.type === 'stateText') {
+    return { ...block, id, states: block.states.map((state) => ({ ...state, id: nextId('s') })) };
+  }
+  return { ...block, id };
 }
 
 /** 复制文本块并插入到原块之后（PowerPoint 的 Ctrl+D 体验）。 */

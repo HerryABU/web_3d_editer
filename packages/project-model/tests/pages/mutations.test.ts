@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createDefaultScene } from '@web3d/scene-model';
 import {
   addPage, addTextBlock, coerceProject, createModePages, createProject, duplicatePage, moveBlock, movePage,
-  removeBlock, removePage, updateBlock, updateLevelConfig, updatePage, nextId,
+  removeBlock, removePage, updateBlock, updateLevelConfig, updatePage, nextId, withVariable,
 } from '../../src/index.ts';
 
 test('nextId produces unique identifiers', () => {
@@ -18,7 +18,7 @@ test('addPage inserts after the requested page without mutating the original', (
   assert.equal(next.length, pages.length + 1);
   assert.equal(next[1].id, page.id);
   assert.deepEqual(pages, original);
-  assert.ok(page.blocks.length > 0);
+  assert.deepEqual(page.blocks, [], 'new pages start blank before blocks are inserted');
 });
 
 test('addPage with level kind includes a default level config', () => {
@@ -106,4 +106,40 @@ test('coerceProject accepts project files and legacy scene files, rejects garbag
   assert.equal(wrapped!.pages.length, 3);
   assert.equal(coerceProject({ nope: true }), null);
   assert.equal(coerceProject(null), null);
+});
+
+
+test('new block types: textbox, formula, state text and 3D demo', () => {
+  const pages = createModePages('document');
+  const pageId = pages[0].id;
+  const textbox = addTextBlock(pages, pageId, 'textbox', null, { title: '说明', text: '得分 {score}', dynamic: true });
+  assert.equal(textbox.block?.type, 'textbox');
+  assert.equal((textbox.block as { dynamic: boolean }).dynamic, true);
+
+  const formula = addTextBlock(textbox.pages, pageId, 'formula', null, { source: '√(a^2 + b^2)' });
+  assert.equal(formula.block?.type, 'formula');
+  assert.equal((formula.block as { source: string }).source, '√(a^2 + b^2)');
+  assert.ok(formula.block!.id !== pageId && formula.block!.id.length > 2);
+
+  const state = addTextBlock(formula.pages, pageId, 'stateText');
+  assert.equal(state.block?.type, 'stateText');
+  assert.equal((state.block as { states: unknown[] }).states.length, 2);
+
+  const scene = addTextBlock(state.pages, pageId, 'scene3d');
+  assert.equal(scene.block?.type, 'scene3d');
+  assert.equal((scene.block as { height: number }).height, 280);
+
+  const copied = addTextBlock(scene.pages, pageId, 'stateText', null, { states: [{ id: 'a', label: 'A', when: '', text: 'A' }] });
+  assert.equal(copied.block?.type, 'stateText');
+});
+
+test('withVariable updates project-level dynamic variables and coerceProject sanitizes them', () => {
+  const base = createProject({ mode: 'document', framework: 'react', name: 'vars' });
+  const next = withVariable(withVariable(base, 'score', 75), 'x', 3.5);
+  assert.deepEqual(next.variables, { score: 75, x: 3.5 });
+  assert.equal(withVariable(next, 'score', 75), next);
+  assert.equal(withVariable(next, '  ', 2), next);
+  assert.equal(withVariable(next, 'score', Number.NaN), next);
+  const coerced = coerceProject({ ...next, variables: { score: 88, bad: 'x', nan: null } });
+  assert.deepEqual(coerced?.variables, { score: 88 });
 });
