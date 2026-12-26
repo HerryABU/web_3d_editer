@@ -49,6 +49,8 @@ export async function loadGgbProject(
     `文本框 ${textCount}`,
     `变量 ${Object.keys(result.project.variables || {}).length}`,
   ];
+  const scriptCount = result.project.scripts?.length ?? 0;
+  if (scriptCount > 0) parts.push(`GeoGebra 脚本 ${scriptCount}`);
   if (result.warnings.length > 0) parts.push(`提示 ${result.warnings.length} 条`);
   return {
     project: result.project,
@@ -71,6 +73,7 @@ export async function planGgbExport(
     `盒体 ${stats.boxes}`,
     `变量 ${stats.variables}`,
     `文本 ${stats.texts}`,
+    `脚本 ${stats.scripts}`,
     `${(result.bytes.length / 1024).toFixed(1)} KB`,
   ];
   return {

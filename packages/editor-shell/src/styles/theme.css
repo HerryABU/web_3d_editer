@@ -471,6 +471,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .export-row { display: grid; grid-template-columns: 60px 1fr; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 .export-row select { width: 100%; min-width: 0; }
 .export-row select:disabled { opacity: 0.55; }
+.export-check { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.export-check em { font-style: normal; color: var(--muted); }
 .export-hint { margin: 0; font-size: 11px; line-height: 1.55; color: var(--muted); }
 .export-actions { display: flex; justify-content: flex-end; gap: 6px; }
 

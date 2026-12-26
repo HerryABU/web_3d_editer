@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  HTML_LOGIC_PRESETS, HTML_PPT_TRANSITIONS, defaultPresetFor, resolveHtmlPublishTier,
+  HTML_LOGIC_PRESETS, HTML_PPT_TRANSITIONS, defaultPresetFor, hasGgbScripts, resolveHtmlPublishTier,
   type HtmlPptTransition, type HtmlPublishFormat,
 } from '@web3d/project-codegen';
 import type { ProjectDocument } from '@web3d/project-model';
@@ -38,6 +38,7 @@ export function ExportPanel({ project, canRenderPdf, onExportHtml, onExportPdf }
   const effectivePreset = choice.preset === 'auto' ? defaultPresetFor(tier) : choice.preset;
   /** 转场仅对单文件 + PPT 翻页预设生效 */
   const showTransition = !multiFile && effectivePreset === 'ppt';
+  const ggbScriptCount = hasGgbScripts(project);
 
   useEffect(() => {
     if (!open) return;
@@ -137,12 +138,26 @@ export function ExportPanel({ project, canRenderPdf, onExportHtml, onExportPdf }
               </select>
             </label>
           ) : null}
+          {ggbScriptCount > 0 ? (
+            <label className="export-row" title="把导入的 GeoGebra 全局 JS / 对象脚本与 ggbApplet 运行时一起写入 HTML 成品">
+              <span>GeoGebra 脚本</span>
+              <span className="export-check">
+                <input
+                  type="checkbox"
+                  data-export-ggb-scripts
+                  checked={choice.includeGgbScripts !== false}
+                  onChange={(event) => setChoice({ ...choice, includeGgbScripts: event.target.checked })}
+                />
+                <em>{ggbScriptCount} 段脚本随 HTML 输出</em>
+              </span>
+            </label>
+          ) : null}
           <p className="export-hint">
             交互式 HTML（文本 / 图形条 / 公式 / 状态机）→ 含 3D 演示块为 3D HTML → 多页为多页 HTML。
             3D 演示块会以真实 WebGL 舞台导出（场景代码与 three / rapier 等运行时内联进单文件或随多文件包的 vendor 目录输出）。
             PPT 翻页按演示放映设计：F / F5 全屏放映，O 幻灯片总览，方向键 / 空格 / 滚轮 / 按钮 / 触屏翻页，
             B / W 黑屏白屏，? 查看快捷键，顶部进度条与 #页码 深链。
-            「加载」同时支持 .web3d.json 与 GeoGebra .ggb；「导出 GGB」把当前 3D 场景（球体 / 盒体）、变量滑动条与页面文本写回 GeoGebra 构造。
+            「加载」同时支持 .web3d.json 与 GeoGebra .ggb（含 geogebra_javascript.js / ggbscript / javascript 脚本）；「导出 GGB」把当前 3D 场景（球体 / 盒体）、变量滑动条、页面文本与脚本写回 GeoGebra 构造。
           </p>
           <div className="export-actions">
             <button

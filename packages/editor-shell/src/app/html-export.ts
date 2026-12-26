@@ -20,9 +20,11 @@ export interface HtmlExportChoice {
   preset: HtmlPresetChoice;
   /** PPT 放映翻页转场（仅 single-file + ppt 预设生效；缺省 slide） */
   transition?: HtmlPptTransition;
+  /** 附带 GeoGebra 脚本与 ggbApplet 运行时（仅当项目含脚本时生效） */
+  includeGgbScripts?: boolean;
 }
 
-export const DEFAULT_HTML_EXPORT_CHOICE: HtmlExportChoice = { format: 'single-file', preset: 'auto', transition: 'slide' };
+export const DEFAULT_HTML_EXPORT_CHOICE: HtmlExportChoice = { format: 'single-file', preset: 'auto', transition: 'slide', includeGgbScripts: true };
 
 /** 自动判定层级的展示名（编辑器导出面板与小节标签共用）。 */
 export const HTML_TIER_LABELS: Record<HtmlPublishTier, string> = {
@@ -75,7 +77,9 @@ export function planHtmlExport(
 ): HtmlExportPlan {
   const tier = resolveHtmlPublishTier(project);
   const preset: HtmlLogicPreset = choice.preset === 'auto' ? defaultPresetFor(tier) : choice.preset;
-  return planForPublishResult(project, publishHtml(project, { format: choice.format, preset, transition: choice.transition }));
+  return planForPublishResult(project, publishHtml(project, {
+    format: choice.format, preset, transition: choice.transition, includeGgbScripts: choice.includeGgbScripts,
+  }));
 }
 
 /** 3D 舞台准备的可注入适配器（默认实现：compileScene + esbuild-wasm + 编辑器 vendor 资源）。 */
@@ -133,6 +137,7 @@ export async function planHtmlExportLive(
     format: choice.format,
     preset,
     transition: choice.transition,
+    includeGgbScripts: choice.includeGgbScripts,
     sceneStage: stage.sceneStage,
     vendor: stage.vendor,
   });

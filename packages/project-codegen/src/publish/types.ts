@@ -36,6 +36,8 @@ export interface HtmlPublishOptions {
   sceneStage?: HtmlSceneStage;
   /** 3D 舞台运行时资源（键为 vendor 文件名，如 three.mjs / rapier.mjs / babylon.mjs / havok.mjs） */
   vendor?: Record<string, string>;
+  /** 用户启用时把项目内的 GeoGebra / 自定义脚本与 ggbApplet 运行时附带进 HTML */
+  includeGgbScripts?: boolean;
 }
 
 export interface HtmlPublishPresetDescriptor {
@@ -56,6 +58,8 @@ export interface HtmlPublishResult {
   totalBytes: number;
   /** 是否已启用真实 WebGL 3D 舞台（sceneStage 有效且项目含 scene3d 块） */
   liveScene: boolean;
+  /** 实际附带进 HTML 的 GeoGebra / 自定义脚本数 */
+  ggbScripts: number;
   /** 仅 single-file + ppt 预设返回：实际生效的翻页转场 */
   transition?: HtmlPptTransition;
 }

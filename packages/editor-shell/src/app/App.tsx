@@ -181,7 +181,8 @@ export function App() {
       const packLabel = result.format === 'multi-file' ? `多文件 ${result.files.length} 个` : '单文件';
       const liveLabel = result.liveScene ? ' · 真实 WebGL 舞台' : '';
       const motionLabel = result.transition ? ` · 转场 ${pptTransitionLabel(result.transition)}` : '';
-      log(`已导出 HTML 成品 ${plan.filename}（${HTML_TIER_LABELS[result.tier]}${liveLabel} · ${packLabel} · ${result.pageCount} 页 · ${(result.totalBytes / 1024).toFixed(1)} KB · 预设 ${presetLabel(result.preset)}${motionLabel}）`);
+      const ggbLabel = result.ggbScripts > 0 ? ` · GeoGebra 脚本 ${result.ggbScripts}` : '';
+      log(`已导出 HTML 成品 ${plan.filename}（${HTML_TIER_LABELS[result.tier]}${liveLabel} · ${packLabel} · ${result.pageCount} 页 · ${(result.totalBytes / 1024).toFixed(1)} KB · 预设 ${presetLabel(result.preset)}${motionLabel}${ggbLabel}）`);
     } catch (err) { log(`导出 HTML 失败: ${String(err)}`, 'error'); }
   };
 

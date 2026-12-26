@@ -9,6 +9,7 @@ import {
   buildPresentationControls, buildPresentationOverlays, buildPresentationProgress, buildScrollControls,
 } from './presentation/presentation-markup.ts';
 import { PPT_SCRIPT } from './presentation/ppt-script.ts';
+import { buildGgbRuntimeScript, hasGgbScripts } from './ggb-runtime.ts';
 import { defaultPresetFor, resolveHtmlPublishTier, resolvePptTransition } from './presets.ts';
 import { SCENE_STAGE_SCRIPT, sceneStageImports, sceneStageVendorAssets } from './scene-stage.ts';
 import { MULTI_FILE_SCRIPT, SCROLL_SCRIPT } from './scripts.ts';
@@ -88,6 +89,7 @@ function multiFileSceneConfig(live: LiveSceneContext, base: string): string {
 function singleFileHtml(
   project: ProjectDocument, tier: HtmlPublishTier, preset: HtmlLogicPreset, scope: PreviewScope,
   liveScene: LiveSceneContext | null, transition: HtmlPptTransition,
+  ggbRuntime: string,
 ): string {
   const pages = project.pages;
   const total = pages.length;
@@ -104,6 +106,7 @@ function singleFileHtml(
   const overlays = slideShow ? `\n${buildPresentationOverlays()}` : '';
   const script = navigable ? `\n<script>\n${preset === 'scroll' ? SCROLL_SCRIPT : PPT_SCRIPT}\n</script>` : '';
   const sceneScripts = liveScene ? `\n${singleFileScene(liveScene)}` : '';
+  const ggbScripts = ggbRuntime ? `\n<script>\n${ggbRuntime}\n</script>` : '';
   const bodyTag = slideShow
     ? `<body class="pub-export pub-preset-${preset} pub-transition-${transition}" data-pub-transition="${transition}">`
     : `<body class="pub-export pub-preset-${preset}">`;
@@ -121,7 +124,7 @@ ${publishCss()}
 ${bodyTag}
 <main class="pub-stage" data-pub-stage>
 ${pagesHtml}
-</main>${progress}${controls}${overlays}${script}${sceneScripts}
+</main>${progress}${controls}${overlays}${script}${sceneScripts}${ggbScripts}
 </body>
 </html>
 `;
@@ -153,7 +156,7 @@ function multiFilePageNav(pages: PageDocument[], index: number, links: MultiPage
   return `\n  <nav class="pub-nav" aria-label="翻页">${prev}<span class="pub-nav-counter">${counter}</span>${present}${next}</nav>`;
 }
 
-function multiFilePage(project: ProjectDocument, preset: HtmlLogicPreset, scope: PreviewScope, index: number, liveScene: LiveSceneContext | null): string {
+function multiFilePage(project: ProjectDocument, preset: HtmlLogicPreset, scope: PreviewScope, index: number, liveScene: LiveSceneContext | null, ggbRuntime: string): string {
   const pages = project.pages;
   const page = pages[index];
   const links = pageLinks(pages, index);
@@ -177,21 +180,22 @@ function multiFilePage(project: ProjectDocument, preset: HtmlLogicPreset, scope:
 <main class="pub-stage" data-pub-stage>
 ${body}
 </main>${sceneConfig}
-<script src="${links.assetPrefix}assets/publish.js"></script>${sceneScript}
+<script src="${links.assetPrefix}assets/publish.js"></script>${sceneScript}${ggbRuntime ? `\n<script src="${links.assetPrefix}assets/ggb-runtime.js"></script>` : ''}
 </body>
 </html>
 `;
 }
 
-function multiFileOutput(project: ProjectDocument, preset: HtmlLogicPreset, scope: PreviewScope, liveScene: LiveSceneContext | null): ProjectFile[] {
+function multiFileOutput(project: ProjectDocument, preset: HtmlLogicPreset, scope: PreviewScope, liveScene: LiveSceneContext | null, ggbRuntime: string): ProjectFile[] {
   const pages = project.pages;
   const files: ProjectFile[] = [];
   pages.forEach((page, index) => {
     const path = index === 0 ? 'index.html' : `pages/${publishPageFilename(page, index)}`;
-    files.push({ path, content: multiFilePage(project, preset, scope, index, liveScene) });
+    files.push({ path, content: multiFilePage(project, preset, scope, index, liveScene, ggbRuntime) });
   });
   files.push({ path: 'assets/style.css', content: publishCss() });
   files.push({ path: 'assets/publish.js', content: MULTI_FILE_SCRIPT });
+  if (ggbRuntime) files.push({ path: 'assets/ggb-runtime.js', content: ggbRuntime });
   if (liveScene) {
     files.push({ path: 'assets/scene.js', content: SCENE_STAGE_SCRIPT });
     for (const name of liveScene.assets) files.push({ path: `vendor/${name}`, content: liveScene.vendor[name] });
@@ -225,9 +229,11 @@ export function publishHtml(project: ProjectDocument, options: HtmlPublishOption
     }
     liveScene = { code, imports: sceneStageImports(project), vendor, assets };
   }
+  const scriptCount = options.includeGgbScripts ? hasGgbScripts(project) : 0;
+  const ggbRuntime = scriptCount > 0 ? buildGgbRuntimeScript(project, project.scripts || []) : '';
   const files: ProjectFile[] = format === 'multi-file'
-    ? multiFileOutput(project, preset, scope, liveScene)
-    : [{ path: 'index.html', content: singleFileHtml(project, tier, preset, scope, liveScene, transition) }];
+    ? multiFileOutput(project, preset, scope, liveScene, ggbRuntime)
+    : [{ path: 'index.html', content: singleFileHtml(project, tier, preset, scope, liveScene, transition, ggbRuntime) }];
   const result: HtmlPublishResult = {
     tier,
     format,
@@ -237,6 +243,7 @@ export function publishHtml(project: ProjectDocument, options: HtmlPublishOption
     files,
     totalBytes: files.reduce((sum, file) => sum + utf8Bytes(file.content), 0),
     liveScene: Boolean(liveScene),
+    ggbScripts: scriptCount,
   };
   if (preset === 'ppt' && format === 'single-file' && project.pages.length > 1) result.transition = transition;
   return result;
