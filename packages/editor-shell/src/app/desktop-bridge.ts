@@ -41,6 +41,19 @@ export interface DesktopNativeLayerLike {
   error: string | null;
 }
 
+export interface DesktopGgbImportLike {
+  project: unknown;
+  warnings: string[];
+  diagnostics: {
+    nativeLayers: string[];
+    decompressor: 'cpp-render' | 'node-zlib' | 'ts-fallback';
+    entries: number;
+    scriptHits: number;
+    syntaxErrors: string[];
+    elapsedMs: number;
+  };
+}
+
 export interface DesktopBridgeLike {
   isDesktop: true;
   info: () => Promise<DesktopInfoLike>;
@@ -53,6 +66,8 @@ export interface DesktopBridgeLike {
   nativeInfo?: () => Promise<DesktopNativeLayerLike[]>;
   /** 读取编辑器 vendor 目录白名单资源（导出 3D HTML 用） */
   readVendorAsset?: (file: string) => Promise<Uint8Array | null>;
+  /** 原生加速 .ggb 加载 */
+  importGgb?: (bytes: Uint8Array) => Promise<DesktopGgbImportLike | null>;
 }
 
 /** 只接受由桌面壳 preload 注入且带 info() 的对象，避免页面里被任意对象冒充。 */

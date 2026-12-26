@@ -1,6 +1,7 @@
 import type { BrowserWindow, IpcMain } from 'electron';
 import {
   DESKTOP_CHANNELS,
+  type DesktopGgbImport,
   type DesktopInfo,
   type DesktopNativeLayer,
   type DesktopVersions,
@@ -26,6 +27,8 @@ export interface DesktopIpcOptions {
   renderThumbnail?: (html: string, options: ThumbnailOptions) => Promise<RenderedThumbnail>;
   /** 原生扩展层状态（Rust / C++）；未注入时返回空数组 */
   nativeInfo?: () => DesktopNativeLayer[];
+  /** 原生加速 .ggb 导入；未注入时返回 null（渲染进程回退纯 TS） */
+  importGgb?: (bytes: Uint8Array) => Promise<DesktopGgbImport>;
   /** 依赖注入，便于在无 Electron 运行时的单测里验证频道行为 */
   ipc: Pick<IpcMain, 'handle' | 'on'>;
 }
@@ -119,6 +122,13 @@ export function registerDesktopIpc(options: DesktopIpcOptions): void {
   });
 
   ipc.handle(DESKTOP_CHANNELS.nativeInfo, (): DesktopNativeLayer[] => options.nativeInfo?.() ?? []);
+
+  const importGgb = options.importGgb;
+  ipc.handle(DESKTOP_CHANNELS.importGgb, async (_event: unknown, bytes: unknown): Promise<DesktopGgbImport | null> => {
+    if (!importGgb) return null;
+    if (!(bytes instanceof Uint8Array) || bytes.length === 0) throw new TypeError('importGgb 需要非空字节数组');
+    return importGgb(bytes);
+  });
 
   ipc.on(DESKTOP_CHANNELS.minimize, () => options.getWindow()?.minimize());
   ipc.on(DESKTOP_CHANNELS.toggleMaximize, () => {

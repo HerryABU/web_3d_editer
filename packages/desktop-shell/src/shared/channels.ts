@@ -10,6 +10,7 @@ export const DESKTOP_CHANNELS = {
   renderPdf: 'web3d:desktop:render-pdf',
   renderThumbnail: 'web3d:desktop:render-thumbnail',
   nativeInfo: 'web3d:desktop:native-info',
+  importGgb: 'web3d:desktop:import-ggb',
 } as const;
 
 export type DesktopChannel = (typeof DESKTOP_CHANNELS)[keyof typeof DESKTOP_CHANNELS];
@@ -78,4 +79,19 @@ export interface DesktopBridge {
   renderThumbnail: (html: string, options?: DesktopThumbnailOptions) => Promise<DesktopThumbnail | null>;
   /** 原生扩展（Rust / C++）加载状态；浏览器版没有该能力 */
   nativeInfo: () => Promise<DesktopNativeLayer[]>;
+  /** 原生加速的 .ggb 加载：Rust 索引 + C++/Node 解压 + vm 语法诊断 */
+  importGgb?: (bytes: Uint8Array) => Promise<DesktopGgbImport | null>;
+}
+
+export interface DesktopGgbImport {
+  project: unknown;
+  warnings: string[];
+  diagnostics: {
+    nativeLayers: string[];
+    decompressor: 'cpp-render' | 'node-zlib' | 'ts-fallback';
+    entries: number;
+    scriptHits: number;
+    syntaxErrors: string[];
+    elapsedMs: number;
+  };
 }

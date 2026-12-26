@@ -65,3 +65,32 @@ test('ggb-io：导入尊重当前引擎 / 框架，非法字节抛出错误', as
   const direct = await exportGgb(sphereProject(), { date: '2026-12-26' });
   assert.equal(direct.stats.spheres, 1);
 });
+
+test('桌面桥：走原生流水线并保留 scripts 与诊断信息', async () => {
+  const bytes = new TextEncoder().encode('PK\x03\x04fake');
+  const project = {
+    ...createBlankProject({ name: '原生导入', mode: 'project', framework: 'react', engine: 'threejs' }),
+    scripts: [{
+      id: 's1', name: 'btn · 点击', origin: 'geogebra-script' as const, language: 'geogebra-script' as const,
+      event: 'click' as const, label: 'btn', code: 'SetValue[a, 1]', executable: 'ggbApplet.setValue("a", 1);',
+    }],
+  };
+  const bridge = {
+    isDesktop: true as const,
+    info: async () => ({ platform: 'win32', versions: { app: '0.1.0', electron: '40', chrome: '140', node: '22' } }),
+    importGgb: async () => ({
+      project,
+      warnings: ['提示'],
+      diagnostics: {
+        nativeLayers: ['rust-core=0.2.0', 'cpp-render=0.2.0'],
+        decompressor: 'cpp-render' as const,
+        entries: 3, scriptHits: 1, syntaxErrors: [], elapsedMs: 1.2,
+      },
+    }),
+  };
+  const outcome = await loadGgbProject(bytes, {}, bridge);
+  assert.equal(outcome.project.name, '原生导入');
+  assert.equal(outcome.project.scripts?.length, 1);
+  assert.equal(outcome.diagnostics?.decompressor, 'cpp-render');
+  assert.ok(outcome.message.includes('rust-core=0.2.0'));
+});

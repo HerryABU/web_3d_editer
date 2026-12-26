@@ -3,6 +3,7 @@ import type { MenuItemConstructorOptions } from 'electron';
 // 桌面主进程由 esbuild 直接打包，走相对路径不依赖 node_modules workspace 链接
 import { createNativeRuntime } from '../../../native-bridge/src/index.ts';
 import { createElectronPageRenderHost } from './electron-page-render-host.ts';
+import { importGgbWithRuntime } from './ggb-loader.ts';
 import { registerDesktopIpc } from './ipc.ts';
 import { describeRendererTarget, resolveRendererTarget } from './loader.ts';
 import { buildMenuTemplate, type MenuAction } from './menu.ts';
@@ -81,6 +82,7 @@ if (!app.requestSingleInstanceLock()) {
       renderPdf: (html, pdfOptions) => renderHtmlToPdf(html, createElectronPageRenderHost(), pdfOptions),
       renderThumbnail: (html, thumbnailOptions) => renderHtmlThumbnail(html, createElectronPageRenderHost(), nativeRuntime, thumbnailOptions),
       nativeInfo: () => nativeRuntime.describe(),
+      importGgb: (bytes) => importGgbWithRuntime(bytes, nativeRuntime),
       versions: {
         app: app.getVersion(),
         electron: process.versions.electron,
