@@ -5,27 +5,29 @@ import {
 } from '@web3d/project-model';
 import { allowedPageKinds, pageKindLabel } from '../pages/page-kinds.ts';
 import { useListDrag } from '../use-list-drag.ts';
-import { AddBlockBar } from './AddBlockBar.tsx';
 import { BlockEditor } from './BlockEditor.tsx';
-import { LayoutBar } from './LayoutBar.tsx';
 import { LevelConfigEditor } from './LevelConfigEditor.tsx';
+import { PageRibbon } from './ribbon/PageRibbon.tsx';
 
 export interface PageEditorPanelProps {
   project: ProjectDocument;
   page: PageDocument | null;
   pageIndex: number;
   selectedBlockId: string | null;
+  selectedEntityId: string | null;
   onSelectPage: (id: string) => void;
   onUpdatePage: (patch: Partial<Pick<PageDocument, 'title' | 'subtitle' | 'kind'>>) => void;
   onUpdateLevel: (patch: Partial<GameLevelConfig>) => void;
   onApplyLayout: (layoutId: SlideLayoutDescriptor['id']) => void;
   onSelectBlock: (id: string) => void;
-  onAddBlock: (type: BlockType) => void;
+  onAddBlock: (type: BlockType, patch?: Partial<TextBlock>) => void;
   onUpdateBlock: (blockId: string, patch: Partial<TextBlock>) => void;
   onMoveBlock: (blockId: string, direction: -1 | 1) => void;
   onRemoveBlock: (blockId: string) => void;
   onDuplicateBlock: (blockId: string) => void;
   onReorderBlock: (blockId: string, toIndex: number) => void;
+  onSetVariable: (name: string, value: number) => void;
+  onOpenViewport: () => void;
 }
 
 /** 中间「页面编辑」视图：像 PPT / Word 一样在纸面上直接编辑标题与文本块，支持拖拽排序与一键版式。 */
@@ -45,6 +47,7 @@ export function PageEditorPanel(props: PageEditorPanelProps) {
   const kinds = allowedPageKinds(project.mode);
   const prevPage = project.pages[props.pageIndex - 1];
   const nextPage = project.pages[props.pageIndex + 1];
+  const selectedBlock = page.blocks.find((block) => block.id === props.selectedBlockId) || null;
 
   return (
     <section className="page-editor">
@@ -54,7 +57,19 @@ export function PageEditorPanel(props: PageEditorPanelProps) {
         <button disabled={!nextPage} onClick={() => nextPage && props.onSelectPage(nextPage.id)}>下一页 →</button>
         <span className="pe-hint">像编辑幻灯片 / Word 一样：直接点击文字修改，拖拽左侧「⋮⋮」调整块顺序，Ctrl+D 复制选中块</span>
       </div>
-      <LayoutBar page={page} onApply={props.onApplyLayout} />
+      <PageRibbon
+        project={project}
+        page={page}
+        selectedBlock={selectedBlock}
+        selectedEntityId={props.selectedEntityId}
+        onAddBlock={props.onAddBlock}
+        onSetVariable={props.onSetVariable}
+        onApplyLayout={props.onApplyLayout}
+        onOpenViewport={props.onOpenViewport}
+        onFocusSelectedEntity={(block) => {
+          if (props.selectedEntityId) props.onUpdateBlock(block.id, { focusEntityId: props.selectedEntityId });
+        }}
+      />
       <div className="page-editor-stage">
         <article className={`pe-sheet pe-mode-${project.mode}`}>
           <div className="pe-sheet-head">
@@ -117,7 +132,6 @@ export function PageEditorPanel(props: PageEditorPanelProps) {
               <div className="pe-empty">这一页还是空白页。用上方「插入」添加文本框、公式、状态机文本或 3D 演示。</div>
             )}
           </div>
-          <AddBlockBar onAdd={props.onAddBlock} />
         </article>
       </div>
     </section>

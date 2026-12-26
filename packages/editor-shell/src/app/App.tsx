@@ -217,9 +217,10 @@ export function App() {
       if (selectedPage) dispatch({ type: 'apply-layout', pageId: selectedPage.id, layoutId });
     },
     onSelectBlock: (id: string | null) => dispatch({ type: 'select-block', id }),
-    onAddBlock: (blockType: BlockType) => {
-      if (selectedPage) dispatch({ type: 'add-block', pageId: selectedPage.id, blockType, afterBlockId: state.selectedBlockId });
+    onAddBlock: (blockType: BlockType, patch?: Partial<TextBlock>) => {
+      if (selectedPage) dispatch({ type: 'add-block', pageId: selectedPage.id, blockType, afterBlockId: state.selectedBlockId, patch });
     },
+    onSetVariable: (name: string, value: number) => dispatch({ type: 'set-project-variable', name, value }),
     onUpdateBlock: (blockId: string, patch: Partial<TextBlock>) => {
       if (selectedPage) dispatch({ type: 'update-block', pageId: selectedPage.id, blockId, patch });
     },
@@ -349,6 +350,7 @@ export function App() {
               page={selectedPage}
               pageIndex={selectedPageIndex}
               selectedBlockId={selectedPage && state.selectedBlockId ? state.selectedBlockId : null}
+              selectedEntityId={state.selectedEntityId}
               onSelectPage={(id) => dispatch({ type: 'select-page', id })}
               onUpdatePage={pageActions.onUpdatePage}
               onUpdateLevel={pageActions.onUpdateLevel}
@@ -360,6 +362,8 @@ export function App() {
               onRemoveBlock={pageActions.onRemoveBlock}
               onDuplicateBlock={pageActions.onDuplicateBlock}
               onReorderBlock={pageActions.onReorderBlock}
+              onSetVariable={pageActions.onSetVariable}
+              onOpenViewport={() => dispatch({ type: 'set-center-view', view: 'viewport' })}
             />
           )}
           <BottomPanel
