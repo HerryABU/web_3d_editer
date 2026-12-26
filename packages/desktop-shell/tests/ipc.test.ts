@@ -3,6 +3,7 @@ import test from 'node:test';
 import type { IpcMain } from 'electron';
 import { DESKTOP_CHANNELS, type DesktopInfo } from '../src/shared/channels.ts';
 import { registerDesktopIpc } from '../src/main/ipc.ts';
+import type { HtmlPdfOptions } from '../src/main/page-render.ts';
 
 interface FakeWindow {
   minimized: number;
@@ -11,7 +12,7 @@ interface FakeWindow {
   focused: number;
 }
 
-function setup(readVendorWasm?: () => Promise<Uint8Array>) {
+function setup(readVendorWasm?: () => Promise<Uint8Array>, renderPdf?: (html: string, options: HtmlPdfOptions) => Promise<Uint8Array>) {
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
   const listeners = new Map<string, (event: unknown, ...args: unknown[]) => void>();
   const ipc = {
@@ -33,6 +34,7 @@ function setup(readVendorWasm?: () => Promise<Uint8Array>) {
     versions: { app: '0.1.0', electron: '40.8.5', chrome: '130', node: '22' },
     openExternal: (url) => { opened.push(url); },
     readVendorWasm,
+    renderPdf,
   });
   return { handlers, listeners, state, opened };
 }
@@ -74,4 +76,27 @@ test('desktop ipc exposes vendor wasm bytes only when a reader is injected', asy
   const bytes = new Uint8Array([0, 97, 115, 109]);
   const withReader = setup(async () => bytes);
   assert.equal(await withReader.handlers.get(DESKTOP_CHANNELS.vendorWasm)?.({}), bytes);
+});
+
+test('desktop ipc exposes renderPdf with sanitized options and rejects empty html', async () => {
+  const plain = setup();
+  assert.equal(await plain.handlers.get(DESKTOP_CHANNELS.renderPdf)?.({}, '<p>x</p>'), null);
+
+  const calls: Array<{ html: string; options: HtmlPdfOptions }> = [];
+  const pdf = new Uint8Array([37, 80, 68, 70]);
+  const withRenderer = setup(undefined, async (html, options) => {
+    calls.push({ html, options });
+    return pdf;
+  });
+  const handler = withRenderer.handlers.get(DESKTOP_CHANNELS.renderPdf)!;
+  assert.equal(
+    await handler({}, '<h1>hi</h1>', { pageSize: 'A4', landscape: true, printBackground: 'yes', preferCssPageSize: false, evil: 1 }),
+    pdf,
+  );
+  assert.deepEqual(calls, [{ html: '<h1>hi</h1>', options: { landscape: true, preferCssPageSize: false, pageSize: 'A4' } }]);
+  assert.deepEqual(await (async () => { calls.length = 0; await handler({}, '<p>y</p>', { pageSize: 'B7' }); return calls[0].options; })(), {});
+  await assert.rejects(async () => handler({}, ''), /renderPdf 需要非空 HTML/);
+  await assert.rejects(async () => handler({}, 123), /renderPdf 需要非空 HTML/);
+  const empty = setup(undefined, async () => new Uint8Array());
+  await assert.rejects(async () => empty.handlers.get(DESKTOP_CHANNELS.renderPdf)?.({}, '<p>x</p>'), /renderPdf 返回空内容/);
 });

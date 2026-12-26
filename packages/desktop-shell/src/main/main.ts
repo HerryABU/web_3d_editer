@@ -1,10 +1,12 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron';
 import type { MenuItemConstructorOptions } from 'electron';
+import { createElectronPageRenderHost } from './electron-page-render-host.ts';
 import { registerDesktopIpc } from './ipc.ts';
 import { describeRendererTarget, resolveRendererTarget } from './loader.ts';
 import { buildMenuTemplate, type MenuAction } from './menu.ts';
 import { resolveDesktopPaths } from './paths.ts';
 import { attachDesktopProbe } from './probe.ts';
+import { renderHtmlToPdf } from './page-render.ts';
 import { createMainWindow } from './window.ts';
 import { readVendorWasm } from './vendor-assets.ts';
 
@@ -67,6 +69,7 @@ if (!app.requestSingleInstanceLock()) {
       ipc: ipcMain,
       getWindow: () => mainWindow,
       readVendorWasm: () => readVendorWasm(paths.editorDistDir),
+      renderPdf: (html, pdfOptions) => renderHtmlToPdf(html, createElectronPageRenderHost(), pdfOptions),
       versions: {
         app: app.getVersion(),
         electron: process.versions.electron,
