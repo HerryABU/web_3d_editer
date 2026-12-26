@@ -1,4 +1,5 @@
 import type { TextBlock } from './blocks.ts';
+import type { PageCanvas } from './canvas.ts';
 import type { ProjectMode } from './mode.ts';
 
 export type PageKind = 'slide' | 'doc' | 'demo' | 'level';
@@ -25,6 +26,8 @@ export interface PageDocument {
   subtitle: string;
   kind: PageKind;
   blocks: TextBlock[];
+  /** 16:9 自由画布（空白页默认 free）；省略时沿用文档流排版 */
+  canvas?: PageCanvas;
   level?: GameLevelConfig;
 }
 

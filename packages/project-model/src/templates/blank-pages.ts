@@ -1,4 +1,4 @@
-import { defaultLevelConfig, pageKindForMode, type PageDocument, type ProjectMode } from '../types/index.ts';
+import { defaultLevelConfig, FREE_SLIDE_CANVAS, pageKindForMode, type PageDocument, type ProjectMode } from '../types/index.ts';
 import { nextId } from '../utils/index.ts';
 
 /** 创建一张空白页面：新项目 / 新页面 / 切换模式都从空白页起步，再像 PPT 一样插入内容。 */
@@ -10,6 +10,7 @@ export function blankPage(mode: ProjectMode, title?: string): PageDocument {
     subtitle: '',
     kind,
     blocks: [],
+    canvas: { ...FREE_SLIDE_CANVAS },
     ...(kind === 'level' ? { level: defaultLevelConfig(0) } : {}),
   };
 }

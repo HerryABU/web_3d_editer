@@ -1,3 +1,5 @@
+import type { BlockFrame } from './canvas.ts';
+
 export type BlockType =
   | 'heading' | 'paragraph' | 'textbox' | 'shape' | 'bullets' | 'callout' | 'stat' | 'button'
   | 'formula' | 'stateText' | 'scene3d';
@@ -108,9 +110,10 @@ export interface Scene3dBlock {
   focusEntityId?: string;
 }
 
-export type TextBlock =
+export type TextBlock = (
   | HeadingBlock | ParagraphBlock | TextboxBlock | ShapeBlock | BulletsBlock | CalloutBlock | StatBlock
-  | ButtonBlock | FormulaBlock | StateTextBlock | Scene3dBlock;
+  | ButtonBlock | FormulaBlock | StateTextBlock | Scene3dBlock
+) & { frame?: BlockFrame };
 
 export interface BlockDescriptor {
   type: BlockType;

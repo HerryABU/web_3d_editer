@@ -1,6 +1,6 @@
 import type { SceneDocument, ViewportEngine } from '@web3d/scene-model';
 import type { ProjectDocument, ProjectMode, ProjectScript, UiFramework } from '../types/index.ts';
-import { SCRIPT_EVENTS, SCRIPT_LANGUAGES, SCRIPT_ORIGINS } from '../types/index.ts';
+import { SCRIPT_EVENTS, SCRIPT_LANGUAGES, SCRIPT_ORIGINS, sanitizeBlockFrame, sanitizePageCanvas } from '../types/index.ts';
 import { blankPages } from '../templates/index.ts';
 import { createProject } from './mutations.ts';
 
@@ -54,6 +54,22 @@ function sanitizeScripts(raw: unknown): ProjectScript[] | undefined {
   return out.length ? out : undefined;
 }
 
+function sanitizePages(raw: unknown): ProjectDocument['pages'] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const pages = raw as ProjectDocument['pages'];
+  return pages.map((page) => {
+    const canvas = sanitizePageCanvas(page?.canvas);
+    return {
+      ...page,
+      ...(canvas ? { canvas } : {}),
+      blocks: (page?.blocks || []).map((block) => ({
+        ...block,
+        ...(block?.frame ? { frame: sanitizeBlockFrame(block.frame) } : {}),
+      })),
+    };
+  });
+}
+
 function sanitizeVariables(raw: unknown): Record<string, number> | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const out: Record<string, number> = {};
@@ -69,8 +85,9 @@ export function coerceProject(
   fallback: { framework?: UiFramework; engine?: ViewportEngine } = {},
 ): ProjectDocument | null {
   if (isProjectDocument(raw)) {
-    const pages = raw.pages.length > 0 ? raw.pages : blankPages(raw.mode);
-    const { variables: _rawVariables, entryPageId: _rawEntry, scripts: _rawScripts, ...rest } = raw;
+    const { variables: _rawVariables, entryPageId: _rawEntry, scripts: _rawScripts, pages: _rawPages, ...rest } = raw;
+    const sanitizedPages = sanitizePages(_rawPages);
+    const pages = sanitizedPages && sanitizedPages.length > 0 ? sanitizedPages : blankPages(raw.mode);
     const variables = sanitizeVariables(_rawVariables);
     const scripts = sanitizeScripts(_rawScripts);
     const entryPageId = typeof _rawEntry === 'string' && pages.some((page) => page.id === _rawEntry && page.kind === 'level')

@@ -1,6 +1,6 @@
 import {
-  createBlock, defaultLevelConfig,
-  type BlockType, type GameLevelConfig, type PageDocument, type PageKind, type TextBlock,
+  createBlock, defaultLevelConfig, FREE_SLIDE_CANVAS,
+  type BlockType, type GameLevelConfig, type PageCanvas, type PageDocument, type PageKind, type TextBlock,
 } from '../types/index.ts';
 import { nextId } from '../utils/index.ts';
 
@@ -25,6 +25,7 @@ export function addPage(
     kind,
     // 新页面从空白页开始：需要什么内容由用户在「插入」里逐个添加文本框、公式或 3D 演示
     blocks: [],
+    canvas: { ...FREE_SLIDE_CANVAS },
     ...(kind === 'level' ? { level: defaultLevelConfig(pages.filter((p) => p.kind === 'level').length) } : {}),
   };
   const at = options.afterId ? pages.findIndex((p) => p.id === options.afterId) : -1;
@@ -45,7 +46,8 @@ export function duplicatePage(pages: PageDocument[], pageId: string): { pages: P
     ...source,
     id: nextId('p'),
     title: `${source.title} 副本`,
-    blocks: source.blocks.map((block) => ({ ...block, id: nextId('b') })),
+    blocks: source.blocks.map((block) => ({ ...block, id: nextId('b'), ...(block.frame ? { frame: { ...block.frame } } : {}) })),
+    ...(source.canvas ? { canvas: { ...source.canvas } } : {}),
     ...(source.level ? { level: { ...source.level } } : {}),
   };
   const at = pages.findIndex((page) => page.id === pageId);
@@ -66,7 +68,7 @@ export function movePage(pages: PageDocument[], pageId: string, direction: -1 | 
 export function updatePage(
   pages: PageDocument[],
   pageId: string,
-  patch: Partial<Pick<PageDocument, 'title' | 'subtitle' | 'kind'>>,
+  patch: Partial<Pick<PageDocument, 'title' | 'subtitle' | 'kind' | 'canvas'>>,
 ): PageDocument[] {
   return replacePage(pages, pageId, (page) => ({ ...page, ...patch }));
 }
