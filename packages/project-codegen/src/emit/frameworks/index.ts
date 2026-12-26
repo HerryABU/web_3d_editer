@@ -1,5 +1,6 @@
 import type { FrameworkEmitContext, ProjectFile } from '../../types.ts';
 import { buildStyles } from '../common/styles.ts';
+import { DYNAMIC_RUNTIME_SOURCE } from '../dynamic/index.ts';
 import { reactDocumentAppFile } from './react/app-document.ts';
 import { reactDemoAppFile } from './react/app-demo.ts';
 import { reactGameFiles } from './react/app-game.ts';
@@ -45,6 +46,7 @@ export function emitFrameworkFiles(ctx: FrameworkEmitContext): ProjectFile[] {
       files.push({ path: 'src/blocks/BlockView.vue', content: vueBlockViewFile() });
     }
   }
+  if (ctx.mode !== 'game') files.push({ path: 'src/dynamic.ts', content: DYNAMIC_RUNTIME_SOURCE });
   files.push({ path: 'src/styles.css', content: buildStyles(ctx.mode) });
   return files;
 }

@@ -13,6 +13,7 @@
     "@web3d/formula-core": "0.1.0",
     "@web3d/project-model": "0.1.0",
     "@web3d/scene-codegen": "0.1.0",
-    "@web3d/scene-model": "0.1.0"
+    "@web3d/scene-model": "0.1.0",
+    "katex": "0.19.2"
   }
 }

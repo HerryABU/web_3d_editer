@@ -22,6 +22,7 @@
     "@web3d/viewport-babylon": "0.1.0",
     "@web3d/viewport-core": "0.1.0",
     "@web3d/viewport-three": "0.1.0",
+    "katex": "0.19.2",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

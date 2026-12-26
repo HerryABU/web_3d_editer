@@ -125,13 +125,15 @@ export function readmeText(ctx: ManifestContext): string {
       '`index.html`：页面入口与全屏 3D 画布',
       '`src/scene.ts`：由场景树 / 组件 / 行为蓝图编译得到的确定性 3D 场景代码',
       `\`src/App.${ctx.framework === 'react' ? 'tsx' : 'vue'}\`：${framework.label} 驱动的多页动态文本与导航`,
-      '`src/content.ts`：页面、文本块与项目元信息（唯一内容源）',
+      '`src/content.ts`：页面、文本块、变量与项目元信息（唯一内容源）',
+      '`src/dynamic.ts`：动态变量 store、自然书写公式求值、状态机文本（导出后仍可调变量）',
     ],
     demo: [
       '`index.html`：页面入口与全屏 3D 画布',
       '`src/scene.ts`：由场景树 / 组件 / 行为蓝图编译得到的确定性 3D 场景代码',
       `\`src/App.${ctx.framework === 'react' ? 'tsx' : 'vue'}\`：${framework.label} 驱动的叠加式小演示`,
-      '`src/content.ts`：演示页文本块（唯一内容源）',
+      '`src/content.ts`：演示页文本块与动态变量（唯一内容源）',
+      '`src/dynamic.ts`：动态变量 store、公式求值与状态机文本',
     ],
     game: [
       '`index.html`：页面入口',
@@ -142,7 +144,8 @@ export function readmeText(ctx: ManifestContext): string {
     document: [
       '`index.html`：页面入口',
       `\`src/App.${ctx.framework === 'react' ? 'tsx' : 'vue'}\`：${framework.label} 驱动的幻灯片 / 文档双视图`,
-      '`src/content.ts`：页面与文本块（唯一内容源）',
+      '`src/content.ts`：页面、文本框、公式与 3D 演示块（唯一内容源）',
+      '`src/dynamic.ts`：动态变量 store、自然书写公式求值、状态机文本与 {变量} 插值',
     ],
   };
   const lines = structure[ctx.mode].map((item) => `- ${item}`).join('\n');

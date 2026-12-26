@@ -26,6 +26,7 @@ const FALLBACK_VERSIONS: Record<string, string> = {
   '@dimforge/rapier3d-compat': '0.21.0',
   '@babylonjs/core': '9.40.0',
   '@babylonjs/havok': '1.3.14',
+  katex: '0.19.2',
 };
 
 function licenseManifest(table: LicenseTable) {
@@ -71,6 +72,7 @@ export async function compileProject(project: ProjectDocument, licenseTable: Lic
   } else {
     runtimeDeps.vue = versionOf(licenseTable, 'vue');
   }
+  if (mode !== 'game') runtimeDeps.katex = versionOf(licenseTable, 'katex');
   if (useScene) {
     const sceneDeps = createSceneExportManifest(project.scene, manifest).dependencies;
     Object.assign(runtimeDeps, sceneDeps);

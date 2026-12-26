@@ -1,6 +1,7 @@
 import { modeDescriptor, type ProjectDocument } from '@web3d/project-model';
 import type { ProjectFile } from '../../types.ts';
 import { tsLiteral } from './text.ts';
+import { exportPages, exportVariables } from './formula-export.ts';
 
 /** 生成 src/content.ts：所有动态文本与关卡配置的唯一数据源。 */
 export function contentFile(project: ProjectDocument, slug: string): ProjectFile {
@@ -21,12 +22,17 @@ export type ButtonAction = 'next' | 'prev' | 'restart' | 'jump';
 
 export interface HeadingBlock { id: string; type: 'heading'; text: string; level: 1 | 2 | 3; }
 export interface ParagraphBlock { id: string; type: 'paragraph'; text: string; }
+export interface TextboxBlock { id: string; type: 'textbox'; title: string; text: string; dynamic: boolean; }
 export interface BulletsBlock { id: string; type: 'bullets'; items: string[]; }
 export interface CalloutBlock { id: string; type: 'callout'; text: string; tone: BlockTone; }
 export interface StatBlock { id: string; type: 'stat'; label: string; value: string; }
 export interface ButtonBlock { id: string; type: 'button'; label: string; action: ButtonAction; targetPageId?: string; }
+export interface FormulaBlock { id: string; type: 'formula'; source: string; latex: string; caption: string; precision: number; showValue: boolean; }
+export interface StateTextCase { id: string; label: string; when: string; text: string; }
+export interface StateTextBlock { id: string; type: 'stateText'; states: StateTextCase[]; }
+export interface Scene3dBlock { id: string; type: 'scene3d'; title: string; caption: string; height: number; focusEntityId?: string; }
 
-export type TextBlock = HeadingBlock | ParagraphBlock | BulletsBlock | CalloutBlock | StatBlock | ButtonBlock;
+export type TextBlock = HeadingBlock | ParagraphBlock | TextboxBlock | BulletsBlock | CalloutBlock | StatBlock | ButtonBlock | FormulaBlock | StateTextBlock | Scene3dBlock;
 export type PageKind = 'slide' | 'doc' | 'demo' | 'level';
 export type GameGoal = 'collect' | 'reach' | 'survive';
 
@@ -58,7 +64,9 @@ export function goalText(level: GameLevelConfig): string {
 
 export const PROJECT = ${tsLiteral(meta)} as const;
 
-export const PAGES: PageDocument[] = ${tsLiteral(project.pages)};
+export const VARIABLES: Record<string, number> = ${tsLiteral(exportVariables(project))};
+
+export const PAGES: PageDocument[] = ${tsLiteral(exportPages(project.pages))};
 `;
   return { path: 'src/content.ts', content };
 }
