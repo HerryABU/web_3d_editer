@@ -329,3 +329,64 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 /* Electron 桌面壳徽标 */
 .desktop-badge { font-size: 10px; color: #b7c8ff; background: #1e2a45; border: 1px solid #3b4d7a; border-radius: 999px; padding: 1px 7px; white-space: nowrap; flex: 0 0 auto; }
 @media (max-width: 1400px) { .desktop-badge { display: none; } }
+
+
+/* ===== 文本框 / 公式 / 状态机文本 / 3D 演示块 ===== */
+.pe-inline-check { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #42557a; white-space: nowrap; cursor: pointer; }
+.pe-inline-check input { width: auto; padding: 0; }
+.pe-inline-number { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #42557a; white-space: nowrap; }
+.pe-inline-number input { width: 56px; text-align: center; }
+.pe-textbox-editor { display: flex; flex-direction: column; gap: 5px; }
+.pe-textbox-title { font-weight: 600; color: #1e293b !important; }
+.pe-textbox-dynamic-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.pe-textbox-hint { color: #7c8aa5; font-size: 10px; }
+.pe-dynamic-output { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 9px; border-radius: 6px; background: #eef4ff; border: 1px dashed #b9cdf3; color: #1e3a8a; font-size: 13px; }
+.pe-dynamic-tag { flex: 0 0 auto; font-size: 10px; letter-spacing: 0.04em; color: #2563eb; background: #dbe8ff; border-radius: 999px; padding: 1px 7px; }
+.pe-dynamic-text { font-weight: 600; white-space: pre-wrap; word-break: break-word; }
+
+.formula-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 34px; font-size: 16px; color: #0f172a; }
+.formula-math { display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+.formula-math .katex { font-size: 1.18em; }
+.formula-value { font-family: 'Cascadia Code', Consolas, monospace; font-size: 14px; font-weight: 700; color: #1d4ed8; background: #e8f0ff; border-radius: 6px; padding: 2px 8px; }
+.formula-error { color: #b91c1c; font-size: 11px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 5px; padding: 2px 6px; }
+.pe-formula-editor { display: flex; flex-direction: column; gap: 6px; }
+.pe-formula-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.pe-formula-input { flex: 1 1 220px; min-width: 160px; font-family: 'Cascadia Code', Consolas, monospace; font-size: 14px; }
+.pe-formula-preview-card { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 9px 12px; border-radius: 8px; background: #f5f8ff; border: 1px solid #dbe5f7; }
+.pe-formula-vars { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.pe-formula-var { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: #e3ecfb; color: #1d4ed8; font-family: 'Cascadia Code', Consolas, monospace; }
+.pe-formula-var.missing { background: #fef2f2; color: #b91c1c; }
+.pe-formula-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pe-formula-meta input { flex: 1 1 180px; }
+.pe-formula-tip { color: #7c8aa5; font-size: 10px; }
+.formula-keypad { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; padding: 7px; border-radius: 9px; background: #1b2334; border: 1px solid #2c3850; }
+.formula-key { border: 1px solid #33415c; border-radius: 6px; padding: 6px 2px; font: 600 12px/1.2 'Cascadia Code', Consolas, monospace; color: #e8eefc; background: #232e45; cursor: pointer; user-select: none; }
+.formula-key:hover { border-color: #60a5fa; background: #293a5c; }
+.formula-key:active { transform: translateY(1px); }
+.formula-key.tone-function { background: #1f2f4d; color: #9dc0ff; border-color: #36507d; }
+.formula-key.tone-operator { background: #23354a; color: #a5e3ff; }
+.formula-key.tone-variable { background: #2a2b4d; color: #d8c9ff; border-color: #47497f; }
+.formula-key.tone-action { background: #3a2430; color: #ffc9d6; border-color: #6b3548; }
+
+.pe-state-editor { display: flex; flex-direction: column; gap: 6px; }
+.pe-state-list { display: flex; flex-direction: column; gap: 5px; }
+.pe-state-row { border: 1px solid #dfe6f2; border-radius: 7px; padding: 5px 6px; background: #ffffff; display: flex; flex-direction: column; gap: 4px; }
+.pe-state-row.matched { border-color: #22c55e; box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.14); background: #f6fff9; }
+.pe-state-row-head { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.pe-state-index { flex: 0 0 auto; width: 18px; height: 18px; border-radius: 50%; background: #e3ecfb; color: #1d4ed8; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.pe-state-label { flex: 0 1 110px; min-width: 70px; font-weight: 600; }
+.pe-state-condition { flex: 1 1 180px; min-width: 120px; font-family: 'Cascadia Code', Consolas, monospace; font-size: 12px; }
+.pe-state-text { width: 100%; }
+.pe-state-footer { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 8px; }
+.pe-state-footer .pe-dynamic-output { flex: 1 1 220px; }
+.pe-state-footer .chip-button { background: #eff4fd; border: 1px solid #cfdcf3; color: #1e3a8a; }
+
+.pe-scene-editor { display: flex; flex-direction: column; gap: 6px; }
+.pe-scene-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.pe-scene-title { flex: 0 1 150px; min-width: 100px; font-weight: 600; }
+.pe-scene-caption { flex: 1 1 180px; min-width: 120px; }
+.pe-scene-stage { position: relative; width: 100%; border-radius: 9px; overflow: hidden; background: #0b1020; border: 1px solid #27324d; }
+.pe-scene-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.pe-scene-canvas:active { cursor: grabbing; }
+.pe-scene-fallback { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; color: #cbd5e1; font-size: 12px; background: rgba(11, 16, 32, 0.92); text-align: center; }
+.pe-scene-hint { color: #7c8aa5; font-size: 10px; line-height: 1.5; }

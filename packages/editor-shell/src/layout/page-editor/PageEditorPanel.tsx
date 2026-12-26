@@ -114,7 +114,7 @@ export function PageEditorPanel(props: PageEditorPanelProps) {
               />
             ))}
             {page.blocks.length === 0 && (
-              <div className="pe-empty">这一页还没有内容。点击下方按钮添加标题、段落、要点列表、提示框、数据卡或按钮。</div>
+              <div className="pe-empty">这一页还是空白页。用上方「插入」添加文本框、公式、状态机文本或 3D 演示。</div>
             )}
           </div>
           <AddBlockBar onAdd={props.onAddBlock} />
