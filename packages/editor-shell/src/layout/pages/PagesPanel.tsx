@@ -1,14 +1,19 @@
+import { useMemo } from 'react';
 import {
   GAME_GOAL_LABELS, modeDescriptor,
-  type PageDocument, type PageKind, type ProjectMode,
+  type PageDocument, type PageKind, type ProjectDocument, type ProjectMode,
 } from '@web3d/project-model';
+import { currentDesktopBridge } from '../../app/desktop-bridge.ts';
 import { useListDrag } from '../use-list-drag.ts';
 import { pageKindLabel } from './page-kinds.ts';
+import { PageThumbnail } from './PageThumbnail.tsx';
 
 const KIND_ICON: Record<PageKind, string> = { slide: '▤', doc: '❐', demo: '◈', level: '🎮' };
 
 export interface PagesPanelProps {
   pages: PageDocument[];
+  /** 完整项目文档：桌面壳下用于渲染页面缩略图（省略则只显示序号 + 图标） */
+  project?: ProjectDocument;
   selectedPageId: string | null;
   entryPageId?: string | null;
   mode: ProjectMode;
@@ -24,6 +29,11 @@ export interface PagesPanelProps {
 export function PagesPanel(props: PagesPanelProps) {
   const noun = modeDescriptor(props.mode).pageNoun;
   const drag = useListDrag(props.pages.map((page) => page.id), props.onReorder);
+  // 桌面壳提供 renderThumbnail 时用缩略图替代序号 + 图标，避免 240px 侧栏拥挤
+  const showThumbnails = useMemo(
+    () => Boolean(props.project && currentDesktopBridge()?.renderThumbnail),
+    [props.project],
+  );
   return (
     <section className="panel pages-panel">
       <div className="panel-heading">
@@ -40,8 +50,14 @@ export function PagesPanel(props: PagesPanelProps) {
             {...drag.draggableProps(page.id)}
           >
             <span className="drag-handle" aria-hidden="true">⋮⋮</span>
-            <span className="page-index">{String(index + 1).padStart(2, '0')}</span>
-            <span className="page-icon">{KIND_ICON[page.kind] || '▤'}</span>
+            {showThumbnails && props.project ? (
+              <PageThumbnail project={props.project} page={page} index={index} />
+            ) : (
+              <>
+                <span className="page-index">{String(index + 1).padStart(2, '0')}</span>
+                <span className="page-icon">{KIND_ICON[page.kind] || '▤'}</span>
+              </>
+            )}
             <div className="page-text">
               <div className="page-title">
                 {page.title || '未命名'}

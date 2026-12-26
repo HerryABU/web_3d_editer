@@ -332,6 +332,7 @@ export function App() {
           ) : (
             <PagesPanel
               pages={project.pages}
+              project={project}
               selectedPageId={selectedPage?.id || null}
               entryPageId={project.entryPageId || null}
               mode={project.mode}

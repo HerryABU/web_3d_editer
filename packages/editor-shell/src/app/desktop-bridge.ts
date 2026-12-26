@@ -17,12 +17,42 @@ export interface DesktopPdfOptionsLike {
   pageSize?: 'A3' | 'A4' | 'A5' | 'Legal' | 'Letter' | 'Tabloid';
 }
 
+export interface DesktopThumbnailOptionsLike {
+  viewportWidth?: number;
+  viewportHeight?: number;
+  targetWidth?: number;
+  targetHeight?: number;
+}
+
+export interface DesktopThumbnailLike {
+  width: number;
+  height: number;
+  /** BGRA 像素（Electron NativeImage.toBitmap 通道顺序） */
+  bgra: Uint8Array | ArrayLike<number>;
+}
+
+export interface DesktopNativeLayerLike {
+  name: string;
+  language: string;
+  binary: string;
+  path?: string;
+  loaded: boolean;
+  version: string | null;
+  error: string | null;
+}
+
 export interface DesktopBridgeLike {
   isDesktop: true;
   info: () => Promise<DesktopInfoLike>;
   openExternal?: (url: string) => Promise<boolean>;
   /** 把成品 HTML 交给桌面壳主进程经 Chromium/Skia 输出矢量 PDF；浏览器版没有该能力 */
   renderPdf?: (html: string, options?: DesktopPdfOptionsLike) => Promise<Uint8Array | null>;
+  /** 页面列表缩略图：桌面壳离屏截图 + 原生重采样返回 BGRA 位图；浏览器版没有该能力 */
+  renderThumbnail?: (html: string, options?: DesktopThumbnailOptionsLike) => Promise<DesktopThumbnailLike | null>;
+  /** 原生扩展（Rust / C++）加载状态 */
+  nativeInfo?: () => Promise<DesktopNativeLayerLike[]>;
+  /** 读取编辑器 vendor 目录白名单资源（导出 3D HTML 用） */
+  readVendorAsset?: (file: string) => Promise<Uint8Array | null>;
 }
 
 /** 只接受由桌面壳 preload 注入且带 info() 的对象，避免页面里被任意对象冒充。 */

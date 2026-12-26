@@ -27,3 +27,18 @@ test('resolveDesktopBridge accepts the preload contract and currentDesktopBridge
   assert.equal(resolveDesktopBridge(bridge), bridge);
   assert.equal(currentDesktopBridge(), null, 'plain Node/browser context has no web3dDesktop bridge');
 });
+
+test('desktop bridge exposes thumbnail, native status and vendor asset hooks when present', () => {
+  const info = () => Promise.resolve({ platform: 'win32', versions: { app: '0.1.0', electron: '40.8.5', chrome: '130', node: '22' } });
+  const renderThumbnail = async () => ({ width: 2, height: 2, bgra: new Uint8Array(16) });
+  const nativeInfo = async () => [];
+  const readVendorAsset = async () => new Uint8Array([1]);
+  const full = resolveDesktopBridge({ isDesktop: true, info, renderThumbnail, nativeInfo, readVendorAsset });
+  assert.equal(full?.renderThumbnail, renderThumbnail);
+  assert.equal(full?.nativeInfo, nativeInfo);
+  assert.equal(full?.readVendorAsset, readVendorAsset);
+  const legacy = resolveDesktopBridge({ isDesktop: true, info });
+  assert.equal(legacy?.renderThumbnail, undefined);
+  assert.equal(legacy?.nativeInfo, undefined);
+  assert.equal(legacy?.readVendorAsset, undefined);
+});
