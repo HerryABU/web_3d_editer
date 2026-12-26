@@ -36,6 +36,7 @@ export interface TopBarProps {
   onExport: () => void;
   onExportHtml: (choice: HtmlExportChoice) => void;
   onExportPdf: () => void;
+  onExportGgb: () => void;
   canExportPdf: boolean;
 }
 
@@ -104,7 +105,8 @@ export function TopBar(props: TopBarProps) {
           ? <button className="danger" onClick={props.onStop}>■ {t('ui.stop')}</button>
           : <button className="play" onClick={props.onPlay}>▶ {t('ui.play')}</button>}
         <button onClick={props.onSave}>{t('ui.save')}</button>
-        <button onClick={props.onLoad}>{t('ui.load')}</button>
+        <button onClick={props.onLoad} data-load title="加载 .web3d.json 项目或 GeoGebra .ggb 文件">{t('ui.load')}</button>
+        <button onClick={props.onExportGgb} data-export-ggb title="导出为 GeoGebra .ggb（球体 / 盒体 / 变量滑动条 / 页面文本）">{t('ui.exportGgb')}</button>
         <ExportPanel
           project={project}
           canRenderPdf={props.canExportPdf}

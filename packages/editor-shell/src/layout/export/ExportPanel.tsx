@@ -142,6 +142,7 @@ export function ExportPanel({ project, canRenderPdf, onExportHtml, onExportPdf }
             3D 演示块会以真实 WebGL 舞台导出（场景代码与 three / rapier 等运行时内联进单文件或随多文件包的 vendor 目录输出）。
             PPT 翻页按演示放映设计：F / F5 全屏放映，O 幻灯片总览，方向键 / 空格 / 滚轮 / 按钮 / 触屏翻页，
             B / W 黑屏白屏，? 查看快捷键，顶部进度条与 #页码 深链。
+            「加载」同时支持 .web3d.json 与 GeoGebra .ggb；「导出 GGB」把当前 3D 场景（球体 / 盒体）、变量滑动条与页面文本写回 GeoGebra 构造。
           </p>
           <div className="export-actions">
             <button

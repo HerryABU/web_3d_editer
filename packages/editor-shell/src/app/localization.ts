@@ -7,6 +7,7 @@ const table: Record<string, string> = {
   'ui.generate': '生成代码',
   'ui.preview': '运行预览',
   'ui.export': '导出源码',
+  'ui.exportGgb': '导出 GGB',
   'ui.play': '运行 (Play)',
   'ui.stop': '停止 (Stop)',
   'ui.undo': '撤销',

@@ -24,6 +24,7 @@ import { TopBar } from '../layout/TopBar.tsx';
 import { ViewportPanel } from '../layout/ViewportPanel.tsx';
 import { currentDesktopBridge } from './desktop-bridge.ts';
 import { downloadBytes, downloadFile } from './download.ts';
+import { isGgbBytes, isGgbFileName, loadGgbProject, planGgbExport } from './ggb-io.ts';
 import {
   HTML_TIER_LABELS, buildHtmlExportArchive, planHtmlExportLive, planPdfExport, pptTransitionLabel, presetLabel,
   type HtmlExportChoice,
@@ -201,16 +202,36 @@ export function App() {
   const handleLoad = () => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.json';
+    input.accept = '.json,.ggb,application/json,application/zip';
+    input.setAttribute('data-load-input', 'true');
     input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
       try {
-        const raw = JSON.parse(await input.files![0].text()) as unknown;
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        if (isGgbFileName(file.name) || isGgbBytes(bytes)) {
+          const outcome = await loadGgbProject(bytes, { engine: scene.engine, framework: project.framework });
+          dispatch({ type: 'load-project', project: outcome.project });
+          log(outcome.message);
+          for (const warning of outcome.warnings) log(`GGB 导入提示：${warning}`);
+          return;
+        }
+        const raw = JSON.parse(new TextDecoder().decode(bytes)) as unknown;
         const loaded = coerceProject(raw, { framework: project.framework, engine: scene.engine });
         if (!loaded) throw new Error('无法识别的项目文件（既不是项目文档也不是旧版场景）');
         dispatch({ type: 'load-project', project: loaded });
       } catch (err) { log(`加载失败: ${String(err)}`, 'error'); }
     };
     input.click();
+  };
+
+  const handleExportGgb = async () => {
+    try {
+      const outcome = await planGgbExport(project);
+      downloadBytes(outcome.filename, outcome.bytes, 'application/octet-stream');
+      log(outcome.message);
+      for (const warning of outcome.warnings) log(`GGB 导出提示：${warning}`);
+    } catch (err) { log(`导出 GGB 失败: ${String(err)}`, 'error'); }
   };
 
   const spawnPrefab = (prefab: PrefabSpec) => {
@@ -293,6 +314,7 @@ export function App() {
         onExport={handleExport}
         onExportHtml={handleExportHtml}
         onExportPdf={() => { void handleExportPdf(); }}
+        onExportGgb={() => { void handleExportGgb(); }}
         canExportPdf={Boolean(desktopBridge?.renderPdf)}
       />
       <main className="workspace">

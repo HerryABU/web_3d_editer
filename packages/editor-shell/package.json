@@ -13,6 +13,7 @@
     "@web3d/codegen-templates": "0.1.0",
     "@web3d/export-runtime": "0.1.0",
     "@web3d/formula-core": "0.1.0",
+    "@web3d/ggb-format": "0.1.0",
     "@web3d/graph-model": "0.1.0",
     "@web3d/preview-runtime": "0.1.0",
     "@web3d/project-codegen": "0.1.0",
