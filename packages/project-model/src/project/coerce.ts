@@ -1,6 +1,6 @@
 import type { SceneDocument, ViewportEngine } from '@web3d/scene-model';
 import type { ProjectDocument, ProjectMode, UiFramework } from '../types/index.ts';
-import { createModePages } from '../templates/index.ts';
+import { blankPages } from '../templates/index.ts';
 import { createProject } from './mutations.ts';
 
 const MODES: ProjectMode[] = ['project', 'demo', 'game', 'document'];
@@ -39,10 +39,16 @@ export function coerceProject(
   fallback: { framework?: UiFramework; engine?: ViewportEngine } = {},
 ): ProjectDocument | null {
   if (isProjectDocument(raw)) {
-    const pages = raw.pages.length > 0 ? raw.pages : createModePages(raw.mode);
-    const { variables: _rawVariables, ...rest } = raw;
+    const pages = raw.pages.length > 0 ? raw.pages : blankPages(raw.mode);
+    const { variables: _rawVariables, entryPageId: _rawEntry, ...rest } = raw;
     const variables = sanitizeVariables(_rawVariables);
-    return { ...rest, pages, ...(variables ? { variables } : {}) };
+    const entryPageId = typeof _rawEntry === 'string' && pages.some((page) => page.id === _rawEntry && page.kind === 'level')
+      ? _rawEntry : undefined;
+    return {
+      ...rest, pages,
+      ...(variables ? { variables } : {}),
+      ...(entryPageId ? { entryPageId } : {}),
+    };
   }
   if (isSceneDocument(raw)) {
     return createProject({

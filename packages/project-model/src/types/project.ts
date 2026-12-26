@@ -12,4 +12,6 @@ export interface ProjectDocument {
   pages: PageDocument[];
   /** 页面动态公式 / 状态机文本 / 动态文本框使用的变量值 */
   variables?: Record<string, number>;
+  /** 游戏模式入口关卡页面 id（需显式定义后才能导出 / 预览） */
+  entryPageId?: string;
 }

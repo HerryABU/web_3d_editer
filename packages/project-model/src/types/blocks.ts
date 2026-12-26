@@ -1,5 +1,5 @@
 export type BlockType =
-  | 'heading' | 'paragraph' | 'textbox' | 'bullets' | 'callout' | 'stat' | 'button'
+  | 'heading' | 'paragraph' | 'textbox' | 'shape' | 'bullets' | 'callout' | 'stat' | 'button'
   | 'formula' | 'stateText' | 'scene3d';
 
 export type BlockTone = 'info' | 'success' | 'warn';
@@ -25,6 +25,24 @@ export interface TextboxBlock {
   title: string;
   text: string;
   dynamic: boolean;
+}
+
+/** 图形条（PPT 式形状）：文本框外围的色条 / 圆角条 / 描边条 / 分隔线 / 横幅。 */
+export type ShapeKind = 'bar' | 'pill' | 'outline' | 'line' | 'banner';
+export type ShapeTone = 'accent' | 'info' | 'success' | 'warn' | 'neutral' | 'dark';
+export type ShapeAlign = 'left' | 'center' | 'right';
+
+export interface ShapeBlock {
+  id: string;
+  type: 'shape';
+  shape: ShapeKind;
+  tone: ShapeTone;
+  label: string;
+  /** 条宽百分比（5–100） */
+  width: number;
+  /** 条高像素（2–180） */
+  height: number;
+  align: ShapeAlign;
 }
 
 export interface BulletsBlock {
@@ -91,7 +109,7 @@ export interface Scene3dBlock {
 }
 
 export type TextBlock =
-  | HeadingBlock | ParagraphBlock | TextboxBlock | BulletsBlock | CalloutBlock | StatBlock
+  | HeadingBlock | ParagraphBlock | TextboxBlock | ShapeBlock | BulletsBlock | CalloutBlock | StatBlock
   | ButtonBlock | FormulaBlock | StateTextBlock | Scene3dBlock;
 
 export interface BlockDescriptor {
@@ -102,6 +120,7 @@ export interface BlockDescriptor {
 
 export const BLOCK_CATALOG: BlockDescriptor[] = [
   { type: 'textbox', label: '文本框', summary: '自由文本框，可开启动态文本插值' },
+  { type: 'shape', label: '图形条', summary: '文本框外围的装饰条 / 色带 / 分隔线' },
   { type: 'heading', label: '标题', summary: '大标题或小节标题' },
   { type: 'paragraph', label: '段落', summary: '一段正文文本' },
   { type: 'bullets', label: '要点列表', summary: '多行要点，每行一条' },
@@ -121,6 +140,8 @@ export function createBlock(type: BlockType, id: string): TextBlock {
       return { id, type: 'paragraph', text: '在这里输入正文内容。' };
     case 'textbox':
       return { id, type: 'textbox', title: '', text: '在这里输入文本，开启动态文本后可用 {变量} 输出数值。', dynamic: false };
+    case 'shape':
+      return { id, type: 'shape', shape: 'bar', tone: 'accent', label: '', width: 100, height: 8, align: 'left' };
     case 'bullets':
       return { id, type: 'bullets', items: ['第一条要点', '第二条要点'] };
     case 'callout':
@@ -153,6 +174,8 @@ export function blockSummary(block: TextBlock): string {
       return block.text;
     case 'textbox':
       return block.title ? `${block.title}：${block.text}` : block.text;
+    case 'shape':
+      return block.label || `${block.shape} · ${block.width}% × ${block.height}px`;
     case 'bullets':
       return block.items.join(' · ');
     case 'callout':
