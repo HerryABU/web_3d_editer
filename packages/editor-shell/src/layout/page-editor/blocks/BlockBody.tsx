@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { ButtonAction, PageDocument, ProjectDocument, TextBlock } from '@web3d/project-model';
 import { projectScope } from '../../../app/project-variables.ts';
+import { ControlEditor } from './ControlEditor.tsx';
 import { FormulaEditor } from './FormulaEditor.tsx';
 import { Scene3dEditor } from './Scene3dEditor.tsx';
 import { ShapeBarEditor } from './ShapeBarEditor.tsx';
@@ -93,6 +94,11 @@ export function BlockBody(props: BlockBodyProps) {
           )}
         </div>
       );
+    case 'dropdown':
+    case 'input':
+    case 'checkbox':
+    case 'slider':
+      return <ControlEditor block={block} pages={props.pages} onChange={props.onChange} />;
     case 'textbox':
       return <TextboxEditor block={block} scope={scope} onChange={props.onChange} />;
     case 'shape':

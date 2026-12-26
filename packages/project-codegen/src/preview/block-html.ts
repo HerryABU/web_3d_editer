@@ -65,6 +65,27 @@ export function renderBlockHtml(block: TextBlock, scope: PreviewScope = {}, opti
       return `<div class="blk-stat"><span>${escapeHtml(block.label)}</span><strong>${escapeHtml(block.value)}</strong></div>`;
     case 'button':
       return `<button class="blk-button" data-action="${block.action}" data-target="${escapeHtml(block.targetPageId || '')}">${escapeHtml(block.label)}</button>`;
+    case 'dropdown': {
+      const selected = scope[block.variable || ''];
+      const options = (block.options || []).map((option) => `<option value="${escapeHtml(option)}"${String(selected) === option ? ' selected' : ''}>${escapeHtml(option)}</option>`).join('');
+      return `<label class="blk-control blk-dropdown"><span>${escapeHtml(block.label)}</span><select data-control-var="${escapeHtml(block.variable || '')}" data-action="${block.action || ''}" data-target="${escapeHtml(block.targetPageId || '')}">${options}</select></label>`;
+    }
+    case 'input': {
+      const value = scope[block.variable || ''];
+      return `<label class="blk-control blk-input"><span>${escapeHtml(block.label)}</span><input type="text" data-control-var="${escapeHtml(block.variable || '')}" placeholder="${escapeHtml(block.placeholder || '')}" value="${escapeHtml(value === undefined ? '' : String(value))}" /></label>`;
+    }
+    case 'checkbox': {
+      const checked = Number(scope[block.variable || ''] || 0) !== 0;
+      return `<label class="blk-control blk-checkbox"><input type="checkbox" data-control-var="${escapeHtml(block.variable || '')}"${checked ? ' checked' : ''} /><span>${escapeHtml(block.label)}</span></label>`;
+    }
+    case 'slider': {
+      const min = Number.isFinite(block.min) ? block.min! : 0;
+      const max = Number.isFinite(block.max) ? block.max! : 100;
+      const step = Number.isFinite(block.step) && block.step! > 0 ? block.step! : 1;
+      const current = scope[block.variable || ''];
+      const value = typeof current === 'number' && Number.isFinite(current) ? current : min;
+      return `<label class="blk-control blk-slider"><span>${escapeHtml(block.label)}</span><input type="range" data-control-var="${escapeHtml(block.variable || '')}" min="${min}" max="${max}" step="${step}" value="${value}" /><output>${value}</output></label>`;
+    }
     case 'formula': {
       const analysis = analyzeFormula(block.source, scope, block.precision);
       const caption = block.caption ? `<span class="blk-formula-caption">${escapeHtml(block.caption)}</span>` : '';

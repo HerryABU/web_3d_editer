@@ -10,6 +10,7 @@ import {
 } from './presentation/presentation-markup.ts';
 import { PPT_SCRIPT } from './presentation/ppt-script.ts';
 import { buildGgbRuntimeScript, hasGgbScripts } from './ggb-runtime.ts';
+import { CONTROLS_SCRIPT } from './controls-script.ts';
 import { defaultPresetFor, resolveHtmlPublishTier, resolvePptTransition } from './presets.ts';
 import { SCENE_STAGE_SCRIPT, sceneStageImports, sceneStageVendorAssets } from './scene-stage.ts';
 import { MULTI_FILE_SCRIPT, SCROLL_SCRIPT } from './scripts.ts';
@@ -123,6 +124,8 @@ function singleFileHtml(
   const script = navigable ? `\n<script>\n${preset === 'scroll' ? SCROLL_SCRIPT : PPT_SCRIPT}\n</script>` : '';
   const sceneScripts = liveScene ? `\n${singleFileScene(liveScene)}` : '';
   const ggbScripts = ggbRuntime ? `\n<script>\n${ggbRuntime}\n</script>` : '';
+  const hasControls = project.pages.some((page) => page.blocks.some((block) => block.type === 'dropdown' || block.type === 'input' || block.type === 'checkbox' || block.type === 'slider'));
+  const controlsScript = hasControls ? `\n<script>\n${CONTROLS_SCRIPT}\n</script>` : '';
   const bodyTag = slideShow
     ? `<body class="pub-export pub-preset-${preset} pub-transition-${transition}" data-pub-transition="${transition}">`
     : `<body class="pub-export pub-preset-${preset}">`;
@@ -140,7 +143,7 @@ ${publishCss()}
 ${bodyTag}
 <main class="pub-stage" data-pub-stage>
 ${pagesHtml}
-</main>${progress}${controls}${overlays}${script}${sceneScripts}${ggbScripts}
+</main>${progress}${controls}${overlays}${script}${sceneScripts}${ggbScripts}${controlsScript}
 </body>
 </html>
 `;
@@ -210,7 +213,8 @@ function multiFileOutput(project: ProjectDocument, preset: HtmlLogicPreset, scop
     files.push({ path, content: multiFilePage(project, preset, scope, index, liveScene, ggbRuntime) });
   });
   files.push({ path: 'assets/style.css', content: publishCss() });
-  files.push({ path: 'assets/publish.js', content: MULTI_FILE_SCRIPT });
+  const hasControls = project.pages.some((page) => page.blocks.some((block) => block.type === 'dropdown' || block.type === 'input' || block.type === 'checkbox' || block.type === 'slider'));
+  files.push({ path: 'assets/publish.js', content: hasControls ? `${MULTI_FILE_SCRIPT}\n${CONTROLS_SCRIPT}` : MULTI_FILE_SCRIPT });
   if (ggbRuntime) files.push({ path: 'assets/ggb-runtime.js', content: ggbRuntime });
   if (liveScene) {
     files.push({ path: 'assets/scene.js', content: SCENE_STAGE_SCRIPT });

@@ -153,3 +153,31 @@ export function frameToPercent(frame: BlockFrame): { left: string; top: string; 
     zIndex: frame.z,
   };
 }
+
+/** 贴合网格（默认 20px 逻辑网格），用于按钮 / 下拉等控件快速整齐排列。 */
+export function snapFrameToGrid(frame: BlockFrame, grid = 20): BlockFrame {
+  if (grid <= 0) return clampFrame(frame);
+  const snap = (value: number) => Math.round(value / grid) * grid;
+  return clampFrame({ ...frame, x: snap(frame.x), y: snap(frame.y) });
+}
+
+/** 一键智能对齐：先按对象 / 画布边缘与中心线对齐（阈值 24px），否则贴合网格。 */
+export function smartAlignFrame(frame: BlockFrame, others: readonly BlockFrame[], grid = 20): { frame: BlockFrame; guides: SnapGuides } {
+  const result = snapFrame(frame, others, 24, true);
+  if (result.guides.vertical.length || result.guides.horizontal.length) return result;
+  return { frame: snapFrameToGrid(frame, grid), guides: { vertical: [], horizontal: [] } };
+}
+
+/** 多对象水平 / 垂直等距分布（保持首尾不动，重排中间对象）。 */
+export function distributeFrames(frames: readonly BlockFrame[], axis: 'h' | 'v'): BlockFrame[] {
+  if (frames.length < 3) return frames.map((frame) => ({ ...frame }));
+  const sorted = [...frames].sort((a, b) => (axis === 'h' ? a.x - b.x : a.y - b.y));
+  const first = sorted[0];
+  const last = sorted[sorted.length - 1];
+  const start = axis === 'h' ? first.x : first.y;
+  const end = axis === 'h' ? last.x : last.y;
+  const step = (end - start) / (sorted.length - 1);
+  return sorted.map((frame, index) => clampFrame(
+    axis === 'h' ? { ...frame, x: start + step * index } : { ...frame, y: start + step * index },
+  ));
+}

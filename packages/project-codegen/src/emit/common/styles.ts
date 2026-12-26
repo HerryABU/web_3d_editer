@@ -30,6 +30,11 @@ button { font: inherit; }
 .blk-stat { flex: 0 1 auto; min-width: 118px; display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); }
 .blk-stat span { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .blk-stat strong { font-size: 22px; line-height: 1.2; }
+.blk-control { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; margin: 4px 0; font-size: 13px; }
+.blk-control > span { font-weight: 600; }
+.blk-control select, .blk-control input[type="text"] { border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; font: inherit; background: #fff; color: var(--ink); }
+.blk-control input[type="range"] { flex: 1; accent-color: #2563eb; }
+.blk-control output { min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; color: #2563eb; }
 .blk-button { flex: 0 0 auto; cursor: pointer; border: none; border-radius: 999px; padding: 10px 22px; font-weight: 600; background: var(--accent); color: #fff; transition: transform 0.15s ease, filter 0.15s ease; }
 .blk-button:hover { filter: brightness(1.1); transform: translateY(-1px); }
 ${dynamicBlockCss()}

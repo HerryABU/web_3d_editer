@@ -2,6 +2,7 @@ import type { BlockFrame } from './canvas.ts';
 
 export type BlockType =
   | 'heading' | 'paragraph' | 'textbox' | 'shape' | 'bullets' | 'callout' | 'stat' | 'button'
+  | 'dropdown' | 'input' | 'checkbox' | 'slider'
   | 'formula' | 'stateText' | 'scene3d';
 
 export type BlockTone = 'info' | 'success' | 'warn';
@@ -100,6 +101,23 @@ export interface StateTextBlock {
   states: StateTextCase[];
 }
 
+/** PPT 式交互控件：按钮 / 下拉 / 输入 / 复选 / 滑块，可绑定项目变量并参与画布智能对齐。 */
+export interface ControlBlock {
+  id: string;
+  type: 'dropdown' | 'input' | 'checkbox' | 'slider';
+  label: string;
+  /** 绑定的项目变量名（变化后同步更新动态公式 / 状态机文本 / ggbApplet） */
+  variable?: string;
+  /** 下拉选项，每行一项 */
+  options?: string[];
+  placeholder?: string;
+  min?: number;
+  max?: number;
+  step?: number;
+  action?: ButtonAction;
+  targetPageId?: string;
+}
+
 /** 3D 演示块：在页面中嵌入一个可交互的 3D 舞台。 */
 export interface Scene3dBlock {
   id: string;
@@ -112,7 +130,7 @@ export interface Scene3dBlock {
 
 export type TextBlock = (
   | HeadingBlock | ParagraphBlock | TextboxBlock | ShapeBlock | BulletsBlock | CalloutBlock | StatBlock
-  | ButtonBlock | FormulaBlock | StateTextBlock | Scene3dBlock
+  | ButtonBlock | ControlBlock | FormulaBlock | StateTextBlock | Scene3dBlock
 ) & { frame?: BlockFrame };
 
 export interface BlockDescriptor {
@@ -130,6 +148,10 @@ export const BLOCK_CATALOG: BlockDescriptor[] = [
   { type: 'callout', label: '提示框', summary: '带色调的强调说明' },
   { type: 'stat', label: '数据卡', summary: '标签 + 醒目数值' },
   { type: 'button', label: '按钮', summary: '下一页 / 上一页 / 重来 / 跳转' },
+  { type: 'dropdown', label: '下拉框', summary: '选项下拉控件，可绑定动态变量' },
+  { type: 'input', label: '输入框', summary: '文本输入控件，可绑定动态变量' },
+  { type: 'checkbox', label: '复选框', summary: '勾选控件，可绑定动态变量（1 / 0）' },
+  { type: 'slider', label: '滑块', summary: '数值滑块，可绑定动态变量并实时驱动公式' },
   { type: 'formula', label: '公式', summary: '自然书写输入，LaTeX 渲染并输出结果' },
   { type: 'stateText', label: '状态机文本', summary: '按条件切换并输出动态文本' },
   { type: 'scene3d', label: '3D 演示', summary: '在页面中嵌入可交互 3D 舞台' },
@@ -153,6 +175,14 @@ export function createBlock(type: BlockType, id: string): TextBlock {
       return { id, type: 'stat', label: '指标', value: '100%' };
     case 'button':
       return { id, type: 'button', label: '下一步', action: 'next' };
+    case 'dropdown':
+      return { id, type: 'dropdown', label: '选择方案', options: ['方案 A', '方案 B', '方案 C'], variable: 'option' };
+    case 'input':
+      return { id, type: 'input', label: '输入内容', placeholder: '请输入…', variable: 'note' };
+    case 'checkbox':
+      return { id, type: 'checkbox', label: '启用效果', variable: 'enabled' };
+    case 'slider':
+      return { id, type: 'slider', label: '强度', variable: 'strength', min: 0, max: 100, step: 1 };
     case 'formula':
       return { id, type: 'formula', source: '√(9) + log(100)', caption: '', precision: 4, showValue: true };
     case 'stateText':
@@ -187,6 +217,14 @@ export function blockSummary(block: TextBlock): string {
       return `${block.label}: ${block.value}`;
     case 'button':
       return block.label;
+    case 'dropdown':
+      return `${block.label}：${(block.options || []).join(' / ')}`;
+    case 'input':
+      return `${block.label}（${block.placeholder || '输入'}）`;
+    case 'checkbox':
+      return block.label;
+    case 'slider':
+      return `${block.label}：${block.min ?? 0} ~ ${block.max ?? 100}`;
     case 'formula':
       return block.caption || block.source;
     case 'stateText':

@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SLIDE_HEIGHT, SLIDE_WIDTH, type BlockFrame } from '@web3d/project-model';
 import {
-  alignFrame, clampFrame, fitCanvasScale, frameToCss, frameToPercent, nudgeFrame,
-  resizeFrame, screenDeltaToCanvas, snapFrame,
+  alignFrame, clampFrame, distributeFrames, fitCanvasScale, frameToCss, frameToPercent, nudgeFrame,
+  resizeFrame, screenDeltaToCanvas, smartAlignFrame, snapFrame, snapFrameToGrid,
 } from '../../src/layout/page-editor/canvas/canvas-math.ts';
 
 const base: BlockFrame = { x: 100, y: 100, w: 300, h: 120, z: 1 };
@@ -47,4 +47,21 @@ test('对齐与百分比坐标', () => {
   assert.deepEqual(frameToPercent({ x: 640, y: 360, w: 640, h: 360, z: 3 }), {
     left: '50%', top: '50%', width: '50%', height: '50%', zIndex: 3,
   });
+});
+
+test('网格贴合、一键智能对齐与多对象等距分布', () => {
+  const near = { x: 83, y: 97, w: 180, h: 56, z: 1 };
+  assert.deepEqual([snapFrameToGrid(near).x, snapFrameToGrid(near).y], [80, 100]);
+  const other = { x: 80, y: 300, w: 200, h: 60, z: 2 };
+  const smart = smartAlignFrame(near, [other]);
+  assert.equal(smart.frame.x, 80);
+  assert.deepEqual(smart.guides.vertical, [80]);
+  const far = { x: 333, y: 417, w: 180, h: 56, z: 1 };
+  assert.equal(smartAlignFrame(far, []).frame.x, 340);
+  const distributed = distributeFrames([
+    { x: 0, y: 10, w: 40, h: 40, z: 1 },
+    { x: 10, y: 20, w: 40, h: 40, z: 2 },
+    { x: 400, y: 30, w: 40, h: 40, z: 3 },
+  ], 'h');
+  assert.deepEqual(distributed.map((frame) => frame.x), [0, 200, 400]);
 });

@@ -5,7 +5,7 @@ import {
 } from '@web3d/project-model';
 import { BlockBody } from '../blocks/BlockBody.tsx';
 import {
-  alignFrame, clampFrame, fitCanvasScale, frameToCss,
+  alignFrame, clampFrame, fitCanvasScale, frameToCss, smartAlignFrame, snapFrameToGrid,
   type AlignKind, type ResizeHandle,
 } from './canvas-math.ts';
 import { useCanvasInteraction } from './useCanvasInteraction.ts';
@@ -32,6 +32,7 @@ export function SlideCanvas(props: SlideCanvasProps) {
   const [fitScale, setFitScale] = useState(0.75);
   const [zoom, setZoom] = useState<'fit' | number>('fit');
   const [snapEnabled, setSnapEnabled] = useState(true);
+  const [gridSnapEnabled, setGridSnapEnabled] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const scale = zoom === 'fit' ? fitScale : zoom;
 
@@ -54,6 +55,7 @@ export function SlideCanvas(props: SlideCanvasProps) {
     blocks: page.blocks,
     scale,
     snapEnabled,
+    gridSnapEnabled,
     onSelect: (id) => { props.onSelectBlock(id); if (id !== editingId) setEditingId(null); },
     onUpdateFrame: (id, frame) => props.onUpdateBlock(id, { frame }),
   });
@@ -106,7 +108,16 @@ export function SlideCanvas(props: SlideCanvasProps) {
           <input type="checkbox" data-canvas-snap checked={snapEnabled} onChange={(e) => setSnapEnabled(e.target.checked)} />
           吸附
         </label>
+        <label className="canvas-snap" title="拖动时贴合 20px 网格">
+          <input type="checkbox" data-canvas-grid checked={gridSnapEnabled} onChange={(e) => setGridSnapEnabled(e.target.checked)} />
+          网格
+        </label>
         <span className="canvas-sep" />
+        <button type="button" className="canvas-mini" data-canvas-smart-align disabled={!selectedFrame} title="智能吸附到最近的画布 / 其它控件边缘或中心线，否则贴合网格" onClick={() => {
+          if (!selectedFrame) return;
+          const others = page.blocks.filter((block) => block.id !== selectedBlockId && block.frame).map((block) => block.frame!);
+          commitFrame(smartAlignFrame(selectedFrame, others).frame);
+        }}>智能对齐</button>
         <span className="canvas-group-label">对齐</span>
         {([
           ['left', '左'], ['centerH', '水平居中'], ['right', '右'],

@@ -9,13 +9,14 @@ export const INSERT_3D_ACTION = {
 } as const;
 
 export interface InsertRibbonGroup {
-  id: 'text' | 'formula';
+  id: 'text' | 'controls' | 'formula';
   title: string;
   entries: BlockDescriptor[];
 }
 
 const GROUP_LAYOUT: Array<{ id: InsertRibbonGroup['id']; title: string; types: BlockType[] }> = [
   { id: 'text', title: '文本与图形块', types: ['textbox', 'shape', 'heading', 'paragraph', 'bullets', 'callout', 'stat', 'button'] },
+  { id: 'controls', title: '交互控件', types: ['dropdown', 'input', 'checkbox', 'slider'] },
   { id: 'formula', title: '公式与动态文本', types: ['formula', 'stateText'] },
 ];
 

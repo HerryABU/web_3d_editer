@@ -271,6 +271,11 @@ function blockTextLines(block: TextBlock): string[] {
       return block.states.map((state) => state.text).filter((text) => text.trim());
     case 'button':
       return block.label.trim() ? [block.label] : [];
+    case 'dropdown':
+    case 'input':
+    case 'checkbox':
+    case 'slider':
+      return block.label.trim() ? [block.label] : [];
     case 'shape':
     case 'scene3d':
       return [];

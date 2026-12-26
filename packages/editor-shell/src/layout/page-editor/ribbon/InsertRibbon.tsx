@@ -10,7 +10,7 @@ const BLOCK_ICON: Record<BlockType, string> = {
   bullets: '•',
   callout: '!',
   stat: '#',
-  button: '▶',
+  button: '▶', dropdown: '▾', input: '⌨', checkbox: '☑', slider: '◂▸',
   formula: '∑',
   stateText: '⇄',
   scene3d: '3D',

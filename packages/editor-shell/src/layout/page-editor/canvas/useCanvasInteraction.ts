@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { BlockFrame, TextBlock } from '@web3d/project-model';
 import {
-  nudgeFrame, resizeFrame, screenDeltaToCanvas, snapFrame,
+  nudgeFrame, resizeFrame, screenDeltaToCanvas, snapFrame, snapFrameToGrid,
   type ResizeHandle, type SnapGuides,
 } from './canvas-math.ts';
 
@@ -10,6 +10,7 @@ export interface UseCanvasInteractionOptions {
   blocks: readonly TextBlock[];
   scale: number;
   snapEnabled: boolean;
+  gridSnapEnabled?: boolean;
   onSelect: (id: string | null) => void;
   onUpdateFrame: (id: string, frame: BlockFrame) => void;
 }
@@ -62,7 +63,7 @@ export function useCanvasInteraction(options: UseCanvasInteractionOptions) {
     const onMove = (event: PointerEvent) => {
       const active = activeRef.current;
       if (!active) return;
-      const { scale, snapEnabled } = latestRef.current;
+      const { scale, snapEnabled, gridSnapEnabled } = latestRef.current;
       const delta = screenDeltaToCanvas(event.clientX - active.startX, event.clientY - active.startY, scale);
       let next: BlockFrame;
       let nextGuides: SnapGuides = { vertical: [], horizontal: [] };
@@ -73,6 +74,9 @@ export function useCanvasInteraction(options: UseCanvasInteractionOptions) {
         const snapped = snapFrame(moved, active.others, 6, snapEnabled && !event.altKey);
         next = snapped.frame;
         nextGuides = snapped.guides;
+        if (gridSnapEnabled && !nextGuides.vertical.length && !nextGuides.horizontal.length && !event.altKey) {
+          next = snapFrameToGrid(next);
+        }
       }
       latestFrameRef.current = { id: active.id, frame: next };
       setPreview({ [active.id]: next });
