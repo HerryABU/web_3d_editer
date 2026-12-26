@@ -109,3 +109,7 @@
 ## 4. GeoGebra `.ggb` 互操作
 
 编辑器顶栏「加载」同时支持 `.web3d.json` 与 `.ggb`（ZIP 魔数 / 扩展名分流），新增「导出 GGB」把 3D 场景球体 / 盒体 / 变量滑动条 / 页面文本写为标准 GeoGebra 构造。纯逻辑在 `@web3d/ggb-format`（`packages/ggb-format`），编辑器接线在 `packages/editor-shell/src/app/ggb-io.ts`；格式、映射表、实测与边界见 `docs/ggb-interop.md`。
+
+## 5. 16:9 自由画布（PPT 式排版）
+
+空白页与新增页默认采用固定 1280×720（16:9）自由画布，文本框 / 图形条 / 公式 / 3D 演示块可自由拖动、8 向缩放、吸附对齐与键盘微调；发布 HTML（单文件 / 多文件）与 PDF 按百分比坐标等比还原，详见 `docs/ppt-free-canvas.md`。
