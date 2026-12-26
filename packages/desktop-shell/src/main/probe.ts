@@ -6,6 +6,8 @@ export const PROBE_SCRIPT = `JSON.stringify({
   buttons: document.querySelectorAll('button').length,
   templateGallery: !!document.querySelector('.template-trigger'),
   motionBar: !!document.querySelector('.motion-command-bar'),
+  themeToggle: !!document.querySelector('[data-theme-toggle]'),
+  theme: document.documentElement.dataset.theme || null,
   desktopBridge: !!(window.web3dDesktop && window.web3dDesktop.isDesktop),
 })`;
 
@@ -14,6 +16,8 @@ export interface ProbeResult {
   buttons: number;
   templateGallery: boolean;
   motionBar: boolean;
+  themeToggle: boolean;
+  theme: string | null;
   desktopBridge: boolean;
 }
 
