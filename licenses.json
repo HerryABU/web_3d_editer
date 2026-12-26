@@ -136,7 +136,7 @@
       "version": "0.19.2",
       "license": "MIT",
       "path": "node_modules\\katex",
-      "declaredVersion": "^0.19.2",
+      "declaredVersion": "0.19.2",
       "from": "package.json"
     },
     {
