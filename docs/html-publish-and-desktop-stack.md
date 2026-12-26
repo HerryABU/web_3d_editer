@@ -105,3 +105,7 @@
 - 桌面壳固定 Electron（Node.js 系），不采用 Tauri（WebView 兼容性不可控）。
 - 原生层采用 **Rust + C++** 组合：Rust 做计算/IO 扩展，C++ 做渲染热路径与原生库绑定；页面渲染介入走 Electron 内嵌的 Chromium/Skia（离屏 `printToPDF` / `capturePage`）。
 - **不采用 Go**。
+
+## 4. GeoGebra `.ggb` 互操作
+
+编辑器顶栏「加载」同时支持 `.web3d.json` 与 `.ggb`（ZIP 魔数 / 扩展名分流），新增「导出 GGB」把 3D 场景球体 / 盒体 / 变量滑动条 / 页面文本写为标准 GeoGebra 构造。纯逻辑在 `@web3d/ggb-format`（`packages/ggb-format`），编辑器接线在 `packages/editor-shell/src/app/ggb-io.ts`；格式、映射表、实测与边界见 `docs/ggb-interop.md`。
