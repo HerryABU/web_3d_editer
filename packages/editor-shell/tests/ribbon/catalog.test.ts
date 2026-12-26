@@ -9,7 +9,7 @@ import { buildOfficeCommandCatalog, catalogToDocsLines, OFFICE_TABS } from '../.
 
 test('Office 选项卡覆盖全部 JS 功能目录（无遗漏）', () => {
   assert.deepEqual(OFFICE_TABS.map((tab) => tab.id), [
-    'file', 'home', 'insert', 'formula', 'motion', 'blueprint', 'scene', 'ai', 'publish',
+    'file', 'home', 'insert', 'formula', 'motion', 'blueprint', 'scene', 'ai', 'code', 'publish',
   ]);
   const catalog = buildOfficeCommandCatalog();
   for (const block of BLOCK_CATALOG) assert.ok(catalog.blocks.some((line) => line.startsWith(`${block.label}（`)), `缺少块 ${block.type}`);

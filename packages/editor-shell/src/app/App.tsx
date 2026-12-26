@@ -12,6 +12,7 @@ import {
 } from '@web3d/scene-model';
 import licenses from '../../../../licenses.json';
 import { AiGenerationPanel } from '../layout/ai/AiGenerationPanel.tsx';
+import { CodeWorkspace } from '../layout/code/CodeWorkspace.tsx';
 import { BottomPanel } from '../layout/BottomPanel.tsx';
 import { BlueprintPanel } from '../layout/BlueprintPanel.tsx';
 import { HierarchyPanel } from '../layout/HierarchyPanel.tsx';
@@ -348,7 +349,7 @@ export function App() {
   const systemDocs = catalogToDocsLines(buildOfficeCommandCatalog());
   const drawerLabels: Record<OfficeDrawerId, string> = {
     inspector: '对象检查器', blueprints: '蓝图编辑器', scene: '场景树与资源',
-    console: '代码 / 控制台 / 数据表', ai: 'AI 生成（三段式提示词 + 内嵌 Vite）', properties: '页面与属性',
+    console: '代码 / 控制台 / 数据表', ai: 'AI 生成（三段式提示词 + 内嵌 Vite）', code: '原始代码 ↔ Vite 编译产物', properties: '页面与属性',
   };
 
   return (
@@ -494,6 +495,13 @@ export function App() {
                 framework={project.framework}
                 onLog={log}
                 onInsertSummary={(text) => pageActions.onAddBlock('paragraph', { text })}
+              />
+            )}
+            {officeDrawer === 'code' && (
+              <CodeWorkspace
+                project={project}
+                onChangeSourceFiles={(files) => dispatch({ type: 'set-source-files', files })}
+                onLog={log}
               />
             )}
             {officeDrawer === 'properties' && (

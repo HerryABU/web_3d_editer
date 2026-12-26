@@ -7,8 +7,8 @@ import { SLIDE_LAYOUT_CATALOG } from '@web3d/project-model';
 import { getTemplateLookup } from '@web3d/codegen-templates';
 import { templatesForEngine } from '@web3d/graph-model';
 
-export type OfficeTabId = 'file' | 'home' | 'insert' | 'formula' | 'motion' | 'blueprint' | 'scene' | 'ai' | 'publish';
-export type OfficeDrawerId = 'inspector' | 'blueprints' | 'scene' | 'console' | 'ai' | 'properties';
+export type OfficeTabId = 'file' | 'home' | 'insert' | 'formula' | 'motion' | 'blueprint' | 'scene' | 'ai' | 'code' | 'publish';
+export type OfficeDrawerId = 'inspector' | 'blueprints' | 'scene' | 'console' | 'ai' | 'code' | 'properties';
 
 export interface OfficeTabDescriptor {
   id: OfficeTabId;
@@ -25,6 +25,7 @@ export const OFFICE_TABS: readonly OfficeTabDescriptor[] = [
   { id: 'blueprint', label: '蓝图', hint: '可视化节点蓝图、连接与应用' },
   { id: 'scene', label: '3D 场景', hint: '预制体、场景树、检查器、投影与 Gizmo' },
   { id: 'ai', label: 'AI 生成', hint: '用户提示词 + 系统提示词 + 系统功能文档 → React/Vue 生成与编译' },
+  { id: 'code', label: '源码与编译', hint: '原始代码 ↔ 内嵌 Vite 编译产物双视图与预览' },
   { id: 'publish', label: '发布', hint: 'HTML / PDF / ZIP / GGB / 放映' },
 ];
 

@@ -3,6 +3,7 @@ import { DEFAULT_HTML_EXPORT_CHOICE, type HtmlExportChoice } from '../../app/htm
 import { buildOfficeCommandCatalog, OFFICE_TABS, type OfficeTabId } from './catalog.ts';
 import type { OfficeRibbonActions } from './types.ts';
 import { AiTab } from './tabs/AiTab.tsx';
+import { CodeTab } from './tabs/CodeTab.tsx';
 import { BlueprintTab } from './tabs/BlueprintTab.tsx';
 import { FileTab } from './tabs/FileTab.tsx';
 import { FormulaTab } from './tabs/FormulaTab.tsx';
@@ -48,6 +49,7 @@ export function OfficeRibbon(props: { actions: OfficeRibbonActions }) {
         {tab === 'blueprint' && <BlueprintTab actions={a} />}
         {tab === 'scene' && <SceneTab actions={a} />}
         {tab === 'ai' && <AiTab actions={a} catalog={catalog} />}
+        {tab === 'code' && <CodeTab actions={a} />}
         {tab === 'publish' && <PublishTab actions={a} choice={choice} onChangeChoice={setChoice} />}
       </div>
     </section>

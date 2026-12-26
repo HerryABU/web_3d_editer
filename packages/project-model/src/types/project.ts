@@ -2,6 +2,7 @@ import type { SceneDocument } from '@web3d/scene-model';
 import type { UiFramework, ProjectMode } from './mode.ts';
 import type { PageDocument } from './pages.ts';
 import type { ProjectScript } from './scripts.ts';
+import type { SourceFile } from './source.ts';
 
 export interface ProjectDocument {
   schemaVersion: 1;
@@ -17,4 +18,6 @@ export interface ProjectDocument {
   entryPageId?: string;
   /** 随项目保留的 GeoGebra / 自定义脚本（导出 HTML 时可选附带） */
   scripts?: ProjectScript[];
+  /** 用户编辑的原始源码（对应内嵌 Vite 编译后的产物） */
+  sourceFiles?: SourceFile[];
 }

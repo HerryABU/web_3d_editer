@@ -1,4 +1,5 @@
-import { FREE_SLIDE_CANVAS, SLIDE_LAYOUT_CATALOG } from '@web3d/project-model';
+import { FREE_SLIDE_CANVAS } from '@web3d/project-model';
+import { smartAlignFrame, snapFrameToGrid } from '../../page-editor/canvas/canvas-math.ts';
 import { LayoutBar } from '../../page-editor/LayoutBar.tsx';
 import type { OfficeRibbonActions } from '../types.ts';
 
@@ -35,6 +36,15 @@ export function HomeTab(props: { actions: OfficeRibbonActions }) {
           </button>
           <button className="ribbon-command" disabled={!a.selectedBlock} onClick={() => a.selectedBlock && a.onDuplicateBlock(a.selectedBlock.id)}>⧉ 复制选中块</button>
           <button className="ribbon-command" disabled={!a.selectedBlock} onClick={() => a.selectedBlock && a.onRemoveBlock(a.selectedBlock.id)}>× 删除选中块</button>
+          <button className="ribbon-command" data-smart-align disabled={!a.selectedBlock?.frame} onClick={() => {
+            if (!a.selectedBlock?.frame || !a.page) return;
+            const frame = a.selectedBlock.frame;
+            const others = a.page.blocks.filter((b) => b.id !== a.selectedBlock!.id && b.frame).map((b) => b.frame!);
+            a.onUpdateBlock(a.selectedBlock.id, { frame: smartAlignFrame(frame, others).frame });
+          }}>✦ 智能对齐按钮/控件</button>
+          <button className="ribbon-command" data-grid-align disabled={!a.selectedBlock?.frame} onClick={() => {
+            if (a.selectedBlock?.frame) a.onUpdateBlock(a.selectedBlock.id, { frame: snapFrameToGrid(a.selectedBlock.frame) });
+          }}>贴合网格</button>
           <button className="ribbon-command" onClick={() => a.onOpenDrawer('properties')}>属性 / 页面设置</button>
         </div>
       </div>

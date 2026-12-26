@@ -1,5 +1,5 @@
 import type { SceneDocument, ViewportEngine } from '@web3d/scene-model';
-import type { ProjectDocument, ProjectMode, ProjectScript, UiFramework } from '../types/index.ts';
+import type { ProjectDocument, ProjectMode, ProjectScript, SourceFile, UiFramework } from '../types/index.ts';
 import { SCRIPT_EVENTS, SCRIPT_LANGUAGES, SCRIPT_ORIGINS, sanitizeBlockFrame, sanitizePageCanvas } from '../types/index.ts';
 import { blankPages } from '../templates/index.ts';
 import { createProject } from './mutations.ts';
@@ -70,6 +70,21 @@ function sanitizePages(raw: unknown): ProjectDocument['pages'] | undefined {
   });
 }
 
+function sanitizeSourceFiles(raw: unknown): SourceFile[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: SourceFile[] = [];
+  for (const item of raw.slice(0, 200)) {
+    if (!item || typeof item !== 'object') continue;
+    const entry = item as Record<string, unknown>;
+    if (typeof entry.path !== 'string' || typeof entry.content !== 'string') continue;
+    const path = entry.path.replace(/\\/g, '/').replace(/^\/+/, '');
+    if (!path || path.includes('..') || path.includes(':')) continue;
+    if (entry.content.length > 500_000) continue;
+    out.push({ path, content: entry.content });
+  }
+  return out.length ? out : undefined;
+}
+
 function sanitizeVariables(raw: unknown): Record<string, number> | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const out: Record<string, number> = {};
@@ -85,7 +100,8 @@ export function coerceProject(
   fallback: { framework?: UiFramework; engine?: ViewportEngine } = {},
 ): ProjectDocument | null {
   if (isProjectDocument(raw)) {
-    const { variables: _rawVariables, entryPageId: _rawEntry, scripts: _rawScripts, pages: _rawPages, ...rest } = raw;
+    const { variables: _rawVariables, entryPageId: _rawEntry, scripts: _rawScripts, pages: _rawPages, sourceFiles: _rawSource, ...rest } = raw;
+    const sourceFiles = sanitizeSourceFiles(_rawSource);
     const sanitizedPages = sanitizePages(_rawPages);
     const pages = sanitizedPages && sanitizedPages.length > 0 ? sanitizedPages : blankPages(raw.mode);
     const variables = sanitizeVariables(_rawVariables);
@@ -97,6 +113,7 @@ export function coerceProject(
       ...(variables ? { variables } : {}),
       ...(entryPageId ? { entryPageId } : {}),
       ...(scripts ? { scripts } : {}),
+      ...(sourceFiles ? { sourceFiles } : {}),
     };
   }
   if (isSceneDocument(raw)) {

@@ -4,7 +4,7 @@ import {
   removePage, reorderBlock, reorderPage, resolveEntryPageId, updateBlock, updateLevelConfig, updatePage, withEntryPage,
   withFramework, withMode, withPages, withVariable,
   type BlockType, type GameLevelConfig, type PageDocument, type PageKind, type ProjectDocument, type ProjectMode,
-  type SlideLayoutId, type TextBlock, type UiFramework,
+  type SlideLayoutId, type SourceFile, type TextBlock, type UiFramework,
 } from '@web3d/project-model';
 import {
   commitHistory, createHistory, redoHistory, undoHistory,
@@ -71,6 +71,7 @@ export type WorkspaceAction =
   | { type: 'set-game-entry'; pageId: string | null }
   | { type: 'add-block'; pageId: string; blockType: BlockType; afterBlockId?: string | null; patch?: Partial<TextBlock> }
   | { type: 'set-project-variable'; name: string; value: number }
+  | { type: 'set-source-files'; files: SourceFile[] }
   | { type: 'update-block'; pageId: string; blockId: string; patch: Partial<TextBlock> }
   | { type: 'remove-block'; pageId: string; blockId: string }
   | { type: 'duplicate-block'; pageId: string; blockId: string }
@@ -321,6 +322,8 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
       if (next === project) return state;
       return commitProject(state, next, `修改变量 ${action.name.trim()}`, true);
     }
+    case 'set-source-files':
+      return commitProject(state, { ...project, sourceFiles: action.files }, '编辑原始源码', true);
     case 'update-block':
       return applyPages(state, updateBlock(project.pages, action.pageId, action.blockId, action.patch), '编辑文本块', { coalesce: true });
     case 'remove-block':
