@@ -379,25 +379,29 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 
 
 /* ===== PowerPoint 式页面功能区（开始 / 插入 / 公式 / 3D 演示） ===== */
-.page-ribbon { flex: 0 0 auto; background: var(--ribbon-bg); border-bottom: 1px solid var(--border); color: var(--text); }
+.page-ribbon { flex: 0 0 auto; background: var(--ribbon-bg); border-bottom: 1px solid var(--border); color: var(--text); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.08); }
 .page-ribbon-tabs { display: flex; align-items: center; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--border); }
 .page-ribbon-tabs button { background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--muted); padding: 6px 13px; font-size: 12px; cursor: pointer; }
 .page-ribbon-tabs button:hover { color: var(--text-strong); }
 .page-ribbon-tabs button.active { color: var(--text-strong); border-bottom-color: var(--accent); font-weight: 600; background: var(--ribbon-tab-active-bg); }
 .page-ribbon-hint { margin-left: auto; color: var(--muted); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.page-ribbon-panel { padding: 7px 10px; min-height: 62px; }
-.ribbon-groups { display: flex; align-items: stretch; gap: 12px; flex-wrap: wrap; }
-.ribbon-group { display: flex; flex-direction: column; gap: 5px; padding-right: 12px; border-right: 1px solid var(--border); min-width: 0; }
+.page-ribbon-panel { padding: 7px 12px 5px; min-height: 66px; }
+.ribbon-groups { display: flex; align-items: stretch; gap: 14px; flex-wrap: wrap; }
+/* Office / PPT 式分组：命令在上、组名居中贴底，组间用竖线分隔 */
+.ribbon-group { display: flex; flex-direction: column-reverse; justify-content: flex-start; gap: 4px; padding: 2px 14px 3px 0; border-right: 1px solid var(--border); min-width: 0; }
 .ribbon-group:last-child { border-right: none; padding-right: 0; }
 .ribbon-group-grow { flex: 1 1 360px; }
-.ribbon-group-title { color: var(--muted); font-size: 10px; letter-spacing: 0.04em; white-space: nowrap; }
+.ribbon-group-title { color: var(--muted); font-size: 10px; letter-spacing: 0.04em; white-space: nowrap; align-self: center; text-align: center; padding-top: 2px; }
 .ribbon-group-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .ribbon-command-grid { display: flex; flex-wrap: wrap; gap: 5px; }
 .ribbon-command { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--ribbon-command-bg); color: var(--text); font-size: 11px; cursor: pointer; white-space: nowrap; }
 .ribbon-command:hover { border-color: var(--accent); background: var(--ribbon-command-hover-bg); }
 .ribbon-command.accent { border-color: var(--ribbon-accent-border); background: var(--ribbon-accent-bg); color: var(--ribbon-accent-text); }
 .ribbon-command.accent:hover { background: var(--ribbon-accent-hover-bg); }
-.ribbon-command.big { padding: 9px 14px; font-size: 13px; font-weight: 700; }
+.ribbon-command.big { padding: 8px 14px; font-size: 13px; font-weight: 700; min-height: 46px; }
+.ribbon-insert-3d { border-radius: 8px; align-items: center; }
+.ribbon-command-text { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; line-height: 1.25; text-align: left; }
+.ribbon-command-text small { font-size: 10px; font-weight: 400; color: var(--tip-text); }
 .ribbon-command-icon { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 3px; border-radius: 4px; background: var(--ribbon-icon-bg); font-size: 10px; font-weight: 700; color: var(--accent-text); }
 .ribbon-tip-group { flex: 1 1 260px; }
 .ribbon-tip { margin: 0; color: var(--tip-text); font-size: 10px; line-height: 1.55; max-width: 460px; }
