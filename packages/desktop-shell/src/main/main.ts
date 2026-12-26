@@ -10,6 +10,7 @@ import { buildMenuTemplate, type MenuAction } from './menu.ts';
 import { resolveDesktopPaths } from './paths.ts';
 import { attachDesktopProbe } from './probe.ts';
 import { renderHtmlThumbnail, renderHtmlToPdf } from './page-render.ts';
+import { compileGeneratedProject } from './vite-runtime.ts';
 import { createMainWindow } from './window.ts';
 import { readVendorAsset, readVendorWasm } from './vendor-assets.ts';
 
@@ -83,6 +84,7 @@ if (!app.requestSingleInstanceLock()) {
       renderThumbnail: (html, thumbnailOptions) => renderHtmlThumbnail(html, createElectronPageRenderHost(), nativeRuntime, thumbnailOptions),
       nativeInfo: () => nativeRuntime.describe(),
       importGgb: (bytes) => importGgbWithRuntime(bytes, nativeRuntime),
+      compileProject: (files, framework) => compileGeneratedProject(files, framework),
       versions: {
         app: app.getVersion(),
         electron: process.versions.electron,

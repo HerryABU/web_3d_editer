@@ -1,6 +1,7 @@
 import type { BrowserWindow, IpcMain } from 'electron';
 import {
   DESKTOP_CHANNELS,
+  type DesktopCompileResult,
   type DesktopGgbImport,
   type DesktopInfo,
   type DesktopNativeLayer,
@@ -29,6 +30,8 @@ export interface DesktopIpcOptions {
   nativeInfo?: () => DesktopNativeLayer[];
   /** 原生加速 .ggb 导入；未注入时返回 null（渲染进程回退纯 TS） */
   importGgb?: (bytes: Uint8Array) => Promise<DesktopGgbImport>;
+  /** 内嵌 Node.js + Vite 编译 AI 生成项目；未注入时返回 null */
+  compileProject?: (files: Array<{ path: string; content: string }>, framework: 'react' | 'vue') => Promise<DesktopCompileResult>;
   /** 依赖注入，便于在无 Electron 运行时的单测里验证频道行为 */
   ipc: Pick<IpcMain, 'handle' | 'on'>;
 }
@@ -119,6 +122,13 @@ export function registerDesktopIpc(options: DesktopIpcOptions): void {
       throw new Error('renderThumbnail 返回无效位图');
     }
     return { width: shot.width, height: shot.height, bgra: shot.bitmap };
+  });
+
+  const compileProject = options.compileProject;
+  ipc.handle(DESKTOP_CHANNELS.compileProject, async (_event: unknown, files: unknown, framework: unknown): Promise<DesktopCompileResult | null> => {
+    if (!compileProject) return null;
+    if (!Array.isArray(files) || (framework !== 'react' && framework !== 'vue')) throw new TypeError('compileProject 需要文件数组与 react/vue 框架');
+    return compileProject(files as Array<{ path: string; content: string }>, framework);
   });
 
   ipc.handle(DESKTOP_CHANNELS.nativeInfo, (): DesktopNativeLayer[] => options.nativeInfo?.() ?? []);

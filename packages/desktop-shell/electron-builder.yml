@@ -23,6 +23,8 @@ extraResources:
     to: editor
   - from: ../native-bridge/native
     to: native
+  - from: runtime
+    to: runtime
 
 win:
   target:

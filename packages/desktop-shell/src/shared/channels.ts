@@ -11,6 +11,7 @@ export const DESKTOP_CHANNELS = {
   renderThumbnail: 'web3d:desktop:render-thumbnail',
   nativeInfo: 'web3d:desktop:native-info',
   importGgb: 'web3d:desktop:import-ggb',
+  compileProject: 'web3d:desktop:compile-project',
 } as const;
 
 export type DesktopChannel = (typeof DESKTOP_CHANNELS)[keyof typeof DESKTOP_CHANNELS];
@@ -81,6 +82,17 @@ export interface DesktopBridge {
   nativeInfo: () => Promise<DesktopNativeLayer[]>;
   /** 原生加速的 .ggb 加载：Rust 索引 + C++/Node 解压 + vm 语法诊断 */
   importGgb?: (bytes: Uint8Array) => Promise<DesktopGgbImport | null>;
+  /** 内嵌 Node.js + Vite 编译 AI 生成的 React / Vue 项目 */
+  compileProject?: (
+    files: Array<{ path: string; content: string }>, framework: 'react' | 'vue',
+  ) => Promise<DesktopCompileResult | null>;
+}
+
+export interface DesktopCompileResult {
+  ok: boolean;
+  files: Array<{ path: string; content: string; base64?: boolean }>;
+  logs: string[];
+  durationMs: number;
 }
 
 export interface DesktopGgbImport {

@@ -47,3 +47,6 @@ packages/native-bridge/native/
 
 # Rust build cache (target/); Cargo.lock is tracked for reproducible addon builds
 native/rust-core/target/
+
+# Embedded Node.js + Vite runtime (staged by scripts/build/build-node-runtime.mjs)
+packages/desktop-shell/runtime/

@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import {
   DESKTOP_CHANNELS,
   type DesktopBridge,
+  type DesktopCompileResult,
   type DesktopGgbImport,
   type DesktopInfo,
   type DesktopNativeLayer,
@@ -24,6 +25,7 @@ const bridge: DesktopBridge = {
   renderThumbnail: (html: string, options?: DesktopThumbnailOptions) => ipcRenderer.invoke(DESKTOP_CHANNELS.renderThumbnail, html, options) as Promise<DesktopThumbnail | null>,
   nativeInfo: () => ipcRenderer.invoke(DESKTOP_CHANNELS.nativeInfo) as Promise<DesktopNativeLayer[]>,
   importGgb: (bytes: Uint8Array) => ipcRenderer.invoke(DESKTOP_CHANNELS.importGgb, bytes) as Promise<DesktopGgbImport | null>,
+  compileProject: (files, framework) => ipcRenderer.invoke(DESKTOP_CHANNELS.compileProject, files, framework) as Promise<DesktopCompileResult | null>,
 };
 
 contextBridge.exposeInMainWorld('web3dDesktop', bridge);
