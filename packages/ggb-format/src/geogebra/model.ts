@@ -26,6 +26,12 @@ export type GgbItem =
   | { kind: 'command'; command: GgbCommand }
   | { kind: 'expression'; expression: GgbExpression };
 
+export interface GgbScriptSettings {
+  language?: string;
+  disabled?: boolean;
+  blocked?: boolean;
+}
+
 export interface GgbDocument {
   format: string;
   version: string;
@@ -35,6 +41,8 @@ export interface GgbDocument {
   author: string;
   date: string;
   uses3D: boolean;
+  /** <scripting> 节点设置（可选） */
+  scripting?: GgbScriptSettings;
   /** 按 geogebra.xml 中 construction 的子节点顺序保存，写出时原样还原顺序 */
   items: GgbItem[];
 }

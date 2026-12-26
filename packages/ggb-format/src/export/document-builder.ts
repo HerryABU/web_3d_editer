@@ -7,6 +7,7 @@ import { editorToGgb } from '../geometry/coordinates.ts';
 import { createLabelAllocator, isValidGgbLabel, type LabelAllocator } from '../geometry/labels.ts';
 import { QUADRIC_ATTRS, sphereQuadric } from '../geometry/quadric.ts';
 import { xmlNode, type XmlNode } from '../xml/xml-node.ts';
+import { attachProjectScripts, reservedScriptLabels } from '../scripts/attach-scripts.ts';
 
 export interface GgbExportStats {
   variables: number;
@@ -14,6 +15,7 @@ export interface GgbExportStats {
   points: number;
   boxes: number;
   texts: number;
+  scripts: number;
   skippedEntities: number;
 }
 
@@ -21,6 +23,8 @@ export interface BuiltGgbExport {
   doc: GgbDocument;
   stats: GgbExportStats;
   warnings: string[];
+  /** 写入 ZIP 的 geogebra_javascript.js 文本 */
+  globalJavaScript: string;
 }
 
 const DEFAULT_MATERIAL: RgbColor = { r: 122, g: 162, b: 247 };
@@ -311,12 +315,13 @@ function exportTexts(items: GgbItem[], project: ProjectDocument, labels: LabelAl
 export function buildGgbDocument(project: ProjectDocument, options: { date?: string } = {}): BuiltGgbExport {
   const items: GgbItem[] = [];
   const warnings: string[] = [];
-  const stats: GgbExportStats = { variables: 0, spheres: 0, points: 0, boxes: 0, texts: 0, skippedEntities: 0 };
+  const stats: GgbExportStats = { variables: 0, spheres: 0, points: 0, boxes: 0, texts: 0, scripts: 0, skippedEntities: 0 };
 
   const variableEntries = Object.entries(project.variables || {})
     .filter(([, value]) => Number.isFinite(value));
   const variableNames = variableEntries.map(([name]) => name).filter(isValidGgbLabel);
-  const labels = createLabelAllocator([], [...RESERVED_LABELS, ...variableNames]);
+  const scriptLabels = reservedScriptLabels(project);
+  const labels = createLabelAllocator([], [...RESERVED_LABELS, ...variableNames, ...scriptLabels]);
 
   variableEntries.forEach(([name, value], index) => {
     if (!isValidGgbLabel(name) || RESERVED_LABELS.includes(name)) {
@@ -355,6 +360,9 @@ export function buildGgbDocument(project: ProjectDocument, options: { date?: str
   }
 
   stats.texts = exportTexts(items, project, labels);
+  const attached = attachProjectScripts(items, project);
+  stats.scripts = (project.scripts || []).filter((script) => script.code.trim()).length;
+  warnings.push(...attached.warnings);
   const uses3D = stats.spheres + stats.points + stats.boxes > 0;
   const doc: GgbDocument = {
     format: '5.0',
@@ -364,7 +372,8 @@ export function buildGgbDocument(project: ProjectDocument, options: { date?: str
     author: '',
     date: options.date || new Date().toISOString().slice(0, 10),
     uses3D,
+    ...(stats.scripts > 0 ? { scripting: { language: 'JavaScript', disabled: false, blocked: false } } : {}),
     items,
   };
-  return { doc, stats, warnings };
+  return { doc, stats, warnings, globalJavaScript: attached.globalJavaScript };
 }

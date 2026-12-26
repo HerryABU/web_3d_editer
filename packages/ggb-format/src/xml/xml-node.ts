@@ -33,7 +33,8 @@ export function compactAttrs(attrs: Record<string, string | number | boolean | u
   return out;
 }
 
-export function xmlAttr(node: XmlNode, name: string): string | undefined {
+export function xmlAttr(node: XmlNode | undefined, name: string): string | undefined {
+  if (!node) return undefined;
   return Object.prototype.hasOwnProperty.call(node.attrs, name) ? node.attrs[name] : undefined;
 }
 

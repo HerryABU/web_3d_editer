@@ -1,4 +1,4 @@
-import { xmlAttr, xmlChild, type XmlNode } from '../xml/xml-node.ts';
+import { xmlAttr, xmlBoolAttr, xmlChild, type XmlNode } from '../xml/xml-node.ts';
 import { parseXml } from '../xml/xml-parse.ts';
 import { commandsOf, elementsOf, type GgbCommand, type GgbDocument, type GgbElement, type GgbExpression, type GgbItem } from './model.ts';
 function readLabelAttrs(node: XmlNode | undefined): Record<string, string> {
@@ -60,6 +60,12 @@ export function parseGgbXml(xml: string): GgbDocument {
   }
 
   const kernel = xmlChild(root, 'kernel');
+  const scriptingNode = xmlChild(root, 'scripting');
+  const scripting = scriptingNode ? {
+    ...(xmlAttr(scriptingNode, 'language') ? { language: xmlAttr(scriptingNode, 'language') } : {}),
+    ...(xmlBoolAttr(scriptingNode, 'disabled') !== undefined ? { disabled: xmlBoolAttr(scriptingNode, 'disabled') } : {}),
+    ...(xmlBoolAttr(scriptingNode, 'blocked') !== undefined ? { blocked: xmlBoolAttr(scriptingNode, 'blocked') } : {}),
+  } : undefined;
   return {
     format: xmlAttr(root, 'format') || '5.0',
     version: xmlAttr(root, 'version') || '5.0.786.0',
@@ -69,6 +75,7 @@ export function parseGgbXml(xml: string): GgbDocument {
     author: xmlAttr(construction, 'author') || '',
     date: xmlAttr(construction, 'date') || '',
     uses3D: detectUses3D(elements, kernel),
+    ...(scripting ? { scripting } : {}),
     items,
   };
 }

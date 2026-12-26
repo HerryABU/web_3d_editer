@@ -131,7 +131,7 @@ test('导出：球体 / 盒体 / 点 / 变量 / 文本打包为 .ggb 并可再�
   assert.equal(result.warnings.length, 0);
 
   const entries = await readZipEntries(result.bytes);
-  assert.deepEqual([...entries.keys()], ['geogebra.xml', 'geogebra_thumbnail.png']);
+  assert.deepEqual([...entries.keys()], ['geogebra.xml', 'geogebra_javascript.js', 'geogebra_thumbnail.png']);
   assert.deepEqual([...entries.get('geogebra_thumbnail.png')!], [...thumbnailPng]);
   const xml = new TextDecoder().decode(entries.get('geogebra.xml'));
   assert.equal(xml, result.xml);

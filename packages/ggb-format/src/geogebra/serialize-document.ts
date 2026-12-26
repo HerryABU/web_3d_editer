@@ -81,7 +81,11 @@ export function serializeGgbXml(doc: GgbDocument): string {
   const rootChildren: XmlNode[] = [buildGuiNode(doc.uses3D)];
   if (doc.uses3D) rootChildren.push(buildView3DNode());
   rootChildren.push(buildKernelNode(doc.uses3D));
-  rootChildren.push(xmlNode('scripting', { blocked: 'false', disabled: 'false' }));
+  rootChildren.push(xmlNode('scripting', {
+    ...(doc.scripting?.language ? { language: doc.scripting.language } : {}),
+    blocked: doc.scripting?.blocked === true ? 'true' : 'false',
+    disabled: doc.scripting?.disabled === true ? 'true' : 'false',
+  }));
   rootChildren.push(xmlNode('construction', {
     title: doc.title || '',
     author: doc.author || '',

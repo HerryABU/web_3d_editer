@@ -1,5 +1,6 @@
 import type { SceneDocument, ViewportEngine } from '@web3d/scene-model';
-import type { ProjectDocument, ProjectMode, UiFramework } from '../types/index.ts';
+import type { ProjectDocument, ProjectMode, ProjectScript, UiFramework } from '../types/index.ts';
+import { SCRIPT_EVENTS, SCRIPT_LANGUAGES, SCRIPT_ORIGINS } from '../types/index.ts';
 import { blankPages } from '../templates/index.ts';
 import { createProject } from './mutations.ts';
 
@@ -24,6 +25,35 @@ export function isSceneDocument(value: unknown): value is SceneDocument {
   return doc.schemaVersion === 2 && !!doc.entities && Array.isArray(doc.rootIds) && typeof doc.engine === 'string';
 }
 
+const MAX_SCRIPT_CODE = 200_000;
+
+function sanitizeScripts(raw: unknown): ProjectScript[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: ProjectScript[] = [];
+  for (const item of raw.slice(0, 200)) {
+    if (!item || typeof item !== 'object') continue;
+    const entry = item as Record<string, unknown>;
+    if (typeof entry.code !== 'string' || typeof entry.executable !== 'string') continue;
+    if (entry.code.length > MAX_SCRIPT_CODE || entry.executable.length > MAX_SCRIPT_CODE) continue;
+    if (!SCRIPT_ORIGINS.includes(entry.origin as ProjectScript['origin'])) continue;
+    if (!SCRIPT_LANGUAGES.includes(entry.language as ProjectScript['language'])) continue;
+    if (!SCRIPT_EVENTS.includes(entry.event as ProjectScript['event'])) continue;
+    out.push({
+      id: typeof entry.id === 'string' && entry.id ? entry.id : `script_${out.length + 1}`,
+      name: typeof entry.name === 'string' ? entry.name : `脚本 ${out.length + 1}`,
+      origin: entry.origin as ProjectScript['origin'],
+      language: entry.language as ProjectScript['language'],
+      event: entry.event as ProjectScript['event'],
+      code: entry.code,
+      executable: entry.executable,
+      ...(typeof entry.label === 'string' && entry.label ? { label: entry.label } : {}),
+      ...(Array.isArray(entry.calls) ? { calls: entry.calls.filter((call): call is string => typeof call === 'string') } : {}),
+      ...(Array.isArray(entry.warnings) ? { warnings: entry.warnings.filter((line): line is string => typeof line === 'string') } : {}),
+    });
+  }
+  return out.length ? out : undefined;
+}
+
 function sanitizeVariables(raw: unknown): Record<string, number> | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const out: Record<string, number> = {};
@@ -40,14 +70,16 @@ export function coerceProject(
 ): ProjectDocument | null {
   if (isProjectDocument(raw)) {
     const pages = raw.pages.length > 0 ? raw.pages : blankPages(raw.mode);
-    const { variables: _rawVariables, entryPageId: _rawEntry, ...rest } = raw;
+    const { variables: _rawVariables, entryPageId: _rawEntry, scripts: _rawScripts, ...rest } = raw;
     const variables = sanitizeVariables(_rawVariables);
+    const scripts = sanitizeScripts(_rawScripts);
     const entryPageId = typeof _rawEntry === 'string' && pages.some((page) => page.id === _rawEntry && page.kind === 'level')
       ? _rawEntry : undefined;
     return {
       ...rest, pages,
       ...(variables ? { variables } : {}),
       ...(entryPageId ? { entryPageId } : {}),
+      ...(scripts ? { scripts } : {}),
     };
   }
   if (isSceneDocument(raw)) {

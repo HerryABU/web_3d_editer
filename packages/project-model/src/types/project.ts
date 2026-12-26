@@ -1,6 +1,7 @@
 import type { SceneDocument } from '@web3d/scene-model';
 import type { UiFramework, ProjectMode } from './mode.ts';
 import type { PageDocument } from './pages.ts';
+import type { ProjectScript } from './scripts.ts';
 
 export interface ProjectDocument {
   schemaVersion: 1;
@@ -14,4 +15,6 @@ export interface ProjectDocument {
   variables?: Record<string, number>;
   /** 游戏模式入口关卡页面 id（需显式定义后才能导出 / 预览） */
   entryPageId?: string;
+  /** 随项目保留的 GeoGebra / 自定义脚本（导出 HTML 时可选附带） */
+  scripts?: ProjectScript[];
 }

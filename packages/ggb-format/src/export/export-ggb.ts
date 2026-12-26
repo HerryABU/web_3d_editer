@@ -27,7 +27,10 @@ export function exportGgbXml(project: ProjectDocument, options: ExportGgbOptions
 /** 项目 → .ggb 字节（ZIP：geogebra.xml + 可选 geogebra_thumbnail.png）。 */
 export async function exportGgb(project: ProjectDocument, options: ExportGgbOptions = {}): Promise<GgbExportResult> {
   const xmlExport = exportGgbXml(project, options);
-  const entries: ZipInput[] = [{ path: 'geogebra.xml', data: xmlExport.xml }];
+  const entries: ZipInput[] = [
+    { path: 'geogebra.xml', data: xmlExport.xml },
+    { path: 'geogebra_javascript.js', data: xmlExport.globalJavaScript },
+  ];
   if (options.thumbnailPng && options.thumbnailPng.length > 0) {
     entries.push({ path: 'geogebra_thumbnail.png', data: options.thumbnailPng });
   }
