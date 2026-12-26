@@ -1,6 +1,7 @@
-import type { PageDocument } from '@web3d/project-model';
+import { defaultBlockFrame, type PageDocument } from '@web3d/project-model';
 import { escapeHtml, slugify } from '../emit/common/text.ts';
-import { renderBlocksHtml, type PreviewScope } from '../preview/block-html.ts';
+import { renderBlockHtml, renderBlocksHtml, type PreviewScope } from '../preview/block-html.ts';
+import { frameToPercentStyle } from './canvas-layout.ts';
 
 export interface PublishPageRenderOptions {
   /** 仅 single-file + ppt 预设：非当前页加 hidden，由翻页脚本切换 */
@@ -24,6 +25,19 @@ export function renderPublishPage(page: PageDocument, index: number, total: numb
   const subtitle = page.subtitle ? `\n    <p class="pub-subtitle">${escapeHtml(page.subtitle)}</p>` : '';
   const hidden = options.hidden ? ' hidden' : '';
   const footer = options.footer ? `\n    ${options.footer}` : '';
+  if (page.canvas?.mode === 'free') {
+    const items = page.blocks.map((block, blockIndex) => {
+      const frame = block.frame || defaultBlockFrame(block.type, blockIndex, blockIndex + 1);
+      return `<div class="pub-canvas-item" style="${frameToPercentStyle(frame)}" data-block-type="${escapeHtml(block.type)}">${renderBlockHtml(block, scope, { liveScene: options.liveScene })}</div>`;
+    }).join('\n');
+    return `<section class="pub-page" data-publish-page data-page-id="${escapeHtml(page.id)}" data-index="${index}" data-title="${escapeHtml(page.title)}" data-canvas="free"${hidden}>
+  <article class="pub-sheet pub-canvas-sheet">
+    <div class="pub-canvas-title"><p class="pub-eyebrow">SLIDE ${number}</p><h1 class="pub-title">${escapeHtml(page.title)}</h1>${subtitle}</div>
+    <div class="pub-canvas-blocks">${items}</div>
+    <p class="pub-counter">${counter}</p>${footer}
+  </article>
+</section>`;
+  }
   return `<section class="pub-page" data-publish-page data-page-id="${escapeHtml(page.id)}" data-index="${index}" data-title="${escapeHtml(page.title)}"${hidden}>
   <article class="pub-sheet">
     <p class="pub-eyebrow">SLIDE ${number}</p>

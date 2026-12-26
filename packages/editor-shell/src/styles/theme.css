@@ -485,3 +485,50 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .desktop-native-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; flex: 0 0 6px; }
 .desktop-native-dot.is-ok { background: #35c46b; box-shadow: 0 0 0 2px rgba(53, 196, 107, 0.18); }
 .desktop-native-dot.is-fallback { background: #f59e0b; box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.18); }
+
+/* ===== PPT 式 16:9 固定自由画布 ===== */
+.slide-canvas { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.slide-canvas-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 7px 12px; border-bottom: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 12px; }
+.slide-canvas-badge { font-weight: 600; color: var(--accent); letter-spacing: 0.02em; margin-right: 4px; }
+.canvas-add-text { border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 5px; padding: 4px 10px; font: inherit; cursor: pointer; }
+.canvas-zoom, .canvas-snap { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
+.canvas-zoom select { font: inherit; padding: 3px 5px; border-radius: 4px; border: 1px solid var(--border); background: var(--panel); color: var(--text); }
+.canvas-sep { width: 1px; height: 16px; background: var(--border); margin: 0 2px; }
+.canvas-group-label { color: var(--muted); }
+.canvas-mini { border: 1px solid var(--border); background: var(--panel); color: var(--text); border-radius: 4px; padding: 3px 7px; font: inherit; cursor: pointer; }
+.canvas-mini:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.canvas-mini:disabled { opacity: 0.4; cursor: not-allowed; }
+.canvas-mode-toggle { margin-left: auto; }
+.slide-canvas-viewport { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: flex-start; justify-content: center; padding: 22px; background-color: var(--paper-stage-bg); background-image: radial-gradient(var(--paper-stage-dot) 1px, transparent 1px); background-size: 16px 16px; }
+.slide-canvas-frame { position: relative; flex: none; border-radius: 4px; box-shadow: 0 20px 56px rgba(18, 32, 58, 0.28); }
+.pe-canvas-surface { position: relative; background: #fff; color: #1c2433; overflow: hidden; outline: none; }
+.pe-canvas-title { position: absolute; left: 0; right: 0; top: 0; z-index: 2; display: flex; flex-direction: column; gap: 2px; padding: 26px 48px 0; }
+.pe-canvas-title input { border: none; background: transparent; color: #1c2433; font: 700 34px/1.2 inherit; padding: 2px 0; outline: none; }
+.pe-canvas-title input::placeholder { color: #b4c0d4; }
+.pe-canvas-title .pe-canvas-subtitle { font-size: 16px; font-weight: 400; color: #55627a; }
+.pe-canvas-block { position: absolute; box-sizing: border-box; border: 1px solid transparent; cursor: move; user-select: none; }
+.pe-canvas-block:hover { border-color: rgba(37, 99, 235, 0.45); }
+.pe-canvas-block.selected { border: 1px solid #2563eb; box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.22); }
+.pe-canvas-block.editing { cursor: text; user-select: text; }
+.pe-canvas-block.dragging { box-shadow: 0 8px 24px rgba(18, 32, 58, 0.2); }
+.pe-canvas-block-body { width: 100%; height: 100%; overflow: auto; display: flex; flex-direction: column; justify-content: center; padding: 6px 10px; box-sizing: border-box; }
+.pe-canvas-block-body input, .pe-canvas-block-body textarea, .pe-canvas-block-body select { width: 100%; border: none; background: transparent; color: #1c2433; font: inherit; outline: none; padding: 3px 4px; resize: none; }
+.pe-canvas-block-body textarea { min-height: 40px; }
+.pe-canvas-block-body .pe-heading-input { font-size: 30px; font-weight: 700; }
+.pe-canvas-block-body .pe-heading-input.level-3 { font-size: 22px; }
+.pe-canvas-block-bar { position: absolute; top: -26px; left: -1px; z-index: 30; display: flex; align-items: center; gap: 6px; padding: 2px 7px; border-radius: 4px 4px 0 0; background: #2563eb; color: #fff; font-size: 11px; white-space: nowrap; }
+.pe-canvas-block-bar button { border: none; background: transparent; color: #fff; cursor: pointer; font: inherit; padding: 0 2px; }
+.pe-canvas-handle { position: absolute; width: 9px; height: 9px; background: #fff; border: 2px solid #2563eb; border-radius: 2px; z-index: 31; box-sizing: border-box; }
+.handle-nw { left: -5px; top: -5px; cursor: nwse-resize; }
+.handle-n { left: calc(50% - 4.5px); top: -5px; cursor: ns-resize; }
+.handle-ne { right: -5px; top: -5px; cursor: nesw-resize; }
+.handle-e { right: -5px; top: calc(50% - 4.5px); cursor: ew-resize; }
+.handle-se { right: -5px; bottom: -5px; cursor: nwse-resize; }
+.handle-s { left: calc(50% - 4.5px); bottom: -5px; cursor: ns-resize; }
+.handle-sw { left: -5px; bottom: -5px; cursor: nesw-resize; }
+.handle-w { left: -5px; top: calc(50% - 4.5px); cursor: ew-resize; }
+.pe-snap-guide { position: absolute; z-index: 999; background: #2563eb; opacity: 0.75; pointer-events: none; }
+.pe-snap-guide.vertical { width: 1px; height: 100%; top: 0; }
+.pe-snap-guide.horizontal { height: 1px; width: 100%; left: 0; }
+.slide-canvas-status { padding: 5px 12px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--border); background: var(--panel); }
+.pe-free-entry { display: flex; align-items: center; gap: 8px; padding: 6px 14px; background: var(--panel); border-bottom: 1px solid var(--border); font-size: 12px; }

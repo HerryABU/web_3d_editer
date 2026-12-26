@@ -1,8 +1,9 @@
 import {
-  modeDescriptor,
+  defaultBlockFrame, FREE_SLIDE_CANVAS, modeDescriptor,
   type BlockType, type GameLevelConfig, type PageDocument, type PageKind, type ProjectDocument,
   type SlideLayoutDescriptor, type TextBlock,
 } from '@web3d/project-model';
+import { SlideCanvas } from './canvas/SlideCanvas.tsx';
 import { allowedPageKinds, pageKindLabel } from '../pages/page-kinds.ts';
 import { useListDrag } from '../use-list-drag.ts';
 import { BlockEditor } from './BlockEditor.tsx';
@@ -16,10 +17,10 @@ export interface PageEditorPanelProps {
   selectedBlockId: string | null;
   selectedEntityId: string | null;
   onSelectPage: (id: string) => void;
-  onUpdatePage: (patch: Partial<Pick<PageDocument, 'title' | 'subtitle' | 'kind'>>) => void;
+  onUpdatePage: (patch: Partial<Pick<PageDocument, 'title' | 'subtitle' | 'kind' | 'canvas'>>) => void;
   onUpdateLevel: (patch: Partial<GameLevelConfig>) => void;
   onApplyLayout: (layoutId: SlideLayoutDescriptor['id']) => void;
-  onSelectBlock: (id: string) => void;
+  onSelectBlock: (id: string | null) => void;
   onAddBlock: (type: BlockType, patch?: Partial<TextBlock>) => void;
   onUpdateBlock: (blockId: string, patch: Partial<TextBlock>) => void;
   onMoveBlock: (blockId: string, direction: -1 | 1) => void;
@@ -49,6 +50,13 @@ export function PageEditorPanel(props: PageEditorPanelProps) {
   const prevPage = project.pages[props.pageIndex - 1];
   const nextPage = project.pages[props.pageIndex + 1];
   const selectedBlock = page.blocks.find((block) => block.id === props.selectedBlockId) || null;
+  const isFreeCanvas = page.canvas?.mode === 'free';
+  const maxZ = page.blocks.reduce((max, block) => Math.max(max, block.frame?.z ?? 0), 0);
+  const handleAddBlock = (type: BlockType, patch?: Partial<TextBlock>) => {
+    props.onAddBlock(type, isFreeCanvas && !patch?.frame
+      ? { ...patch, frame: defaultBlockFrame(type, page.blocks.length, maxZ + 1) }
+      : patch);
+  };
 
   return (
     <section className="page-editor">
@@ -56,14 +64,19 @@ export function PageEditorPanel(props: PageEditorPanelProps) {
         <span className="viewport-badge">页面编辑 · {mode.pageNoun} {String(props.pageIndex + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}</span>
         <button disabled={!prevPage} onClick={() => prevPage && props.onSelectPage(prevPage.id)}>← 上一页</button>
         <button disabled={!nextPage} onClick={() => nextPage && props.onSelectPage(nextPage.id)}>下一页 →</button>
-        <span className="pe-hint">像编辑幻灯片 / Word 一样：直接点击文字修改，拖拽左侧「⋮⋮」调整块顺序，Ctrl+D 复制选中块</span>
+        <span className="pe-hint">{isFreeCanvas
+          ? 'PPT 式 16:9 画布：单击选中并拖动，双击编辑文字，拖拽角/边缩放，方向键微调'
+          : '像编辑幻灯片 / Word 一样：直接点击文字修改，拖拽左侧「⋮⋮」调整块顺序，Ctrl+D 复制选中块'}</span>
+        {!isFreeCanvas && (
+          <button data-flow-to-canvas onClick={() => props.onUpdatePage({ canvas: { ...FREE_SLIDE_CANVAS } })}>切为 16:9 自由画布</button>
+        )}
       </div>
       <PageRibbon
         project={project}
         page={page}
         selectedBlock={selectedBlock}
         selectedEntityId={props.selectedEntityId}
-        onAddBlock={props.onAddBlock}
+        onAddBlock={handleAddBlock}
         onSetVariable={props.onSetVariable}
         onApplyLayout={props.onApplyLayout}
         onOpenViewport={props.onOpenViewport}
@@ -71,6 +84,30 @@ export function PageEditorPanel(props: PageEditorPanelProps) {
           if (props.selectedEntityId) props.onUpdateBlock(block.id, { focusEntityId: props.selectedEntityId });
         }}
       />
+      {isFreeCanvas ? (
+        <>
+          {project.mode === 'game' && (
+            <div className={`pe-free-entry ${page.id === project.entryPageId && page.kind === 'level' ? 'is-entry' : ''}`}>
+              {page.id === project.entryPageId && page.kind === 'level' ? (
+                <><span className="pe-entry-badge">★ 游戏入口</span><button className="pe-entry-clear" data-clear-entry onClick={() => props.onSetEntryPage(null)}>取消入口</button></>
+              ) : (
+                <button className="pe-entry-set" data-set-entry={page.id} disabled={page.kind !== 'level'} onClick={() => props.onSetEntryPage(page.id)}>设为游戏入口</button>
+              )}
+            </div>
+          )}
+          <SlideCanvas
+            page={page}
+            project={project}
+            selectedBlockId={props.selectedBlockId}
+            onSelectBlock={props.onSelectBlock}
+            onUpdateBlock={props.onUpdateBlock}
+            onRemoveBlock={props.onRemoveBlock}
+            onDuplicateBlock={props.onDuplicateBlock}
+            onAddBlock={handleAddBlock}
+            onUpdatePage={props.onUpdatePage}
+          />
+        </>
+      ) : (
       <div className="page-editor-stage">
         <article className={`pe-sheet pe-mode-${project.mode}`}>
           <div className="pe-sheet-head">
@@ -162,6 +199,7 @@ export function PageEditorPanel(props: PageEditorPanelProps) {
           </div>
         </article>
       </div>
+      )}
     </section>
   );
 }

@@ -46,7 +46,23 @@ body.pub-preset-scroll .pub-page { scroll-snap-align: start; scroll-snap-stop: a
 .blk-scene3d-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #0a1020; }
 .blk-scene3d-live::after { content: '3D LIVE'; }
 .blk-scene3d-live .blk-scene3d-meta { z-index: 1; text-shadow: 0 1px 4px rgba(8, 14, 28, 0.9); }
-@media (max-width: 720px) { .pub-sheet { padding: 28px 22px; } }
+
+/* 16:9 自由画布：与编辑器共享 1280×720 逻辑坐标，按百分比等比缩放 */
+.pub-canvas-sheet { position: relative; aspect-ratio: 16 / 9; width: min(960px, 100%); min-height: 0; padding: 0; overflow: hidden; }
+.pub-canvas-title { position: absolute; left: 3.75%; right: 3.75%; top: 3.6%; z-index: 1; pointer-events: none; }
+.pub-canvas-title .pub-title { margin: 0; font-size: 26px; }
+.pub-canvas-title .pub-subtitle { margin: 2px 0 0; font-size: 12px; }
+.pub-canvas-blocks { position: absolute; inset: 0; }
+.pub-canvas-item { position: absolute; display: flex; flex-direction: column; justify-content: center; box-sizing: border-box; }
+.pub-canvas-item > * { flex: 0 0 auto; width: 100%; max-width: 100%; }
+.pub-canvas-item .blk-heading { font-size: 22px; margin: 0; }
+.pub-canvas-item .blk-heading.level-1 { font-size: 30px; }
+.pub-canvas-item .blk-heading.level-3 { font-size: 16px; }
+.pub-canvas-item .blk-paragraph, .pub-canvas-item .blk-bullets, .pub-canvas-item .blk-textbox { font-size: 12px; line-height: 1.6; margin: 0; }
+.pub-canvas-item .blk-callout, .pub-canvas-item .blk-formula, .pub-canvas-item .blk-state-text { font-size: 12px; padding: 6px 10px; }
+.pub-canvas-item .blk-scene3d { height: 100% !important; }
+.pub-canvas-sheet > .pub-counter { position: absolute; right: 20px; bottom: 10px; margin: 0; padding: 0; border: 0; z-index: 1000; }
+@media (max-width: 720px) { .pub-sheet { padding: 28px 22px; } .pub-canvas-sheet { padding: 0; } }
 `;
 
 function publishCss(): string {
@@ -256,6 +272,7 @@ const PDF_PRINT_CSS = `@media print {
   .pub-page { min-height: 0; padding: 0 0 18px; align-items: flex-start; break-after: page; page-break-after: always; }
   .pub-page:last-of-type { break-after: auto; page-break-after: auto; padding-bottom: 0; }
   .pub-sheet { width: 100%; min-height: 0; padding: 28px 32px; border: 1px solid #d9e1ee; border-radius: 10px; box-shadow: none; }
+  .pub-canvas-sheet { width: 100%; padding: 0; aspect-ratio: 16 / 9; }
 }`;
 
 /** 编辑器页面列表缩略图专用版式：单页铺满视口、无阴影/圆角/翻页计数，供离屏截图后重采样。 */
