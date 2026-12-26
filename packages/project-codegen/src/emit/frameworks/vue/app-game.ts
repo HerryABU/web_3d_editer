@@ -4,11 +4,17 @@ export function vueGameAppFile(): string {
   return `<script setup lang="ts">
 import { ref } from 'vue';
 import { PAGES, GOAL_LABEL, goalText, PROJECT } from './content';
+import { ENTRY_LEVEL_INDEX } from './game/entry';
 import GameStage from './game/GameStage.vue';
 
 const levels = PAGES.filter((item) => item.kind === 'level');
 const active = ref<number | null>(null);
 const runId = ref(0);
+const entryIndex = ENTRY_LEVEL_INDEX;
+
+function startEntry() {
+  launch(entryIndex);
+}
 
 function launch(index: number) {
   runId.value += 1;
@@ -49,10 +55,14 @@ function hasNext(index: number) {
       <section class="game-panel">
         <p class="game-kicker">GAME MODE · {{ PROJECT.framework.toUpperCase() }}</p>
         <h1>{{ PROJECT.name }}</h1>
-        <p class="game-lead">选择关卡开始挑战：WASD / 方向键移动，完成每关目标即可解锁下一关。</p>
+        <p class="game-lead">已定义游戏入口：从入口关卡开始挑战，也可以任选一关。WASD / 方向键移动，完成每关目标即可通关。</p>
+        <button class="level-launch primary game-start-entry" :data-entry-level="entryIndex" @click="startEntry">▶ 从入口关卡开始</button>
         <div class="level-grid">
           <button v-for="(page, index) in levels" :key="page.id" class="level-card" @click="launch(index)">
-            <span class="level-index">LEVEL {{ String(index + 1).padStart(2, '0') }}</span>
+            <span class="level-index">
+              LEVEL {{ String(index + 1).padStart(2, '0') }}
+              <span v-if="index === entryIndex" class="level-entry">入口</span>
+            </span>
             <div class="level-title">{{ page.title }}</div>
             <div class="level-meta">{{ page.subtitle }}</div>
             <span v-if="page.level" class="level-goal">{{ GOAL_LABEL[page.level.goal] }} · {{ goalText(page.level) }}</span>

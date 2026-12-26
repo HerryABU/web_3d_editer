@@ -3,6 +3,7 @@ import type { ProjectFile } from '../../../types.ts';
 export function reactGameAppFile(): string {
   return `import { useState } from 'react';
 import { PAGES, GOAL_LABEL, goalText, PROJECT } from './content';
+import { ENTRY_LEVEL_INDEX } from './game/entry';
 import { GameStage } from './game/GameStage';
 
 const LEVELS = PAGES.filter((page) => page.kind === 'level' && page.level);
@@ -33,7 +34,17 @@ export default function App() {
         <section className="game-panel">
           <p className="game-kicker">GAME MODE · {PROJECT.framework.toUpperCase()}</p>
           <h1>{PROJECT.name}</h1>
-          <p className="game-lead">选择关卡开始挑战：WASD / 方向键移动，完成每关目标即可解锁下一关。</p>
+          <p className="game-lead">已定义游戏入口：从入口关卡开始挑战，也可以任选一关。WASD / 方向键移动，完成每关目标即可通关。</p>
+          <button
+            className="level-launch primary game-start-entry"
+            data-entry-level={ENTRY_LEVEL_INDEX}
+            onClick={() => {
+              setRunId((n) => n + 1);
+              setActive(ENTRY_LEVEL_INDEX);
+            }}
+          >
+            ▶ 从入口关卡开始
+          </button>
           <div className="level-grid">
             {LEVELS.map((page, index) => (
               <button
@@ -44,7 +55,10 @@ export default function App() {
                   setActive(index);
                 }}
               >
-                <span className="level-index">LEVEL {String(index + 1).padStart(2, '0')}</span>
+                <span className="level-index">
+                  LEVEL {String(index + 1).padStart(2, '0')}
+                  {index === ENTRY_LEVEL_INDEX ? <span className="level-entry">入口</span> : null}
+                </span>
                 <div className="level-title">{page.title}</div>
                 <div className="level-meta">{page.subtitle}</div>
                 {page.level ? (

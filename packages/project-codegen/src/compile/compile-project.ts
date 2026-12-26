@@ -1,5 +1,5 @@
 import { checkBrowserExportLicenses } from '@web3d/export-runtime';
-import { UI_FRAMEWORK_CATALOG, type ProjectDocument } from '@web3d/project-model';
+import { UI_FRAMEWORK_CATALOG, type ProjectDocument, resolveEntryPageId } from '@web3d/project-model';
 import { compileScene, createSceneExportManifest } from '@web3d/scene-codegen';
 import type { ManifestContext } from '../emit/common/project-files.ts';
 import {
@@ -8,7 +8,7 @@ import {
 import { contentFile } from '../emit/common/content-file.ts';
 import { slugify } from '../emit/common/text.ts';
 import { emitFrameworkFiles } from '../emit/frameworks/index.ts';
-import { emitGameRuntime } from '../emit/game/index.ts';
+import { emitGameEntry, emitGameRuntime } from '../emit/game/index.ts';
 import {
   ProjectExportBlockedError,
   type GeneratedProject, type LicenseTable, type ProjectFile,
@@ -61,6 +61,9 @@ export async function compileProject(project: ProjectDocument, licenseTable: Lic
   const { mode, framework } = project;
   const engine = project.scene.engine;
   const slug = slugify(project.name, 'web3d-project');
+  if (mode === 'game' && !resolveEntryPageId(project)) {
+    throw new Error('游戏模式需要先定义入口关卡：请在页面设计里把某一关设为「游戏入口」，再生成或预览多文件项目。');
+  }
   const manifest = licenseManifest(licenseTable);
 
   const useScene = mode === 'project' || mode === 'demo';
@@ -140,6 +143,7 @@ export async function compileProject(project: ProjectDocument, licenseTable: Lic
   }
   if (mode === 'game') {
     files.push(...emitGameRuntime(engine));
+    files.push(...emitGameEntry(project));
   }
 
   files.push(...emitFrameworkFiles({
@@ -163,6 +167,7 @@ export async function compileProject(project: ProjectDocument, licenseTable: Lic
     framework,
     engine,
     entry,
+    ...(mode === 'game' ? { entryPageId: resolveEntryPageId(project) || undefined } : {}),
     files,
     dependencies: runtimeDeps,
     devDependencies: devDeps,

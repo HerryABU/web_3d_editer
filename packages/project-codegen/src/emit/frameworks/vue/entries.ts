@@ -61,6 +61,16 @@ function sceneHeight(block: TextBlock): number {
   return Math.max(160, Math.min(560, block.height || 280));
 }
 
+function shapeWidth(block: TextBlock): number {
+  if (block.type !== 'shape') return 100;
+  return Math.max(5, Math.min(100, Number.isFinite(block.width) ? block.width : 100));
+}
+
+function shapeHeight(block: TextBlock): number {
+  if (block.type !== 'shape') return 8;
+  return Math.max(2, Math.min(180, Number.isFinite(block.height) ? block.height : 8));
+}
+
 function updateVariable(name: string, event: Event): void {
   const raw = (event.target as HTMLInputElement).value;
   const next = Number(raw);
@@ -84,6 +94,11 @@ function updateVariable(name: string, event: Event): void {
         <div v-else-if="block.type === 'textbox'" class="blk-textbox">
           <strong v-if="block.title">{{ block.title }}</strong>
           <p>{{ textboxText(block) }}</p>
+        </div>
+        <div v-else-if="block.type === 'shape'" :class="['blk-shape', 'blk-shape-' + block.shape, 'tone-' + block.tone, 'align-' + block.align]">
+          <div class="blk-shape-piece" :style="{ width: shapeWidth(block) + '%', height: shapeHeight(block) + 'px' }">
+            <span v-if="block.shape !== 'line' && block.label" class="blk-shape-label">{{ block.label }}</span>
+          </div>
         </div>
         <ul v-else-if="block.type === 'bullets'" class="blk-bullets">
           <li v-for="(item, index) in block.items" :key="index">{{ item }}</li>

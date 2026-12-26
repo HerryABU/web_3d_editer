@@ -4,7 +4,7 @@ import ts from 'typescript';
 import { compileTemplate, compileScript, parse } from 'vue/compiler-sfc';
 import {
   addTextBlock, createProject, updateBlock, updatePage, withVariable,
-  type FormulaBlock, type Scene3dBlock, type StateTextBlock, type TextboxBlock,
+  type FormulaBlock, type Scene3dBlock, type ShapeBlock, type StateTextBlock, type TextboxBlock,
 } from '@web3d/project-model';
 import {
   compileProject, renderDocumentPreviewHtml, renderPagesOverlayHtml,
@@ -65,7 +65,10 @@ function projectWithDynamicBlocks(framework: 'react' | 'vue') {
   const textbox = addTextBlock(state.pages, pageId, 'textbox', null, {
     title: '动态提示', text: '总分 {score}，翻倍 {score * 2}', dynamic: true,
   } as Partial<TextboxBlock>);
-  const scene = addTextBlock(textbox.pages, pageId, 'scene3d', null, {
+  const shape = addTextBlock(textbox.pages, pageId, 'shape', null, {
+    shape: 'pill', tone: 'success', label: '重点结论', width: 80, height: 36, align: 'center',
+  } as Partial<ShapeBlock>);
+  const scene = addTextBlock(shape.pages, pageId, 'scene3d', null, {
     title: '球体演示', caption: '拖拽旋转', height: 300,
   } as Partial<Scene3dBlock>);
   project = withVariable(withVariable(withVariable({ ...project, pages: scene.pages }, 'x', 3), 'y', 4), 'score', 75);
@@ -80,7 +83,10 @@ test('generated projects embed formula LaTeX, dynamic runtime, katex and preview
   assert.equal(result.dependencies.katex, '0.19.2');
   assert.match(file(result, 'src/blocks/BlockView.tsx').content, /evaluateFormula/);
   assert.match(file(result, 'src/blocks/BlockView.tsx').content, /blk-scene3d/);
+  assert.match(file(result, 'src/blocks/BlockView.tsx').content, /ShapeView/);
+  assert.match(file(result, 'src/blocks/BlockView.tsx').content, /blk-shape-piece/);
   assert.match(file(result, 'src/styles.css').content, /blk-cube-spin/);
+  assert.match(file(result, 'src/styles.css').content, /\.blk-shape\.tone-success/);
   const content = file(result, 'src/content.ts').content;
   assert.match(content, /export const VARIABLES: Record<string, number> = \{\s*"x": 3,\s*"y": 4,\s*"score": 75\s*\}/);
   assert.match(content, /"latex": "\\\\sqrt/);
@@ -112,10 +118,16 @@ test('generated projects embed formula LaTeX, dynamic runtime, katex and preview
   assert.match(preview, /blk-scene3d-meta/);
   assert.match(preview, /球体演示/);
   assert.match(preview, /拖拽旋转/);
+  assert.match(preview, /class="blk-shape blk-shape-pill tone-success align-center"/);
+  assert.match(preview, /style="width:80%;height:36px"/);
+  assert.match(preview, /class="blk-shape-label">重点结论/);
 
   const projectHtml = renderPagesOverlayHtml({ ...project, mode: 'project' });
   assert.match(projectHtml, /<math /);
   assert.match(projectHtml, /达标：75 分/);
+  assert.match(projectHtml, /blk-shape-label">重点结论/);
+  assert.match(projectHtml, /blk-shape\.tone-success/);
+  assert.match(projectHtml, /blk-shape-pill \.blk-shape-piece/);
 });
 
 test('vue generated project renders new dynamic blocks and SFC compiles', async () => {
@@ -124,6 +136,8 @@ test('vue generated project renders new dynamic blocks and SFC compiles', async 
   assert.equal(result.entry, 'src/main.ts');
   assert.match(file(result, 'src/blocks/BlockView.vue').content, /formulaHtml/);
   assert.match(file(result, 'src/blocks/BlockView.vue').content, /evaluateStateText/);
+  assert.match(file(result, 'src/blocks/BlockView.vue').content, /shapeWidth\(block\)/);
+  assert.match(file(result, 'src/blocks/BlockView.vue').content, /blk-shape-piece/);
   assert.deepEqual(tsErrors('src/dynamic.ts', file(result, 'src/dynamic.ts').content), []);
   for (const item of result.files.filter((f) => f.path.endsWith('.vue'))) {
     const { descriptor, errors } = parse(item.content, { filename: item.path });

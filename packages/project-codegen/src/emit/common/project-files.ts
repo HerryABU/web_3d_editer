@@ -138,7 +138,10 @@ export function readmeText(ctx: ManifestContext): string {
     game: [
       '`index.html`：页面入口',
       `\`src/App.${ctx.framework === 'react' ? 'tsx' : 'vue'}\`：${framework.label} 驱动的关卡选择、HUD 与结算界面`,
+      '`src/game/entry.ts`：游戏入口定义（入口关卡 id / 下标，由编辑器「游戏入口」生成）',
+      '`src/game/core.ts`：框架无关的关卡核心逻辑（移动 / 目标 / 计时 / 胜负）',
       '`src/game/runtime.ts`：双引擎 3D 游戏运行时（玩家移动、目标判定、计时与胜负）',
+      '`src/game/GameStage.tsx` / `.vue`：关卡 HUD 与结算界面（多文件结构，按所选框架）',
       '`src/content.ts`：多关卡配置与任务简报（唯一内容源）',
     ],
     document: [

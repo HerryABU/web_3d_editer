@@ -160,6 +160,8 @@ const GAME_CSS = `body { background: #06080f; color: #eef3ff; overflow: hidden; 
 .game-actions button:hover, .level-launch:hover { filter: brightness(1.1); }
 .game-tip { margin-top: 20px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, 0.1); display: grid; gap: 8px; }
 .brief-blocks .blk-paragraph, .brief-blocks .blk-bullets { font-size: 13px; }
+.game-start-entry { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 14px; }
+.level-entry { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #f59e0b; color: #1f2937; font-size: 10px; font-weight: 700; letter-spacing: 0; }
 `;
 
 /** 按模式拼装独立项目样式表（Vue / React 共用）。 */

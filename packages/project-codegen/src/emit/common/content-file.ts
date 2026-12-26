@@ -23,6 +23,10 @@ export type ButtonAction = 'next' | 'prev' | 'restart' | 'jump';
 export interface HeadingBlock { id: string; type: 'heading'; text: string; level: 1 | 2 | 3; }
 export interface ParagraphBlock { id: string; type: 'paragraph'; text: string; }
 export interface TextboxBlock { id: string; type: 'textbox'; title: string; text: string; dynamic: boolean; }
+export type ShapeKind = 'bar' | 'pill' | 'outline' | 'line' | 'banner';
+export type ShapeTone = 'accent' | 'info' | 'success' | 'warn' | 'neutral' | 'dark';
+export type ShapeAlign = 'left' | 'center' | 'right';
+export interface ShapeBlock { id: string; type: 'shape'; shape: ShapeKind; tone: ShapeTone; label: string; width: number; height: number; align: ShapeAlign; }
 export interface BulletsBlock { id: string; type: 'bullets'; items: string[]; }
 export interface CalloutBlock { id: string; type: 'callout'; text: string; tone: BlockTone; }
 export interface StatBlock { id: string; type: 'stat'; label: string; value: string; }
@@ -32,7 +36,7 @@ export interface StateTextCase { id: string; label: string; when: string; text: 
 export interface StateTextBlock { id: string; type: 'stateText'; states: StateTextCase[]; }
 export interface Scene3dBlock { id: string; type: 'scene3d'; title: string; caption: string; height: number; focusEntityId?: string; }
 
-export type TextBlock = HeadingBlock | ParagraphBlock | TextboxBlock | BulletsBlock | CalloutBlock | StatBlock | ButtonBlock | FormulaBlock | StateTextBlock | Scene3dBlock;
+export type TextBlock = HeadingBlock | ParagraphBlock | TextboxBlock | ShapeBlock | BulletsBlock | CalloutBlock | StatBlock | ButtonBlock | FormulaBlock | StateTextBlock | Scene3dBlock;
 export type PageKind = 'slide' | 'doc' | 'demo' | 'level';
 export type GameGoal = 'collect' | 'reach' | 'survive';
 

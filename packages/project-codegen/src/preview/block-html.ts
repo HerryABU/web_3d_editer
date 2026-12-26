@@ -15,6 +15,14 @@ function renderMath(latex: string): string {
   }
 }
 
+const SHAPE_KINDS = ['bar', 'pill', 'outline', 'line', 'banner'] as const;
+const SHAPE_TONES = ['accent', 'info', 'success', 'warn', 'neutral', 'dark'] as const;
+const SHAPE_ALIGNS = ['left', 'center', 'right'] as const;
+
+function pick<T extends string>(allowed: readonly T[], value: unknown, fallback: T): T {
+  return allowed.includes(value as T) ? (value as T) : fallback;
+}
+
 function renderCubeMarkup(): string {
   return '<div class="blk-scene3d-stage"><div class="blk-cube">'
     + '<span class="cube-face front"></span><span class="cube-face back"></span>'
@@ -33,6 +41,16 @@ export function renderBlockHtml(block: TextBlock, scope: PreviewScope = {}): str
     case 'textbox': {
       const body = block.dynamic ? renderTemplate(block.text, scope).text : block.text;
       return `<div class="blk-textbox">${block.title ? `<strong>${escapeHtml(block.title)}</strong>` : ''}<p>${escapeHtml(body)}</p></div>`;
+    }
+    case 'shape': {
+      const kind = pick(SHAPE_KINDS, block.shape, 'bar');
+      const tone = pick(SHAPE_TONES, block.tone, 'accent');
+      const align = pick(SHAPE_ALIGNS, block.align, 'left');
+      const width = Math.max(5, Math.min(100, Number.isFinite(block.width) ? block.width : 100));
+      const height = Math.max(2, Math.min(180, Number.isFinite(block.height) ? block.height : 8));
+      const label = kind !== 'line' && block.label ? `<span class="blk-shape-label">${escapeHtml(block.label)}</span>` : '';
+      return `<div class="blk-shape blk-shape-${kind} tone-${tone} align-${align}">`
+        + `<div class="blk-shape-piece" style="width:${width}%;height:${height}px">${label}</div></div>`;
     }
     case 'bullets':
       return `<ul class="blk-bullets">${block.items.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`;

@@ -36,14 +36,17 @@ const GAME_OVERLAY_CSS = `#studio-overlay { position: fixed; inset: 0; z-index: 
 #studio-overlay .gv-result p { margin: 0 0 18px; color: #a8b8d8; }
 #studio-overlay .gv-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
 #studio-overlay .gv-actions button { cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.06); color: #eef3ff; border-radius: 999px; padding: 9px 19px; font: inherit; font-weight: 600; }
-#studio-overlay .gv-actions button.gv-primary { background: #2f6fe4; border-color: #2f6fe4; color: #fff; }`;
+#studio-overlay .gv-actions button.gv-primary { background: #2f6fe4; border-color: #2f6fe4; color: #fff; }
+#studio-overlay .gv-start { display: inline-flex; align-items: center; gap: 6px; margin: 12px 0 2px; cursor: pointer; border: 1px solid #2f6fe4; background: #2f6fe4; color: #fff; border-radius: 999px; padding: 9px 20px; font: inherit; font-weight: 700; }
+#studio-overlay .gv-entry { display: inline-block; margin-left: 4px; padding: 1px 7px; border-radius: 999px; background: #f59e0b; color: #1f2937; font-size: 10px; font-weight: 700; letter-spacing: 0; }
+#studio-overlay .gv-card.is-entry { border-color: #f59e0b; }`;
 
-function levelCard(page: PageDocument, index: number): string {
+function levelCard(page: PageDocument, index: number, isEntry: boolean): string {
   const level = page.level;
   if (!level) return '';
   const timeText = level.timeLimit > 0 ? `限时 ${level.timeLimit}s` : '不限时';
-  return `<button class="gv-card" data-level="${index}">
-  <span class="gv-index">LEVEL ${String(index + 1).padStart(2, '0')}</span>
+  return `<button class="gv-card${isEntry ? ' is-entry' : ''}" data-level="${index}">
+  <span class="gv-index">LEVEL ${String(index + 1).padStart(2, '0')}${isEntry ? ' <span class="gv-entry">入口</span>' : ''}</span>
   <div class="gv-card-title">${escapeHtml(page.title)}</div>
   ${page.subtitle ? `<div class="gv-card-meta">${escapeHtml(page.subtitle)}</div>` : ''}
   <span class="gv-goal">${escapeHtml(GAME_GOAL_LABELS[level.goal])} · ${escapeHtml(describeLevelGoal(level))}</span>
@@ -58,17 +61,21 @@ function levelCard(page: PageDocument, index: number): string {
 export function renderGamePreviewOverlayHtml(project: ProjectDocument): string {
   const levels = project.pages.filter((page) => page.kind === 'level' && page.level);
   const total = levels.length;
+  const entryIndex = levels.findIndex((page) => page.id === project.entryPageId);
+  const entryStart = entryIndex >= 0
+    ? `<button class="gv-start" data-level="${entryIndex}">▶ 从入口关卡开始</button>` : '';
   return `<div id="studio-overlay">
 <style>
 ${GAME_OVERLAY_CSS}
 </style>
 <div class="gv-screen" id="gv-levels">
   <section class="gv-panel">
-    <p class="gv-kicker">GAME MODE · ${escapeHtml(project.framework.toUpperCase())} · ${total} LEVELS</p>
+    <p class="gv-kicker">GAME MODE · ${escapeHtml(project.framework.toUpperCase())} · ${total} LEVELS${entryIndex >= 0 ? ' · 入口 LEVEL ' + String(entryIndex + 1).padStart(2, '0') : ''}</p>
     <h1>${escapeHtml(project.name)}</h1>
-    <p class="gv-lead">选择关卡开始挑战：WASD / 方向键移动，完成每关目标即可通关。</p>
+    <p class="gv-lead">游戏从「游戏入口」关卡开始（入口在页面设计里定义）：也可任选一关挑战，WASD / 方向键移动，完成每关目标即可通关。</p>
+    ${entryStart}
     <div class="gv-grid">
-      ${levels.map(levelCard).join('\n')}
+      ${levels.map((page, index) => levelCard(page, index, index === entryIndex)).join('\n')}
     </div>
     <p class="gv-tip">编辑器预览：直接运行生成的游戏核心逻辑（collect / reach / survive）与 ${escapeHtml(project.scene.engine === 'threejs' ? 'Three.js' : 'Babylon.js')} 运行时。</p>
   </section>
@@ -111,6 +118,7 @@ ${GAME_OVERLAY_CSS}
 export function gamePreviewEntrySource(): string {
   return `// 编辑器预览入口（不参与导出）：直接运行生成的游戏运行时与核心逻辑。
 import { GOAL_LABEL, PAGES, goalText } from './content';
+import { ENTRY_LEVEL_INDEX } from './game/entry';
 import { createGame } from './game/runtime';
 import type { GameSnapshot } from './game/core';
 
@@ -135,7 +143,7 @@ function show(screen: 'levels' | 'hud' | 'result'): void {
   screens.result.hidden = screen !== 'result';
 }
 
-let active = 0;
+let active = ENTRY_LEVEL_INDEX;
 const canvas = el<HTMLCanvasElement>('render-canvas');
 
 function renderHud(snapshot: GameSnapshot): void {

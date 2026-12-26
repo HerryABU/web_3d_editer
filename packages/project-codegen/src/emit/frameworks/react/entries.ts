@@ -1,7 +1,7 @@
 const REACT_BLOCK_VIEW = `import { useEffect, useReducer } from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import type { FormulaBlock, Scene3dBlock, StateTextBlock, TextBlock } from '../content';
+import type { FormulaBlock, Scene3dBlock, ShapeBlock, StateTextBlock, TextBlock } from '../content';
 import {
   evaluateFormula, evaluateStateText, getScope, renderTemplate, setVariable, subscribeScope, usedVariables,
 } from '../dynamic';
@@ -37,6 +37,18 @@ function StateTextView({ block }: { block: StateTextBlock }) {
       <span className="blk-state-badge">{state?.label || '状态'}</span>
       <span className="blk-state-output">{result.text}</span>
       {result.errors.map((error, index) => <span key={index} className="blk-formula-error">{error}</span>)}
+    </div>
+  );
+}
+
+function ShapeView({ block }: { block: ShapeBlock }) {
+  const width = Math.max(5, Math.min(100, Number.isFinite(block.width) ? block.width : 100));
+  const height = Math.max(2, Math.min(180, Number.isFinite(block.height) ? block.height : 8));
+  return (
+    <div className={'blk-shape blk-shape-' + block.shape + ' tone-' + block.tone + ' align-' + block.align}>
+      <div className="blk-shape-piece" style={{ width: width + '%', height: height + 'px' }}>
+        {block.shape !== 'line' && block.label ? <span className="blk-shape-label">{block.label}</span> : null}
+      </div>
     </div>
   );
 }
@@ -104,6 +116,8 @@ export function BlockView({ blocks, onAction }: BlockViewProps) {
                   <p>{block.dynamic ? renderTemplate(block.text).text : block.text}</p>
                 </div>
               );
+            case 'shape':
+              return <ShapeView key={block.id} block={block} />;
             case 'bullets':
               return (
                 <ul key={block.id} className="blk-bullets">

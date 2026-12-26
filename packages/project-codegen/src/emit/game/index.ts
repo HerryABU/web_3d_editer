@@ -1,6 +1,7 @@
 import type { ViewportEngine } from '@web3d/scene-model';
 import type { ProjectFile } from '../../types.ts';
 import { gameCoreFile } from './core-file.ts';
+import { gameEntryFile } from './entry-file.ts';
 import { runtimeBabylonFile } from './runtime-babylon.ts';
 import { runtimeThreeFile } from './runtime-three.ts';
 
@@ -10,4 +11,9 @@ export function emitGameRuntime(engine: ViewportEngine): ProjectFile[] {
     { path: 'src/game/core.ts', content: gameCoreFile() },
     { path: 'src/game/runtime.ts', content: engine === 'threejs' ? runtimeThreeFile() : runtimeBabylonFile() },
   ];
+}
+
+/** 游戏入口定义文件（必须已定义入口关卡）。 */
+export function emitGameEntry(project: import('@web3d/project-model').ProjectDocument): ProjectFile[] {
+  return [{ path: 'src/game/entry.ts', content: gameEntryFile(project) }];
 }

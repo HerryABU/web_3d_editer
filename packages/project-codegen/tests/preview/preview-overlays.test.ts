@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
-import { createProject, updatePage, updateBlock, addTextBlock } from '@web3d/project-model';
+import { createProject, updatePage, updateBlock, addTextBlock, withEntryPage } from '@web3d/project-model';
 import { bundleVirtualFiles } from '@web3d/preview-runtime';
 import {
   GAME_PREVIEW_ENTRY, compileProject, gamePreviewEntrySource, renderDocumentPreviewHtml,
@@ -20,6 +20,11 @@ function tsErrors(path: string, source: string): string[] {
   return (out.diagnostics || [])
     .filter((d) => d.category === ts.DiagnosticCategory.Error)
     .map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
+}
+
+function gameProject(options: Parameters<typeof createProject>[0] = {}) {
+  const project = createProject({ mode: 'game', ...options });
+  return withEntryPage(project, project.pages.find((page) => page.kind === 'level')!.id);
 }
 
 test('project overlay renders every page with nav controls and escaped user text', () => {
@@ -62,9 +67,10 @@ test('document preview shares the escaped block renderer and keeps slide navigat
 });
 
 test('game overlay lists all preset levels with goal, timer and reward', () => {
-  const project = createProject({ mode: 'game', framework: 'react', name: 'Arena <Quest>' });
+  const project = gameProject({ mode: 'game', framework: 'react', name: 'Arena <Quest>' });
   const html = renderGamePreviewOverlayHtml(project);
-  assert.equal((html.match(/data-level="\d"/g) || []).length, 3);
+  assert.equal((html.match(/class="gv-card[^"]*" data-level="\d"/g) || []).length, 3);
+  assert.match(html, /class="gv-start" data-level="0"/);
   assert.match(html, /LEVEL 01/);
   assert.match(html, /收集能量 · 收集 6 个能量核心/);
   assert.match(html, /抵达信标 · 依次抵达 3 座信标/);
@@ -73,12 +79,14 @@ test('game overlay lists all preset levels with goal, timer and reward', () => {
   assert.match(html, /id="gv-result" hidden/);
   assert.match(html, /Arena &lt;Quest&gt;/);
   assert.match(html, /Three\.js 运行时/);
+  assert.match(html, /class="gv-start" data-level="0"/);
+  assert.match(html, /class="gv-entry">入口/);
 });
 
 test('game preview entry is valid TypeScript and matches the overlay element ids', () => {
   const source = gamePreviewEntrySource();
   assert.deepEqual(tsErrors(GAME_PREVIEW_ENTRY, source), []);
-  const overlay = renderGamePreviewOverlayHtml(createProject({ mode: 'game' }));
+  const overlay = renderGamePreviewOverlayHtml(gameProject({ mode: 'game' }));
   for (const id of ['gv-levels', 'gv-hud', 'gv-result', 'gv-badge', 'gv-title', 'gv-goal-text', 'gv-progress', 'gv-time', 'gv-meter-fill', 'gv-result-title', 'gv-result-text', 'gv-next', 'gv-retry']) {
     assert.match(overlay, new RegExp(`id="${id}"`), `overlay missing #${id}`);
     assert.match(source, new RegExp(`'${id}'`), `entry missing #${id}`);
@@ -96,10 +104,10 @@ test('game preview entry is valid TypeScript and matches the overlay element ids
 });
 
 test('generated game project + preview entry bundle into browser JS with external engine import', async () => {
-  const project = createProject({ mode: 'game', framework: 'vue', name: 'bundle-arena', engine: 'threejs' });
+  const project = gameProject({ mode: 'game', framework: 'vue', name: 'bundle-arena', engine: 'threejs' });
   const compiled = await compileProject(project, licenseTable);
   const files = compiled.files
-    .filter((file) => /^(src\/content\.ts|src\/game\/(core|runtime)\.ts)$/.test(file.path))
+    .filter((file) => /^(src\/content\.ts|src\/game\/(core|runtime|entry)\.ts)$/.test(file.path))
     .map((file) => ({ path: file.path, content: file.content }));
   const result = await bundleVirtualFiles(
     [...files, { path: GAME_PREVIEW_ENTRY, content: gamePreviewEntrySource() }],
@@ -109,13 +117,13 @@ test('generated game project + preview entry bundle into browser JS with externa
   assert.match(result.js, /from "three"/);
   assert.match(result.js, /gv-levels/);
   assert.doesNotMatch(result.js, /from ['"]\.\//);
-  assert.deepEqual(result.inputs, [GAME_PREVIEW_ENTRY, 'src/content.ts', 'src/game/runtime.ts', 'src/game/core.ts']);
+  assert.deepEqual(result.inputs, [GAME_PREVIEW_ENTRY, 'src/content.ts', 'src/game/entry.ts', 'src/game/runtime.ts', 'src/game/core.ts']);
 
   const babylon = await compileProject(
-    createProject({ mode: 'game', framework: 'react', name: 'bundle-babylon', engine: 'babylonjs' }), licenseTable,
+    gameProject({ mode: 'game', framework: 'react', name: 'bundle-babylon', engine: 'babylonjs' }), licenseTable,
   );
   const babylonFiles = babylon.files
-    .filter((file) => /^src\/(content|game\/core|game\/runtime)\.ts$/.test(file.path))
+    .filter((file) => /^src\/(content|game\/(core|runtime|entry))\.ts$/.test(file.path))
     .map((file) => ({ path: file.path, content: file.content }));
   const bundle = await bundleVirtualFiles([...babylonFiles, { path: GAME_PREVIEW_ENTRY, content: gamePreviewEntrySource() }], GAME_PREVIEW_ENTRY);
   assert.match(bundle.js, /from "@babylonjs\/core"/);

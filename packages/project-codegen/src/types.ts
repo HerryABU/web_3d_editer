@@ -27,6 +27,8 @@ export interface GeneratedProject {
   framework: UiFramework;
   engine: ViewportEngine;
   entry: string;
+  /** 游戏模式：已定义的入口关卡页面 id */
+  entryPageId?: string;
   files: ProjectFile[];
   /** 运行时依赖（许可证白名单检查对象） */
   dependencies: Record<string, string>;

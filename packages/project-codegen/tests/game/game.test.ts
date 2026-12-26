@@ -2,12 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
 import { compileScript, compileTemplate, parse } from 'vue/compiler-sfc';
-import { createProject, createModePages, type GameLevelConfig } from '@web3d/project-model';
+import { createProject, createModePages, resolveEntryPageId, withEntryPage, type GameLevelConfig } from '@web3d/project-model';
 import { compileProject, type GeneratedProject, type LicenseTable } from '../../src/index.ts';
 import licenseData from '../../../../licenses.json' with { type: 'json' };
 
 const licenseTable = licenseData as unknown as LicenseTable;
 const presetLevels: GameLevelConfig[] = createModePages('game').map((page) => page.level!);
+
+function gameProject(options: Parameters<typeof createProject>[0] = {}) {
+  const project = createProject({ mode: 'game', ...options });
+  const entry = project.pages.find((page) => page.kind === 'level')!;
+  return withEntryPage(project, entry.id);
+}
 
 interface InputLike { up: boolean; down: boolean; left: boolean; right: boolean; }
 interface SnapshotLike {
@@ -92,11 +98,11 @@ function stepToward(core: CoreLike, target: { x: number; z: number }, dt = 0.05,
 }
 
 test('game mode + React + Three.js: emits level select, GameStage and Three runtime without physics deps', async () => {
-  const project = createProject({ mode: 'game', framework: 'react', name: 'arena-quest', engine: 'threejs' });
+  const project = gameProject({ mode: 'game', framework: 'react', name: 'arena-quest', engine: 'threejs' });
   const result = await compileProject(project, licenseTable);
   const paths = result.files.map((f) => f.path);
   for (const expected of [
-    'src/game/core.ts', 'src/game/runtime.ts', 'src/game/GameStage.tsx', 'src/App.tsx', 'src/main.tsx',
+    'src/game/core.ts', 'src/game/runtime.ts', 'src/game/entry.ts', 'src/game/GameStage.tsx', 'src/App.tsx', 'src/main.tsx',
     'src/content.ts', 'src/styles.css', 'index.html', 'vite.config.ts', 'tsconfig.json', 'README.md', 'licenses.json',
   ]) {
     assert.ok(paths.includes(expected), `expected ${expected}`);
@@ -107,7 +113,9 @@ test('game mode + React + Three.js: emits level select, GameStage and Three runt
   assert.match(file(result, 'src/game/runtime.ts'), /createGame\(canvas: HTMLCanvasElement/);
   assert.match(file(result, 'src/game/runtime.ts'), /function startLevel[\s\S]*?running = true;[\s\S]*?core\.start/);
   assert.match(file(result, 'src/App.tsx'), /LEVELS/);
-  assert.match(file(result, 'src/App.tsx'), /选择关卡/);
+  assert.match(file(result, 'src/App.tsx'), /ENTRY_LEVEL_INDEX/);
+  assert.match(file(result, 'src/App.tsx'), /从入口关卡开始/);
+  assert.match(file(result, 'src/game/entry.ts'), /ENTRY_PAGE_ID/);
   assert.match(file(result, 'src/game/GameStage.tsx'), /下一关/);
   assert.match(file(result, 'src/game/GameStage.tsx'), /返回关卡选择/);
   assert.match(file(result, 'src/content.ts'), /GOAL_LABEL/);
@@ -123,7 +131,7 @@ test('game mode + React + Three.js: emits level select, GameStage and Three runt
 });
 
 test('game mode + Vue + Babylon.js: emits App.vue/GameStage.vue, Babylon runtime and SFC compiles', async () => {
-  const project = createProject({ mode: 'game', framework: 'vue', name: 'babylon-arena', engine: 'babylonjs' });
+  const project = gameProject({ mode: 'game', framework: 'vue', name: 'babylon-arena', engine: 'babylonjs' });
   const result = await compileProject(project, licenseTable);
   const paths = result.files.map((f) => f.path);
   assert.ok(paths.includes('src/App.vue'));
@@ -146,7 +154,7 @@ test('game mode + Vue + Babylon.js: emits App.vue/GameStage.vue, Babylon runtime
 });
 
 test('generated content.ts keeps the three multi-level presets with goals and configs', async () => {
-  const project = createProject({ mode: 'game', framework: 'react', name: 'levels', engine: 'threejs' });
+  const project = gameProject({ mode: 'game', framework: 'react', name: 'levels', engine: 'threejs' });
   const result = await compileProject(project, licenseTable);
   const content = file(result, 'src/content.ts');
   assert.match(content, /LEVEL 01 · 收集能量/);
@@ -158,7 +166,7 @@ test('generated content.ts keeps the three multi-level presets with goals and co
 });
 
 test('generated core simulates collect goal: collects every pickup and wins with reward', async () => {
-  const project = createProject({ mode: 'game', framework: 'react', engine: 'threejs' });
+  const project = gameProject({ mode: 'game', framework: 'react', engine: 'threejs' });
   const result = await compileProject(project, licenseTable);
   const { createGameCore } = loadCore(file(result, 'src/game/core.ts'));
   const core = createGameCore(presetLevels);
@@ -186,7 +194,7 @@ test('generated core simulates collect goal: collects every pickup and wins with
 
 test('generated core simulates reach goal: only the active beacon counts, in order', async () => {
   const { createGameCore } = loadCore((await compileProject(
-    createProject({ mode: 'game', framework: 'react', engine: 'threejs' }), licenseTable,
+    gameProject({ mode: 'game', framework: 'react', engine: 'threejs' }), licenseTable,
   )).files.find((f) => f.path === 'src/game/core.ts')!.content);
   const core = createGameCore(presetLevels);
   core.start(1);
@@ -216,7 +224,7 @@ test('generated core simulates reach goal: only the active beacon counts, in ord
 
 test('generated core simulates survive goal: survives the target duration and wins', async () => {
   const { createGameCore } = loadCore((await compileProject(
-    createProject({ mode: 'game', framework: 'react', engine: 'threejs' }), licenseTable,
+    gameProject({ mode: 'game', framework: 'react', engine: 'threejs' }), licenseTable,
   )).files.find((f) => f.path === 'src/game/core.ts')!.content);
   const core = createGameCore(presetLevels);
   core.start(2);
@@ -234,7 +242,7 @@ test('generated core simulates survive goal: survives the target duration and wi
 
 test('generated core fails on timeout and when a hazard hits the player', async () => {
   const { createGameCore } = loadCore((await compileProject(
-    createProject({ mode: 'game', framework: 'react', engine: 'threejs' }), licenseTable,
+    gameProject({ mode: 'game', framework: 'react', engine: 'threejs' }), licenseTable,
   )).files.find((f) => f.path === 'src/game/core.ts')!.content);
 
   const timed = createGameCore([{ goal: 'survive', targetCount: 20, timeLimit: 2, spawnRadius: 9, playerSpeed: 6, reward: 'x' }]);
@@ -263,7 +271,7 @@ test('generated core fails on timeout and when a hazard hits the player', async 
 
 test('generated core clamps the player inside the circular arena and is deterministic', async () => {
   const { createGameCore } = loadCore((await compileProject(
-    createProject({ mode: 'game', framework: 'react', engine: 'threejs' }), licenseTable,
+    gameProject({ mode: 'game', framework: 'react', engine: 'threejs' }), licenseTable,
   )).files.find((f) => f.path === 'src/game/core.ts')!.content);
 
   const config: GameLevelConfig = { goal: 'collect', targetCount: 2, timeLimit: 0, spawnRadius: 5, playerSpeed: 50, reward: 'x' };
@@ -282,4 +290,32 @@ test('generated core clamps the player inside the circular arena and is determin
   a.start(2);
   b.start(2);
   assert.deepEqual(a.readHazards(), b.readHazards());
+});
+
+test('game mode requires an explicitly defined entry and emits a multi-file entry module', async () => {
+  const missing = createProject({ mode: 'game', framework: 'react', engine: 'threejs' });
+  assert.equal(resolveEntryPageId(missing), null);
+  await assert.rejects(() => compileProject(missing, licenseTable), /游戏模式需要先定义入口关卡/);
+
+  const entryPage = missing.pages[1];
+  const project = withEntryPage(missing, entryPage.id);
+  const result = await compileProject(project, licenseTable);
+  assert.equal(result.entryPageId, entryPage.id);
+  assert.ok(result.files.length >= 12, 'game output is split into multiple files');
+  const entrySource = file(result, 'src/game/entry.ts');
+  assert.match(entrySource, new RegExp(`ENTRY_PAGE_ID = "${entryPage.id}"`));
+  assert.match(entrySource, /ENTRY_LEVEL_INDEX = 1/);
+  assert.match(entrySource, /export const ENTRY_PAGE = /);
+  assert.match(file(result, 'src/game/entry.ts'), /from '\.\.\/content'/);
+  assert.match(result.files.find((f) => f.path === 'README.md')!.content, /src\/game\/entry\.ts/);
+  assert.deepEqual(tsErrors('src/game/entry.ts', entrySource), []);
+
+  const vue = withEntryPage(createProject({ mode: 'game', framework: 'vue', name: 'vue-entry', engine: 'babylonjs' }), missing.pages[2].id);
+  const vueResult = await compileProject(vue, licenseTable);
+  assert.match(file(vueResult, 'src/game/entry.ts'), /ENTRY_PAGE_ID = "p_level_3"/);
+  assert.match(file(vueResult, 'src/game/entry.ts'), /ENTRY_LEVEL_INDEX = 2/);
+  assert.match(file(vueResult, 'src/App.vue'), /ENTRY_LEVEL_INDEX/);
+  assert.match(file(vueResult, 'src/App.vue'), /从入口关卡开始/);
+  assert.equal(vueResult.entryPageId, 'p_level_3');
+  assert.match(file(vueResult, 'README.md'), /src\/game\/entry\.ts/);
 });
