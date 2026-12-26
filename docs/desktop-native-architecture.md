@@ -73,7 +73,7 @@
 
 - **Node/Electron**：已就绪（Node 22.23.4、Electron 40.8.5、node-gyp 头文件缓存 22.14.0/24.13.0）。
 - **C++**：VS Community 18 MSVC 14.52 + Windows SDK 10.0.22621，`native/cpp-render` 用 `node-gyp` 编译。
-- **Rust**：`cargo` 已存在，`rustc` 组件仍在下载（约 74 MiB）；下载完成前 `scripts/native/build-native.mjs` 会检测并跳过 Rust，不阻塞其他构建。
+- **Rust**：已就绪（`cargo 1.101.0` / `rustc 1.101.0`，`stable-x86_64-pc-windows-msvc`）；`scripts/native/build-native.mjs` 通过 `homedir/.cargo/bin` 定位 `cargo`，工具链缺失时仍跳过而不阻塞其他构建。
 - 构建命令：`npm run native:build`（可加 `-- --only rust` / `-- --only cpp`），产物输出到 `packages/native-bridge/native/<platform>-<arch>/`。
 
 ## 6. 对 HTML 发布体系的影响
@@ -86,9 +86,9 @@
 
 | 项 | 位置 | 状态 |
 |---|---|---|
-| 原生桥（加载 / 校验 / 回退） | `packages/native-bridge` | 已实现，17 项单测（含 2 项真实二进制对照，Rust 未构建时跳过 1 项） |
+| 原生桥（加载 / 校验 / 回退） | `packages/native-bridge` | 已实现，17 项单测全部通过（含 C++ 与 Rust 两个真实二进制对照） |
 | C++ 渲染扩展 | `native/cpp-render`（纯 `node_api.h`，无第三方依赖） | **已实际编译**：`packages/native-bridge/native/win32-x64/cpp-render.node`，与 TS 回退逐字节一致 |
-| Rust 计算扩展 | `native/rust-core`（napi-rs） | 源码与构建脚本就绪；`rustc` 组件仍在下载，`npm run native:build` 当前对 rust 报 `skipped` |
+| Rust 计算扩展 | `native/rust-core`（napi-rs） | **已实际编译**：`packages/native-bridge/native/win32-x64/rust-core.node`（264 KB），FNV-1a 64 哈希与文本搜索逐条对拍一致 |
 | 页面渲染服务 | `packages/desktop-shell/src/main/page-render.ts` + `electron-page-render-host.ts` | 已实现，5 项单测 |
 | 构建命令 | `npm run native:build [-- --only rust|cpp]` | 工具链缺失跳过、编译失败返回 1；已处理本机 node-gyp 缓存 `x64/node.lib` 与 `Release/node.lib` 布局差异 |
 
@@ -97,8 +97,9 @@ Electron 40.8.5 实测（`file://` 桌面运行时，主进程直接调用页面
 - PDF：隐藏窗口加载临时 HTML，`printToPDF({ pageSize: 'A4', landscape: true })` 返回 6122 字节，文件头 `%PDF-`（Chromium/Skia 矢量管线）。
 - 缩略图：离屏窗口 `capturePage` 得到 400×300 BGRA 位图，经 C++ 扩展 `downsampleRgba` 重采样为 16×12（768 字节），采样值 `145,61,11,255` 对应测试页背景 `#0b3d91`；共 49 种颜色，确认不是空白帧。每次渲染后隐藏窗口关闭、临时目录清理。
 - 注意：`destroy()` 最后一个窗口会触发 Electron 默认的 `window-all-closed` 退出行为；编辑器主窗口常驻时不受影响，纯工具模式下需自行监听该事件。
+- Rust 扩展：`npm run native:build -- --only rust` 在 `rustc 1.101.0` 下编译成功，`rust-core.node` 264 KB；对照测试验证 `fnv1a64Hex`（`''`/`'a'`/`'hello'`/`'foobar'`/`'中文'`）、`searchText`（大小写敏感/不敏感、空查询、含 emoji 的列号）与 TS 回退完全一致。
 
 后续接入点：
 
-1. `rustc` 就绪后执行 `npm run native:build -- --only rust`，条件测试会自动加载 `rust-core.node` 与 TS 回退对拍。
+1. ~~`rustc` 就绪后执行 `npm run native:build -- --only rust`~~ —— 已完成，Rust 条件测试已启用并通过。
 2. 将 `renderHtmlToPdf` / `renderHtmlThumbnail` 接到 TopBar 的「导出」入口，并把 `@web3d/native-bridge` 的运行时注入桌面壳主进程（打包时指定 `nativeRoot = resources/native`，electron-builder `asarUnpack: "**/*.node"`）。
