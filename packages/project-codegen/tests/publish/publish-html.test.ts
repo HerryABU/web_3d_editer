@@ -6,7 +6,7 @@ import {
 } from '@web3d/project-model';
 import {
   HTML_LOGIC_PRESETS, PPT_SCRIPT, SCROLL_SCRIPT, MULTI_FILE_SCRIPT,
-  publishHtml, publishPageFilename, resolveHtmlPublishTier,
+  publishHtml, publishPageFilename, publishPdfSource, resolveHtmlPublishTier,
 } from '../../src/index.ts';
 
 function slideDeck(): ProjectDocument {
@@ -129,4 +129,17 @@ test('injected browser scripts parse as javascript', () => {
   assert.doesNotThrow(() => new Function(PPT_SCRIPT));
   assert.doesNotThrow(() => new Function(SCROLL_SCRIPT));
   assert.doesNotThrow(() => new Function(MULTI_FILE_SCRIPT));
+});
+
+test('pdf source flattens every page with print pagination and no scripts', () => {
+  const html = publishPdfSource(slideDeck());
+  assert.match(html, /body class="pub-export pub-preset-plain"/);
+  assert.doesNotMatch(html, /<script/);
+  assert.doesNotMatch(html, /<nav class="pub-controls"/);
+  assert.doesNotMatch(html, /data-index="\d+"[^>]*\bhidden\b/);
+  assert.equal((html.match(/<section class="pub-page"/g) || []).length, 3);
+  assert.match(html, /@media print\s*\{/);
+  assert.match(html, /break-after: page/);
+  assert.match(html, /<title>路演 &lt;2026&gt;<\/title>/);
+  assert.match(html, /季度回顾/);
 });

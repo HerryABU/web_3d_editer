@@ -166,3 +166,21 @@ export function publishHtml(project: ProjectDocument, options: HtmlPublishOption
     totalBytes: files.reduce((sum, file) => sum + utf8Bytes(file.content), 0),
   };
 }
+
+/** 打印 / PDF 源样式：每张幻灯片独立分页，去掉屏幕阴影与页面背景；仅 @media print 生效，屏幕成品不受影响。 */
+const PDF_PRINT_CSS = `@media print {
+  body.pub-export { background: #fff; }
+  .pub-stage { min-height: 0; }
+  .pub-page { min-height: 0; padding: 0 0 18px; align-items: flex-start; break-after: page; page-break-after: always; }
+  .pub-page:last-of-type { break-after: auto; page-break-after: auto; padding-bottom: 0; }
+  .pub-sheet { width: 100%; min-height: 0; padding: 28px 32px; border: 1px solid #d9e1ee; border-radius: 10px; box-shadow: none; }
+}`;
+
+/**
+ * PDF / 打印源：plain 单文件版式（全部页面平铺、不注入翻页脚本），追加 @media print 分页规则。
+ * 交给桌面壳 Chromium printToPDF 时每张 .pub-page 独立成页；不放翻页控件，避免混进 PDF。
+ */
+export function publishPdfSource(project: ProjectDocument): string {
+  const html = publishHtml(project, { format: 'single-file', preset: 'plain' }).files[0].content;
+  return html.replace('</style>', `${PDF_PRINT_CSS}\n</style>`);
+}
