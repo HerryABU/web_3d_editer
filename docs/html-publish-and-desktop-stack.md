@@ -2,13 +2,14 @@
 
 日期：2026-12-26
 状态：HTML 发布 v1 已落地；3D WebGL 舞台与编辑器导出入口为下一阶段
+说明：第 3 节的 Tauri / Go 建议已被 `docs/desktop-native-architecture.md`（Electron + Node.js + Rust + C++）取代
 
 ## 1. 背景
 
-编辑器定位是桌面软件，但**不能最终束缚在 Electron**。同一套编辑内核需要同时满足：
+编辑器定位是桌面软件，**桌面壳固定为 Electron**（见 `docs/desktop-native-architecture.md`）。同一套 TS 编辑内核保持宿主无关，面向：
 
-- Electron 桌面壳（NSIS 安装包，file:// 加载）
-- 系统 WebView 壳（Tauri 2 等）或纯浏览器访问
+- Electron 桌面壳（NSIS 安装包，file:// 加载；Node.js 主进程编排）
+- 纯浏览器访问（同一套纯 TS 内核 + WebGL/WASM）
 - 可离线运行的「HTML 成品」交付：交互式 HTML → 3D HTML → 多页 HTML（单文件或多文件）
 
 ## 2. HTML 发布体系（已实现，`packages/project-codegen/src/publish/`）
@@ -48,41 +49,10 @@
 3. 导出时把 `./vendor/three.mjs`（或 babylon）与场景 bundle 一并作为产物文件（多文件），单文件模式则内联 importmap + 脚本
 4. scene3d 块挂载到 `<canvas class="pub-scene">`，PPT / scroll 预设翻到该页时懒启动渲染循环
 
-## 3. 编辑器后端语言：Go / C++ / Rust 比较
+## 3. 编辑器后端语言（已由新 ADR 取代）
 
-> 前提：编辑器是桌面软件、且不绑定 Electron。当前仓库的代码生成 / 公式 / 场景内核全部是**纯 TypeScript 纯函数**，可在浏览器、Electron 与系统 WebView 中直接运行。问题实际是「原生壳 / 本地能力层」用什么语言，而不是重写内核。
+本节原比较了 Tauri 2、Go、Rust、C++ 并建议原生层用 Rust、Tauri 作替代壳、Go 做 sidecar。**最终决策已变更**，见 `desktop-native-architecture.md`：
 
-### 3.1 桌面壳数据（公开对比资料）
-
-| 维度 | Electron | Tauri 2（Rust） |
-|---|---|---|
-| 运行时 | 捆绑 Chromium + Node.js | 系统 WebView（WebView2 / WKWebView / WebKitGTK）+ Rust 核心 |
-| 安装包 | 约 80–150 MB | 约 2–10 MB |
-| 空闲内存 | 约 150–300 MB | 约 30–50 MB |
-| 冷启动 | 1–3 秒 | 0.3–1 秒 |
-| 兼容性 | 全平台渲染一致 | 依赖系统 WebView 版本 |
-| 生态 | 成熟（VS Code、Slack） | 成长中，Rust 学习曲线陡 |
-
-来源：OpenReplay《比较 Electron 和 Tauri 在桌面应用开发中的选择》(2025)、CSDN Tauri 2.0 vs Electron 实测文章。
-
-### 3.2 语言对比（系统层 / CLI / WASM 复用）
-
-| 维度 | Rust | Go | C++ |
-|---|---|---|---|
-| 性能（CPU 密集） | 约与 C++ 持平（差距 <5%），无 GC 停顿 | 慢于 Rust/C++（GC 开销，约 1.2–1.6×） | 最快，但依赖手写优化 |
-| 内存安全 | 编译期保证（所有权 / 借用） | GC 保证无手动释放问题 | 手动管理，易泄漏 / 悬垂 |
-| 跨平台 / WASM | 原生 + `wasm32` 一流（可复用为浏览器模块） | 原生一流；WASM 产物偏大（GC/runtime） | 原生依赖工具链（CMake/vcpkg），WASM 生态弱 |
-| 桌面 WebView 壳 | Tauri 2 官方后端 | Wails | 需自行嵌 WebView2 / Qt |
-| 与 TS 前端协作 | napi-rs / wasm-bindgen / CLI 子进程 | 单二进制 sidecar、CLI 最简单 | 绑定层成本高 |
-| 生态与招聘 | 增长快，系统/CLI/安全强 | 云原生/CLI/并发强，语法最简单 | 音视频/游戏/已有 SDK 绑定最强 |
-| 适合角色 | 统一原生层 + 可编译 WASM 的共享内核 | 独立 sidecar / CLI / 本地服务 | 只做性能热点或复用现成 C/C++ 库 |
-
-来源：progerlib 2025 基准（Rust/C++/Go 在 JSON、SHA-256、HTTP 场景）、CSDN《Linux 上使用 Rust、Golang 和 C 进行应用开发比较》。
-
-### 3.3 结论
-
-1. **不重写编辑器内核**：codegen / formula 仍为纯 TS，桌面壳只是宿主之一，保证「不绑定 Electron」。
-2. **原生层首选 Rust**：同一份代码可编译为 Tauri 2 后端、napi-rs 原生模块（Electron 侧）与 wasm32（浏览器侧），满足「桌面软件 + 不绑 Electron」且后续想换 Tauri 壳无需重写。
-3. **Go 作为 CLI / sidecar 的可选实现**：若未来需要独立本地服务（导出任务队列、批量项目构建），Go 单二进制最简单，但不要让它承担 UI 壳。
-4. **C++ 仅用于性能热点或绑定既有 C/C++ 库**，不作为业务层语言。
-5. 现有 Electron 壳保留为当前交付形态（安装包已可用）；Tauri 2 壳作为下一阶段可插拔替代——两者共享同一 `publishHtml` / `compileProject` 产物协议。
+- 桌面壳固定 Electron（Node.js 系），不采用 Tauri（WebView 兼容性不可控）。
+- 原生层采用 **Rust + C++** 组合：Rust 做计算/IO 扩展，C++ 做渲染热路径与原生库绑定；页面渲染介入走 Electron 内嵌的 Chromium/Skia（离屏 `printToPDF` / `capturePage`）。
+- **不采用 Go**。

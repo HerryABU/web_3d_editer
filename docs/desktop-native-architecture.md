@@ -1,0 +1,83 @@
+# 桌面原生架构决策：Electron（Node.js）+ Rust + C++
+
+日期：2026-12-26
+状态：**已定稿**（取代 `html-publish-and-desktop-stack.md` 第 3 节的 Tauri/Go 建议）
+
+## 1. 最终结论
+
+| 层 | 技术 | 结论 |
+|---|---|---|
+| 桌面壳 + Node.js 系 | **Electron**（主进程 Node.js、渲染进程 Chromium） | **固定**。改为「原生壳」的 Tauri 方案移除：系统 WebView 版本差异对大型编辑器不可控，兼容性无法保证 |
+| 编辑内核 | TypeScript 纯函数（formula / project-model / codegen / scene） | 不动，跨宿主复用 |
+| 原生计算与 I/O | **Rust**（`native/rust-core`，napi-rs → Node-API `.node`） | 新增。搜索、哈希、打包压缩、资源管线、watcher 等 CPU/IO 热点 |
+| 原生渲染与像素 | **C++**（`native/cpp-render`，Node-API `.node`） | 新增。缩略图重采样、像素/图像后处理、对接既有 C/C++ 库（物理、模型导入、纹理解码） |
+| 页面渲染介入 | **Chromium 自带 C++ 合成器 + Skia**（Electron 内建） | 通过离屏 BrowserWindow 的 `printToPDF` / `capturePage` / OSR 驱动，不在 JS 里重造 HTML 渲染器 |
+| Go | — | **移除**。不再作为 CLI / sidecar 选项 |
+
+一句话：**Electron 负责壳与 Node.js 编排，Rust 负责原生计算/IO，C++ 负责渲染热路径与第三方原生库，页面渲染介入交给 Electron 内嵌的 Chromium/Skia。**
+
+## 2. 为什么不是「全 Node」或「换壳」
+
+- **不换 Tauri**：编辑器依赖 Chromium 的 DOM/CSS 行为、WebGL 一致性、`printToPDF`（Skia 矢量 PDF）、`webContents` 离屏渲染与 IPC 模型。WebView2 / WKWebView / WebKitGTK 版本碎片化会让「页面设计所见即所得」和 3D 渲染结果不可复现。
+- **不把 Node 层换成 Go/Rust**：主进程的窗口、菜单、协议、文件对话框、IPC、`utilityProcess`、`printToPDF` 全部绑定 Electron 的 Node.js 运行时；换语言等于重写壳，且 N-API 生态（esbuild、node-gyp、napi-rs）本身就是 Node.js 系。
+- **Go 不要**：既有 Rust 统一原生层，再引 Go 会多一套 GC 运行时、多一份二进制产物和许可证审查，收益仅是 CLI 更简单。
+
+## 3. 分层与进程边界
+
+```
+┌──────────────────────────── Electron 渲染进程（sandbox，无 Node） ────────────────────────────┐
+│  React/TS 编辑器 UI · 页面设计(DOM/CSS) · 3D 舞台(WebGL: three/babylon/playcanvas)             │
+│  WASM: esbuild-wasm / rapier / KaTeX        ← 不允许直接 load .node（含 Web Worker）            │
+└───────────────────────────────────────┬────────────────────────────────────────────────────┘
+                                        │ preload contextBridge（白名单 IPC）
+┌───────────────────────────────────────▼──── Electron 主进程（Node.js / TS） ───────────────────┐
+│ 窗口/菜单/协议 · 项目读写 · publishHtml 编排 · 离屏渲染控制 · 原生桥 @web3d/native-bridge      │
+│   ├─ Rust: native/rust-core  → rust-core.node（搜索/哈希/打包/资源）                            │
+│   ├─ C++ : native/cpp-render → cpp-render.node（像素重采样/图像后处理/原生库绑定）              │
+│   └─ 回退: 纯 TS 实现（任何原生二进制缺失时编辑器仍可运行）                                     │
+└───────────────┬─────────────────────────────────────────────┬─────────────────────────────────┘
+                │ utilityProcess（重任务，可崩可重启）           │ Chromium 原生渲染（C++/Skia）
+                ▼                                             ▼
+         Rust/C++ 原生扩展工作线程                    隐藏/离屏 BrowserWindow
+         (N-API async work / 线程安全函数)              printToPDF（矢量）· capturePage（像素）· OSR
+```
+
+硬性规则：
+
+1. **只用 Node-API（N-API）**：Rust 用 napi-rs，C++ 用 `node_api.h`（或 node-addon-api）。禁止 V8 API / NAN —— N-API 有跨 Node/Electron 版本的 ABI 稳定性，升级 Electron 不需要重编原生模块。
+2. **`.node` 只在主进程或 `utilityProcess` 加载**：Electron 文档明确 `process.dlopen` 非线程安全，禁止在渲染进程和 Web Worker 中加载；渲染进程只能走 preload 暴露的 IPC。
+3. **原生调用不阻塞事件循环**：耗时函数一律 async（napi-rs `AsyncTask` / N-API async work），主进程只做编排。
+4. **每个原生能力必须有 TS 回退**：`@web3d/native-bridge` 统一加载 `.node`、校验导出形状；缺失或版本不匹配时透明回退并在 `describe()` 里标出 `loaded: false`。
+5. **打包**：预编译二进制按 `win32-x64` / `darwin-arm64` 等目录随应用分发，electron-builder 对 `**/*.node` 使用 `asarUnpack`，运行时从 `app.asar.unpacked` 加载。
+6. **许可证合规**：Rust crate 与 C/C++ 库同样受 `licenses.json` 白名单约束（MIT / Apache-2.0 / BSD / zlib / ISC），GPL/LGPL/MPL 不得进入。
+
+## 4. 职责划分
+
+| 能力 | 归属 | 说明 |
+|---|---|---|
+| 项目模型、公式、代码生成、发布 HTML | TS 纯函数 | 与宿主无关，可单测 |
+| 项目文件读写、对话框、菜单、窗口、自动更新 | Electron 主进程 TS | Node.js 系，固定 |
+| 全文搜索、内容哈希、确定性打包（zip）、批量资源拷贝 | **Rust** `rust-core` | CPU/IO 密集，std 优先，避免重复造大 crate |
+| 缩略图/截图重采样、像素级后处理、图像编解码 | **C++** `cpp-render` | 直接处理 `NativeImage` 位图，零拷贝缓冲 |
+| 物理/模型导入/纹理解码等既有 C/C++ 库 | **C++** `cpp-render` | 通过 Node-API 封装，一个库一个子模块 |
+| HTML→PDF / 页面截图 / 页面离屏渲染 | **Chromium/Skia（Electron 内建）** | 主进程创建隐藏或 offscreen 窗口，`printToPDF` / `capturePage` |
+| 3D 画面 | 渲染进程 WebGL + WASM | 真 WebGL 导出复用 `compileScene` + `bundleVirtualFiles` |
+
+### 页面介入渲染的三条链路
+
+1. **编辑态**：页面设计视图 = DOM/CSS 排版（与导出 HTML 同构），3D 演示块 = 页面内 WebGL 舞台；曝光在 Chromium 合成器 / GPU 进程，不在 JS 里做布局渲染。
+2. **导出/预览态**：主进程新建隐藏窗口加载 `publishHtml` 产物（单文件或本地临时目录），`webContents.printToPDF({ printBackground: true, preferCSSPageSize: true })` 得到 **Skia 矢量 PDF**（文字可选、可检索），`capturePage()` 得到位图截图；截图交给 C++ 层做目标尺寸重采样 → 缩略图 / 封面。
+3. **重任务**：批量导出多页/多项目放进 `utilityProcess`，内部调用 Rust 打包与哈希，避免阻塞主窗口事件循环。
+
+## 5. 构建链与当前状态
+
+- **Node/Electron**：已就绪（Node 22.23.4、Electron 40.8.5、node-gyp 头文件缓存 22.14.0/24.13.0）。
+- **C++**：VS Community 18 MSVC 14.52 + Windows SDK 10.0.22621，`native/cpp-render` 用 `node-gyp` 编译。
+- **Rust**：`cargo` 已存在，`rustc` 组件仍在下载（约 74 MiB）；下载完成前 `scripts/native/build-native.mjs` 会检测并跳过 Rust，不阻塞其他构建。
+- 构建命令：`npm run native:build`（可加 `-- --only rust` / `-- --only cpp`），产物输出到 `packages/native-bridge/native/<platform>-<arch>/`。
+
+## 6. 对 HTML 发布体系的影响
+
+- 发布产物（交互式 HTML / 3D HTML / 多页单文件或多文件）仍由 `publishHtml` 纯 TS 生成，**不依赖任何原生层**。
+- 原生层只增强交付：Rust 做产物打包与校验哈希，C++ 做缩略图，Chromium/Skia 做 PDF 与预览图。
+- 二阶段「3D HTML 真 WebGL」仍在渲染进程完成，Rust 可选编 wasm32 复用同一份计算代码，但不是前置条件。
