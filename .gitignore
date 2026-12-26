@@ -44,3 +44,6 @@ native/.cache/
 
 # Native build outputs (npm run native:build)
 packages/native-bridge/native/
+
+# Rust build cache (target/); Cargo.lock is tracked for reproducible addon builds
+native/rust-core/target/
