@@ -3,13 +3,13 @@ import { buildStyles } from '../emit/common/styles.ts';
 import { escapeHtml } from '../emit/common/text.ts';
 import { renderBlocksHtml } from './block-html.ts';
 
-function renderSlide(page: PageDocument, index: number, total: number): string {
+function renderSlide(page: PageDocument, index: number, total: number, scope: Record<string, number | undefined>): string {
   const counter = `${String(index + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
   return `<article class="slide-sheet" data-page-id="${escapeHtml(page.id)}" data-index="${index}"${index === 0 ? '' : ' hidden'}>
   <p class="eyebrow">SLIDE ${String(index + 1).padStart(2, '0')}</p>
   <h1>${escapeHtml(page.title)}</h1>
   ${page.subtitle ? `<p class="subtitle">${escapeHtml(page.subtitle)}</p>` : ''}
-  <div class="blocks">${renderBlocksHtml(page.blocks)}</div>
+  <div class="blocks">${renderBlocksHtml(page.blocks, scope)}</div>
   <p class="eyebrow" data-role="counter" style="margin-top:auto;padding-top:16px;color:#94a3b8">${counter}</p>
 </article>`;
 }
@@ -52,7 +52,8 @@ const PREVIEW_SCRIPT = `
  * 用于编辑器内 Play 直接查看幻灯片效果；所有用户文本均已 HTML 转义。
  */
 export function renderDocumentPreviewHtml(project: ProjectDocument): string {
-  const slides = project.pages.map((page, index) => renderSlide(page, index, project.pages.length)).join('\n');
+  const scope = project.variables || {};
+  const slides = project.pages.map((page, index) => renderSlide(page, index, project.pages.length, scope)).join('\n');
   const dots = project.pages.map((page, index) => `<i class="${index === 0 ? 'active' : ''}"></i>`).join('');
   const counter = `01 / ${String(project.pages.length).padStart(2, '0')}`;
   return `<!doctype html>

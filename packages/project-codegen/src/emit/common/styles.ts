@@ -1,4 +1,5 @@
 import type { ProjectMode } from '@web3d/project-model';
+import { DYNAMIC_BLOCK_LIGHT_CSS, dynamicBlockCss } from './block-styles.ts';
 
 const BASE_CSS = `* { box-sizing: border-box; }
 :root {
@@ -31,6 +32,7 @@ button { font: inherit; }
 .blk-stat strong { font-size: 22px; line-height: 1.2; }
 .blk-button { flex: 0 0 auto; cursor: pointer; border: none; border-radius: 999px; padding: 10px 22px; font-weight: 600; background: var(--accent); color: #fff; transition: transform 0.15s ease, filter 0.15s ease; }
 .blk-button:hover { filter: brightness(1.1); transform: translateY(-1px); }
+${dynamicBlockCss()}
 `;
 
 const PROJECT_CSS = `#render-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
@@ -101,6 +103,7 @@ body { background: var(--slide-bg); color: var(--ink); }
 .doc-section .subtitle { margin: 0 0 18px; color: var(--ink-soft); font-size: 15px; }
 .doc-section .eyebrow { color: #2563eb; }
 /* 浅色主题下的文本块 */
+${DYNAMIC_BLOCK_LIGHT_CSS}
 body .blk-heading { color: var(--ink); }
 body .blk-paragraph, body .blk-bullets { color: #2c3a52; }
 body .blk-bullets li::marker { color: #2563eb; }

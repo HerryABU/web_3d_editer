@@ -1,13 +1,39 @@
+import katex from 'katex';
+import { analyzeFormula, evaluateNamedStateText, renderTemplate } from '@web3d/formula-core';
 import type { TextBlock } from '@web3d/project-model';
 import { escapeHtml } from '../emit/common/text.ts';
 
+export type PreviewScope = Record<string, number | undefined>;
+
+function renderMath(latex: string): string {
+  if (!latex) return '';
+  try {
+    // 静态预览用原生 MathML 输出：不依赖外部 CSS / 字体，在 Chromium 中可直接排版
+    return katex.renderToString(latex, { output: 'mathml', throwOnError: false, strict: false });
+  } catch {
+    return escapeHtml(latex);
+  }
+}
+
+function renderCubeMarkup(): string {
+  return '<div class="blk-scene3d-stage"><div class="blk-cube">'
+    + '<span class="cube-face front"></span><span class="cube-face back"></span>'
+    + '<span class="cube-face left"></span><span class="cube-face right"></span>'
+    + '<span class="cube-face top"></span><span class="cube-face bottom"></span>'
+    + '</div></div>';
+}
+
 /** 把单个文本块渲染为静态预览 HTML（所有用户文本均转义，供文档/页面/游戏预览共用）。 */
-export function renderBlockHtml(block: TextBlock): string {
+export function renderBlockHtml(block: TextBlock, scope: PreviewScope = {}): string {
   switch (block.type) {
     case 'heading':
       return `<h2 class="blk-heading level-${block.level}">${escapeHtml(block.text)}</h2>`;
     case 'paragraph':
       return `<p class="blk-paragraph">${escapeHtml(block.text)}</p>`;
+    case 'textbox': {
+      const body = block.dynamic ? renderTemplate(block.text, scope).text : block.text;
+      return `<div class="blk-textbox">${block.title ? `<strong>${escapeHtml(block.title)}</strong>` : ''}<p>${escapeHtml(body)}</p></div>`;
+    }
     case 'bullets':
       return `<ul class="blk-bullets">${block.items.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`;
     case 'callout':
@@ -16,17 +42,33 @@ export function renderBlockHtml(block: TextBlock): string {
       return `<div class="blk-stat"><span>${escapeHtml(block.label)}</span><strong>${escapeHtml(block.value)}</strong></div>`;
     case 'button':
       return `<button class="blk-button" data-action="${block.action}" data-target="${escapeHtml(block.targetPageId || '')}">${escapeHtml(block.label)}</button>`;
-    case 'textbox':
-      return `<div class="blk-textbox">${block.title ? `<strong>${escapeHtml(block.title)}</strong>` : ''}<p>${escapeHtml(block.text)}</p></div>`;
-    case 'formula':
-      return `<div class="blk-formula">${escapeHtml(block.source)}</div>`;
-    case 'stateText':
-      return `<div class="blk-state-text">${escapeHtml(block.states[0]?.text || '')}</div>`;
-    case 'scene3d':
-      return `<div class="blk-scene3d">${escapeHtml(block.title)}</div>`;
+    case 'formula': {
+      const analysis = analyzeFormula(block.source, scope, block.precision);
+      const caption = block.caption ? `<span class="blk-formula-caption">${escapeHtml(block.caption)}</span>` : '';
+      const math = analysis.latex ? `<span class="blk-formula-math">${renderMath(analysis.latex)}</span>` : '';
+      const value = block.showValue && analysis.display !== undefined
+        ? `<span class="blk-formula-value">= ${escapeHtml(analysis.display)}</span>` : '';
+      const errorText = analysis.syntaxError
+        ? `公式语法错误：${analysis.syntaxError}`
+        : block.showValue && analysis.valueError ? analysis.valueError : '';
+      const error = errorText ? `<span class="blk-formula-error">${escapeHtml(errorText)}</span>` : '';
+      return `<div class="blk-formula">${caption}${math}${value}${error}</div>`;
+    }
+    case 'stateText': {
+      const result = evaluateNamedStateText(block.states, scope, 4);
+      const errors = result.errors.map((item) => `<span class="blk-formula-error">${escapeHtml(item)}</span>`).join('');
+      return `<div class="blk-state-text"><span class="blk-state-badge">${escapeHtml(result.label || '状态')}</span>`
+        + `<span class="blk-state-output">${escapeHtml(result.text)}</span>${errors}</div>`;
+    }
+    case 'scene3d': {
+      const height = Math.max(160, Math.min(560, Number.isFinite(block.height) ? block.height : 280));
+      return `<div class="blk-scene3d" style="height:${height}px">${renderCubeMarkup()}`
+        + `<div class="blk-scene3d-meta"><strong>${escapeHtml(block.title || '3D 演示')}</strong>`
+        + `<span>${escapeHtml(block.caption)}</span></div></div>`;
+    }
   }
 }
 
-export function renderBlocksHtml(blocks: TextBlock[]): string {
-  return blocks.map(renderBlockHtml).join('');
+export function renderBlocksHtml(blocks: TextBlock[], scope: PreviewScope = {}): string {
+  return blocks.map((block) => renderBlockHtml(block, scope)).join('');
 }

@@ -1,5 +1,6 @@
 import type { PageDocument, ProjectDocument } from '@web3d/project-model';
 import { escapeHtml } from '../emit/common/text.ts';
+import { dynamicBlockCss } from '../emit/common/block-styles.ts';
 import { renderBlocksHtml } from './block-html.ts';
 
 const BLOCK_CSS = `#studio-overlay .so-blocks { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-start; width: 100%; margin-top: 14px; }
@@ -27,6 +28,7 @@ const PROJECT_CSS = `#studio-overlay { position: fixed; inset: 0; z-index: 2; po
 #studio-overlay .so-tabs button { border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.04); color: #c7d4ee; border-radius: 999px; padding: 5px 13px; cursor: pointer; font: inherit; }
 #studio-overlay .so-tabs button.active { background: #2f6fe4; border-color: #2f6fe4; color: #fff; }
 #studio-overlay .so-stage { flex: 1; display: flex; align-items: center; justify-content: center; padding: 30px 22px; min-height: 0; overflow: auto; }
+${dynamicBlockCss('#studio-overlay')}
 #studio-overlay .so-page { width: min(760px, 100%); padding: 30px 34px; border-radius: 20px; background: rgba(13, 18, 34, 0.82); border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45); backdrop-filter: blur(12px); }
 #studio-overlay .so-eyebrow { margin: 0 0 8px; font-size: 11px; letter-spacing: 0.18em; color: #7aa2f7; }
 #studio-overlay .so-page h1 { margin: 0 0 6px; font-size: 32px; line-height: 1.2; }
@@ -105,6 +107,7 @@ const DEMO_SCRIPT = `<script>
 </script>`;
 
 function renderProjectOverlay(project: ProjectDocument): string {
+  const scope = project.variables || {};
   const total = project.pages.length;
   const tabs = project.pages.map((page, index) => (
     `<button data-page="${index}" class="${index === 0 ? 'active' : ''}">${escapeHtml(page.title)}</button>`
@@ -114,7 +117,7 @@ function renderProjectOverlay(project: ProjectDocument): string {
   <p class="so-eyebrow">${String(index + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}</p>
   <h1>${escapeHtml(page.title)}</h1>
   ${page.subtitle ? `<p class="so-subtitle">${escapeHtml(page.subtitle)}</p>` : ''}
-  ${page.blocks.length ? `<div class="so-blocks">${renderBlocksHtml(page.blocks)}</div>` : ''}
+  ${page.blocks.length ? `<div class="so-blocks">${renderBlocksHtml(page.blocks, scope)}</div>` : ''}
 </article>`
   )).join('\n');
   const caption = escapeHtml(project.pages[0]?.title || '');
@@ -142,6 +145,7 @@ ${PAGER_SCRIPT}
 }
 
 function renderDemoOverlay(project: ProjectDocument): string {
+  const scope = project.variables || {};
   const page = project.pages[0];
   if (!page) return '<div id="studio-overlay"></div>';
   return `<div id="studio-overlay">
@@ -153,7 +157,7 @@ ${DEMO_CSS}
   <p class="so-brand">${escapeHtml(project.name)}</p>
   <h1>${escapeHtml(page.title)}</h1>
   ${page.subtitle ? `<p class="so-subtitle">${escapeHtml(page.subtitle)}</p>` : ''}
-  ${page.blocks.length ? `<div class="so-blocks">${renderBlocksHtml(page.blocks)}</div>` : ''}
+  ${page.blocks.length ? `<div class="so-blocks">${renderBlocksHtml(page.blocks, scope)}</div>` : ''}
   <p class="so-hint" data-role="hint"></p>
 </section>
 <div class="so-corner">3D DEMO · ${escapeHtml(project.framework.toUpperCase())}</div>
