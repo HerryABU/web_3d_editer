@@ -68,7 +68,7 @@ test('ggbApplet 运行时：变量读写、点击脚本与 ggbOnInit 在沙箱�
   win.web3dGgb.runClick('btn');
   assert.equal(win.ggbApplet.getValue('a'), 8, '点击脚本应让 a 自增');
   win.ggbApplet.setCoords('P', 1, 2, 3);
-  assert.deepEqual(win.ggbApplet.getCoords('P'), [1, 2, 3]);
+  assert.equal(JSON.stringify(win.ggbApplet.getCoords('P')), '[1,2,3]');
 });
 
 test('ggbApplet 运行时：脚本抛错只记录到 errors，不中断其它脚本', () => {

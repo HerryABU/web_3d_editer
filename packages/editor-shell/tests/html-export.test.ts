@@ -48,7 +48,7 @@ test('auto tier and preset follow page count and scene3d blocks', () => {
   assert.match(multi.html ?? '', /pub-preset-ppt/);
   assert.match(multi.html ?? '', /data-pub-next/);
   assert.equal(HTML_TIER_LABELS.multipage, '多页 HTML');
-  assert.deepEqual(DEFAULT_HTML_EXPORT_CHOICE, { format: 'single-file', preset: 'auto', transition: 'slide' });
+  assert.deepEqual(DEFAULT_HTML_EXPORT_CHOICE, { format: 'single-file', preset: 'auto', transition: 'slide', includeGgbScripts: true });
 });
 
 test('ppt transition choice flows into the exported single-file deck', () => {
