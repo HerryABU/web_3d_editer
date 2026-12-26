@@ -48,7 +48,7 @@
 2. **`.node` 只在主进程或 `utilityProcess` 加载**：Electron 文档明确 `process.dlopen` 非线程安全，禁止在渲染进程和 Web Worker 中加载；渲染进程只能走 preload 暴露的 IPC。
 3. **原生调用不阻塞事件循环**：耗时函数一律 async（napi-rs `AsyncTask` / N-API async work），主进程只做编排。
 4. **每个原生能力必须有 TS 回退**：`@web3d/native-bridge` 统一加载 `.node`、校验导出形状；缺失或版本不匹配时透明回退并在 `describe()` 里标出 `loaded: false`。
-5. **打包**：预编译二进制按 `win32-x64` / `darwin-arm64` 等目录随应用分发，electron-builder 对 `**/*.node` 使用 `asarUnpack`，运行时从 `app.asar.unpacked` 加载。
+5. **打包**：预编译二进制按 `win32-x64` / `darwin-arm64` 等目录随应用分发；当前实现由 electron-builder `extraResources` 把 `packages/native-bridge/native` 复制到 `resources/native`（`.node` 不进入 asar），主进程按 `WEB3D_NATIVE_ROOT` > 打包 `resources/native` > 开发 `packages/native-bridge/native` 解析后加载（`resolveDesktopPaths().nativeRoot`）。
 6. **许可证合规**：Rust crate 与 C/C++ 库同样受 `licenses.json` 白名单约束（MIT / Apache-2.0 / BSD / zlib / ISC），GPL/LGPL/MPL 不得进入。
 
 ## 4. 职责划分
@@ -91,6 +91,10 @@
 | Rust 计算扩展 | `native/rust-core`（napi-rs） | **已实际编译**：`packages/native-bridge/native/win32-x64/rust-core.node`（264 KB），FNV-1a 64 哈希与文本搜索逐条对拍一致 |
 | 页面渲染服务 | `packages/desktop-shell/src/main/page-render.ts` + `electron-page-render-host.ts` | 已实现，5 项单测 |
 | 构建命令 | `npm run native:build [-- --only rust|cpp]` | 工具链缺失跳过、编译失败返回 1；已处理本机 node-gyp 缓存 `x64/node.lib` 与 `Release/node.lib` 布局差异 |
+| 原生运行时注入主进程 | `desktop-shell/src/main/main.ts` + `paths.ts` + `electron-builder.yml` | `whenReady` 里 `createNativeRuntime({ loader: { nativeRoot: paths.nativeRoot } })` 并输出 `native layers: rust-core=0.1.0, cpp-render=0.1.0`；打包配置 `extraResources` 追加 `../native-bridge/native → native`；主进程改相对路径导入 `native-bridge/src`（esbuild 直接打包） |
+| 桌面 IPC 扩展 | `desktop-shell/src/main/{ipc,vendor-assets,preload}.ts` | 白名单 IPC：`renderThumbnail`（选项收敛 320–1920 / 200–1200 / 40–480 / 24–300，默认 800×500→160×100，位图长度校验）、`nativeInfo`、`vendorAsset`（仅 `three.mjs` / `babylon.mjs` / `rapier.mjs` / `havok.mjs` / `havok.wasm`，且必须在 `editorDistDir/vendor` 之下） |
+| 页面列表缩略图 UI | `editor-shell/src/app/page-thumbnail.ts` + `layout/pages/PageThumbnail.tsx` + `layout/desktop/DesktopBadge.tsx` | 桌面壳有 `renderThumbnail` 才启用（浏览器回退序号 + 图标）；320ms 防抖、LRU 120 条缓存（键含索引 / 项目名 / 变量 / 标题 / 副标题 / 块）、BGRA→RGBA→PNG data URL；顶栏徽标增加原生层状态圆点（`data-native-loaded/total`，全加载 `.is-ok`，否则 `.is-fallback`） |
+| 3D HTML 真 WebGL 舞台 | `project-codegen/src/publish/scene-stage.ts` + `publish-html.ts` + `block-html.ts`；编辑器 `html-export.ts` + `vendor-assets.ts` | 单文件内联 vendor（`data-pub-vendor`）+ iframe `srcdoc` 舞台，多文件共享 `assets/scene.js` + `vendor/*.mjs`；详见 `html-publish-and-desktop-stack.md` 第 2 节 |
 
 Electron 40.8.5 实测（`file://` 桌面运行时，主进程直接调用页面渲染服务）：
 
@@ -107,4 +111,18 @@ Electron 40.8.5 实测（`file://` 桌面运行时，主进程直接调用页面
    - 桌面壳新增白名单 IPC `web3d:desktop:render-pdf`（preload `renderPdf(html, options)` → 主进程 `renderHtmlToPdf(html, createElectronPageRenderHost(), options)`），选项在 handler 内白名单过滤。
    - PDF 源由 `publishPdfSource(project)` 生成：plain 平铺单文件 + `@media print` 每张 `.pub-page` 独立分页、无翻页脚本/控件。
    - Electron 40.8.5 端到端实测（file:// 加载 `editor-shell/dist` + 真实 preload）：`导出 HTML` 单文件 16,771 B（plain、0 script、1 页）、多文件 ZIP 18,186 B（PK 头，含 `smoke-deck/index.html` 与 `smoke-deck/assets/publish.js`，选多文件时预设禁用）、`导出 PDF` 24,527 B（`%PDF-` 头）；日志输出「已导出 HTML 成品 / 已导出 PDF」。
-3. 待办：把 `@web3d/native-bridge` 的运行时（`nativeRoot = resources/native` + electron-builder `asarUnpack: "**/*.node"`）注入打包后的主进程；缩略图 UI 与 3D HTML 的真 WebGL 舞台仍在后续阶段。
+3. ~~把 `@web3d/native-bridge` 的运行时注入打包后的主进程；缩略图 UI 与 3D HTML 的真 WebGL 舞台~~ —— 已完成（2026-12-26 第三轮，见下）。
+
+### 第三轮实测（2026-12-26，Electron 40.8.5 编辑器端到端）
+
+环境：`file://` 加载真实 `packages/editor-shell/dist/index.html` + 真实 `dist/preload.cjs` + 真实 `registerDesktopIpc`（`createNativeRuntime` / `renderHtmlThumbnail` / `renderHtmlToPdf` / `readVendorAsset`）；由脚本驱动界面点击，下载经 `session.on('will-download')` 落盘校验。
+
+- **原生层**：日志 `native layers` 两层均 `loaded: true, version: 0.1.0`；顶栏徽标 `桌面壳 · Electron 40.8.5`，`data-native-loaded="2"` / `data-native-total="2"`，圆点 class `desktop-native-dot is-ok`，title `运行在 Electron 桌面壳中 · win32 · 原生 2/2：rust-core ✓ 0.1.0；cpp-render ✓ 0.1.0`。
+- **缩略图**：页面列表渲染 `<img class="page-thumb">`，160×100 PNG data URL（空白页 1,926 字符）；点击功能区「3D 演示 → 插入 3D 演示」后页面 1 块 `scene3d`，320ms 防抖后缩略图自动刷新（12,702 字符，`changed=true`），证明离屏 `capturePage` → C++ `downsampleRgba` → 缓存键随内容失效的整条链路在编辑器内生效。
+- **导出单文件 HTML**：`web3d-project.html` **5,189,213 字节（5,067.6 KB）**；包含 `blk-scene3d-live`、`data-scene-stage`、`data-pub-scene`、`data-pub-vendor="three.mjs"`、`data-pub-vendor="rapier.mjs"`、`IntersectionObserver` 舞台脚本，且不引用外部 `assets/scene.js`；控制台日志「已导出 HTML 成品 web3d-project.html（3D HTML · 真实 WebGL 舞台 · 单文件 · 1 页 · 5067.6 KB · 预设 静态长页）」；面板自动判定层级 `3D HTML`（`data-export-tier="three"`）。
+- **导出多文件 HTML**：格式切到 `multi-file` 后预设选择器自动禁用；`web3d-project-html.zip` **5,168,325 字节**，含 `index.html`、`assets/scene.js`、`vendor/three.mjs`、`vendor/rapier.mjs`。
+- **导出 PDF**：`web3d-project.pdf` **760,185 字节**，文件头 `%PDF-`。
+- 上一轮直接调 `publishHtml` 的产物在 Electron 中的真实渲染复测：iframe `srcdoc` 已挂载，`canvas` 846×418，`WebGL 2.0 (OpenGL ES 3.0 Chromium)`，`glError=0`，`data-engine="three.js r188"`，截图采样 197 种颜色（非空白）。
+- **NSIS 安装包**：`Web3D-Studio-Setup-0.1.0.exe` **161,702,744 字节（154.2 MB）**，sha256 `9bd15eac840325fd8856e1c43aa545a9bc932ea4606557af8180297861146742`；`win-unpacked/resources` 含 `editor/`（`index.html` + `assets/` + `vendor/` 7 个文件：`three.mjs`、`rapier.mjs`、`babylon.mjs`、`havok.mjs`、`havok.wasm`、`playcanvas.mjs`、`esbuild.wasm`）与 `native/win32-x64/{rust-core.node 264,704 B, cpp-render.node 750,592 B}`；打包后 `Web3D Studio.exe` 在 `WEB3D_DESKTOP_SMOKE=1` 下启动并以退出码 0 结束（探针通过）。安装包无代码签名证书，SmartScreen 会提示未知发布者。
+- **环境注意**：本轮重建安装包时，WorkBuddy 宿主进程持有旧 `release/win-unpacked/resources/{app,default_app}.asar` 的文件句柄，electron-builder 清空旧 `win-unpacked` 时被宿主 safe-delete 拦截而失败；改用 `electron-builder ... -c.directories.output=release-next` 输出到新目录并把安装包移回 `release/`。`release/win-unpacked` 因此暂为旧的部分目录（`release/` 已被 gitignore），重启 WorkBuddy 释放句柄后重新运行 `npm run desktop:package` 即可刷新。
+- 质量门：`tsc --noEmit` 0；`npm test` 255/255 通过；`check:licenses` / `check:dependencies` 通过；`editor-shell` 与 `desktop-shell` 构建成功。
