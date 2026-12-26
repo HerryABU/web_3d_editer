@@ -117,3 +117,7 @@
 ## 6. Office 选项卡、AI 生成与内嵌 Node.js + Vite 运行时
 
 主页收敛为标题栏 + 9 个选项卡 + 缩略图条 + 空白 16:9 画布；全部 JS 功能集中到选项卡，蓝图与 AI 生成按需抽屉打开。AI 生成将「用户提示词 / 系统提示词 / 系统功能文档」三部分整体转发，并可调用桌面壳内嵌 Node.js + Vite 运行时编译生成的 React / Vue 项目。详见 `docs/office-ribbon-and-ai.md`。
+
+## 7. 原始源码 / Vite 编译产物双视图与 PPT 式控件
+
+用户编辑的纯原始代码保存在 `ProjectDocument.sourceFiles`，Vite 编译产物按需由内嵌运行时生成，两者在「源码与编译」选项卡双栏展示、预览并分别下载；按钮 / 下拉 / 输入 / 复选 / 滑块均为可绑定变量的 16:9 画布控件，支持智能吸附对齐与网格控制。详见 `docs/office-ribbon-and-ai.md` 第 6 节。

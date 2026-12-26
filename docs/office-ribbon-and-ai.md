@@ -55,3 +55,24 @@ Electron 主进程即 Node.js 运行时；`scripts/build/build-node-runtime.mjs`
   - 动作命令选项卡显示全部 7 类命令；蓝图选项卡可新建并打开蓝图编辑器（节点调色板 5 个入口）；
   - AI 抽屉三段式提示词齐全，系统功能文档包含「圆周运动」「geogebra_javascript.js」等真实能力；点击生成后调用内嵌 Vite 编译，**4.4 s 编译成功，产出 2 个 dist 文件**；
   - 发布选项卡含 HTML / GGB / ZIP 导出，文件选项卡含打开 / 保存。
+
+## 6. 原始源码 ↔ Vite 编译后双视图与 PPT 式控件
+
+### 6.1 双视图（内嵌）
+
+项目模型新增 `ProjectDocument.sourceFiles: SourceFile[]`，保存用户编辑的**纯原始代码**（React / Vue / HTML / CSS 等），随 `.web3d.json` 一起持久化；Vite 编译产物不混入源码，按需由内嵌运行时生成。
+
+「源码与编译」选项卡打开双栏抽屉：
+- 左栏「纯原始代码」：文件列表 + 编辑区（可新增文件、编辑内容），修改后自动标记编译产物过期；
+- 右栏「Vite 编译后」：调用 `web3d:desktop:compile-project` 产出 dist 文件，可查看产物源码或切换成品预览（`inlineCompiledHtml` 内联编译后的 JS/CSS 到 iframe `srcdoc`）；
+- 分别提供「下载原始源码」「下载编译产物」两个 ZIP 按钮。
+
+### 6.2 PPT 式控件与智能对齐
+
+- 新增 `dropdown / input / checkbox / slider` 控件块，与 `button` 一起构成 5 类交互控件，全部进入「插入」选项卡并支持绑定项目变量（`variable`）；发布 HTML 渲染真实 `<select> / <input>`，`CONTROLS_SCRIPT` 将变化同步至 `window.web3dVariables`、`ggbApplet.setValue` 与 `web3d:variable-change` 事件（仅在页面含控件时注入，保证纯静态页零脚本）。
+- 所有控件共享 `BlockFrame` 变换包络，支持画布自由拖动、8 向缩放、6px 边缘/中心吸附参考线（Alt 临时关闭）、20px 网格吸附、一键「智能对齐」（24px 智能吸附到画布/其它控件边缘或中心线，否则贴合网格）、「贴合网格」、六向对齐画布、置顶/置底、方向键微调、Delete/Ctrl+D。
+
+### 6.3 验证
+
+- `npm test` 317/317；新增源码清洗、编译产物内联预览、控件发布 HTML、网格/智能对齐/分布等单测。
+- Electron 40.8.5 端到端：10 个选项卡；源码双视图自动初始化 6 个原始文件，用户编辑后内嵌 Vite 编译 **4.4 s 成功产出 2 个文件**，原始源码与编译产物下载按钮均可用；插入下拉 / 输入 / 复选 / 滑块 / 按钮 5 类控件均带画布坐标，点击「智能对齐」后位置由 176px 吸附至 174px 参考线。
