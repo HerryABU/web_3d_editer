@@ -5,7 +5,7 @@ import {
 } from '@web3d/project-model';
 import {
   DEFAULT_HTML_EXPORT_CHOICE, HTML_TIER_LABELS, buildHtmlExportArchive,
-  planHtmlExport, planHtmlExportLive, planPdfExport, prepareSceneStage, presetLabel,
+  planHtmlExport, planHtmlExportLive, planPdfExport, prepareSceneStage, presetLabel, pptTransitionLabel,
   type SceneStageAdapters,
 } from '../src/app/html-export.ts';
 
@@ -48,7 +48,24 @@ test('auto tier and preset follow page count and scene3d blocks', () => {
   assert.match(multi.html ?? '', /pub-preset-ppt/);
   assert.match(multi.html ?? '', /data-pub-next/);
   assert.equal(HTML_TIER_LABELS.multipage, '多页 HTML');
-  assert.deepEqual(DEFAULT_HTML_EXPORT_CHOICE, { format: 'single-file', preset: 'auto' });
+  assert.deepEqual(DEFAULT_HTML_EXPORT_CHOICE, { format: 'single-file', preset: 'auto', transition: 'slide' });
+});
+
+test('ppt transition choice flows into the exported single-file deck', () => {
+  const fade = planHtmlExport(deck(), { format: 'single-file', preset: 'auto', transition: 'fade' });
+  assert.equal(fade.result.transition, 'fade');
+  assert.match(fade.html ?? '', /data-pub-transition="fade"/);
+  assert.match(fade.html ?? '', /data-pub-overview-toggle/);
+  assert.match(fade.html ?? '', /data-pub-present/);
+  assert.equal(pptTransitionLabel('fade'), '淡入');
+
+  const def = planHtmlExport(deck(), { format: 'single-file', preset: 'auto' });
+  assert.equal(def.result.transition, 'slide');
+  assert.match(def.html ?? '', /data-pub-transition="slide"/);
+
+  const scroll = planHtmlExport(deck(), { format: 'single-file', preset: 'scroll', transition: 'zoom' });
+  assert.equal(scroll.result.transition, undefined);
+  assert.doesNotMatch(scroll.html ?? '', /data-pub-transition/);
 });
 
 test('explicit presets override the default for single-file exports', () => {

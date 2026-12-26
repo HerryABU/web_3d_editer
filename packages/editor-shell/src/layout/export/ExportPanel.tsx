@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { HTML_LOGIC_PRESETS, resolveHtmlPublishTier, type HtmlPublishFormat } from '@web3d/project-codegen';
+import {
+  HTML_LOGIC_PRESETS, HTML_PPT_TRANSITIONS, defaultPresetFor, resolveHtmlPublishTier,
+  type HtmlPptTransition, type HtmlPublishFormat,
+} from '@web3d/project-codegen';
 import type { ProjectDocument } from '@web3d/project-model';
 import {
   DEFAULT_HTML_EXPORT_CHOICE, HTML_TIER_LABELS,
@@ -32,6 +35,9 @@ export function ExportPanel({ project, canRenderPdf, onExportHtml, onExportPdf }
   const triggerRef = useRef<HTMLButtonElement>(null);
   const tier = resolveHtmlPublishTier(project);
   const multiFile = choice.format === 'multi-file';
+  const effectivePreset = choice.preset === 'auto' ? defaultPresetFor(tier) : choice.preset;
+  /** 转场仅对单文件 + PPT 翻页预设生效 */
+  const showTransition = !multiFile && effectivePreset === 'ppt';
 
   useEffect(() => {
     if (!open) return;
@@ -117,10 +123,25 @@ export function ExportPanel({ project, canRenderPdf, onExportHtml, onExportPdf }
               ))}
             </select>
           </label>
+          {showTransition ? (
+            <label className="export-row" title="翻页入场动画（尊重系统「减少动态效果」设置）">
+              <span>翻页转场</span>
+              <select
+                data-export-transition
+                value={choice.transition || 'slide'}
+                onChange={(event) => setChoice({ ...choice, transition: event.target.value as HtmlPptTransition })}
+              >
+                {HTML_PPT_TRANSITIONS.map((item) => (
+                  <option key={item.id} value={item.id}>{item.label}</option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <p className="export-hint">
             交互式 HTML（文本 / 图形条 / 公式 / 状态机）→ 含 3D 演示块为 3D HTML → 多页为多页 HTML。
             3D 演示块会以真实 WebGL 舞台导出（场景代码与 three / rapier 等运行时内联进单文件或随多文件包的 vendor 目录输出）。
-            PPT 翻页支持方向键、空格、按钮与触屏左右滑动；滑动预设在单文件内一页一屏纵向吸附。
+            PPT 翻页按演示放映设计：F / F5 全屏放映，O 幻灯片总览，方向键 / 空格 / 滚轮 / 按钮 / 触屏翻页，
+            B / W 黑屏白屏，? 查看快捷键，顶部进度条与 #页码 深链。
           </p>
           <div className="export-actions">
             <button

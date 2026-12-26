@@ -6,7 +6,7 @@ import { compileGeneratedCode } from '@web3d/preview-runtime';
 import {
   HTML_LOGIC_PRESETS, buildZip, defaultPresetFor, publishHtml, publishPdfSource,
   resolveHtmlPublishTier, sceneStageVendorAssets, slugify,
-  type HtmlLogicPreset, type HtmlPublishFormat, type HtmlPublishResult, type HtmlPublishTier,
+  type HtmlLogicPreset, type HtmlPptTransition, type HtmlPublishFormat, type HtmlPublishResult, type HtmlPublishTier,
 } from '@web3d/project-codegen';
 import type { ProjectDocument } from '@web3d/project-model';
 import { compileScene } from '@web3d/scene-codegen';
@@ -18,9 +18,11 @@ export type HtmlPresetChoice = HtmlLogicPreset | 'auto';
 export interface HtmlExportChoice {
   format: HtmlPublishFormat;
   preset: HtmlPresetChoice;
+  /** PPT 放映翻页转场（仅 single-file + ppt 预设生效；缺省 slide） */
+  transition?: HtmlPptTransition;
 }
 
-export const DEFAULT_HTML_EXPORT_CHOICE: HtmlExportChoice = { format: 'single-file', preset: 'auto' };
+export const DEFAULT_HTML_EXPORT_CHOICE: HtmlExportChoice = { format: 'single-file', preset: 'auto', transition: 'slide' };
 
 /** 自动判定层级的展示名（编辑器导出面板与小节标签共用）。 */
 export const HTML_TIER_LABELS: Record<HtmlPublishTier, string> = {
@@ -55,6 +57,9 @@ export function presetLabel(preset: HtmlLogicPreset): string {
   return HTML_LOGIC_PRESETS.find((item) => item.id === preset)?.label ?? preset;
 }
 
+/** 翻页转场的中文名（日志用）。 */
+export { pptTransitionLabel } from '@web3d/project-codegen';
+
 function planForPublishResult(project: ProjectDocument, result: HtmlPublishResult): HtmlExportPlan {
   const stem = slugify(project.name, 'web3d-html');
   if (result.format === 'multi-file') {
@@ -70,7 +75,7 @@ export function planHtmlExport(
 ): HtmlExportPlan {
   const tier = resolveHtmlPublishTier(project);
   const preset: HtmlLogicPreset = choice.preset === 'auto' ? defaultPresetFor(tier) : choice.preset;
-  return planForPublishResult(project, publishHtml(project, { format: choice.format, preset }));
+  return planForPublishResult(project, publishHtml(project, { format: choice.format, preset, transition: choice.transition }));
 }
 
 /** 3D 舞台准备的可注入适配器（默认实现：compileScene + esbuild-wasm + 编辑器 vendor 资源）。 */
@@ -127,6 +132,7 @@ export async function planHtmlExportLive(
   const result = publishHtml(project, {
     format: choice.format,
     preset,
+    transition: choice.transition,
     sceneStage: stage.sceneStage,
     vendor: stage.vendor,
   });

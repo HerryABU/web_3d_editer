@@ -25,7 +25,7 @@ import { ViewportPanel } from '../layout/ViewportPanel.tsx';
 import { currentDesktopBridge } from './desktop-bridge.ts';
 import { downloadBytes, downloadFile } from './download.ts';
 import {
-  HTML_TIER_LABELS, buildHtmlExportArchive, planHtmlExportLive, planPdfExport, presetLabel,
+  HTML_TIER_LABELS, buildHtmlExportArchive, planHtmlExportLive, planPdfExport, pptTransitionLabel, presetLabel,
   type HtmlExportChoice,
 } from './html-export.ts';
 import { t } from './localization.ts';
@@ -179,7 +179,8 @@ export function App() {
       const { result } = plan;
       const packLabel = result.format === 'multi-file' ? `多文件 ${result.files.length} 个` : '单文件';
       const liveLabel = result.liveScene ? ' · 真实 WebGL 舞台' : '';
-      log(`已导出 HTML 成品 ${plan.filename}（${HTML_TIER_LABELS[result.tier]}${liveLabel} · ${packLabel} · ${result.pageCount} 页 · ${(result.totalBytes / 1024).toFixed(1)} KB · 预设 ${presetLabel(result.preset)}）`);
+      const motionLabel = result.transition ? ` · 转场 ${pptTransitionLabel(result.transition)}` : '';
+      log(`已导出 HTML 成品 ${plan.filename}（${HTML_TIER_LABELS[result.tier]}${liveLabel} · ${packLabel} · ${result.pageCount} 页 · ${(result.totalBytes / 1024).toFixed(1)} KB · 预设 ${presetLabel(result.preset)}${motionLabel}）`);
     } catch (err) { log(`导出 HTML 失败: ${String(err)}`, 'error'); }
   };
 
