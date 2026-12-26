@@ -9,6 +9,7 @@ import {
   searchFilesFallback,
   searchTextFallback,
   validateDownsampleInput,
+  type RustCoreNativeModule,
 } from '../src/index.ts';
 import { createNativeRuntime } from '../src/index.ts';
 
@@ -263,5 +264,26 @@ test(
     }
     assert.throws(() => runtime.downsampleRgba(2, 2, new Uint8Array(3), 1, 1), RangeError);
     assert.equal(runtime.describe().find((layer) => layer.name === 'cpp-render')?.loaded, true);
+  },
+);
+
+const builtRustBinary = nativeBinaryPath('rust-core');
+test(
+  'built Rust addon matches TS fallback for hashing and search',
+  { skip: existsSync(builtRustBinary) ? false : 'rust-core.node 尚未构建（npm run native:build -- --only rust）' },
+  () => {
+    const layer = loadNativeLayer('rust-core', { binaryPath: builtRustBinary });
+    assert.equal(layer.loaded, true, layer.error ?? '');
+    assert.equal(layer.version, '0.1.0');
+    const native = layer.module as RustCoreNativeModule;
+    for (const input of ['', 'a', 'hello', 'foobar', '中文']) {
+      assert.equal(native.fnv1a64Hex(input), fnv1a64HexFallback(input), `hash mismatch for ${JSON.stringify(input)}`);
+    }
+    const text = 'const total = 0;\r\n  let Total = total + 1;\nno match here';
+    assert.deepEqual(native.searchText(text, 'total', false), searchTextFallback(text, 'total', false));
+    assert.deepEqual(native.searchText(text, 'total', true), searchTextFallback(text, 'total', true));
+    assert.deepEqual(native.searchText(text, '', false), []);
+    const unicode = `  ${'😀'.repeat(130)}target  `;
+    assert.deepEqual(native.searchText(unicode, 'target', true), searchTextFallback(unicode, 'target', true));
   },
 );
