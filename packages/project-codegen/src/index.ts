@@ -7,3 +7,4 @@ export * from './preview/block-html.ts';
 export * from './preview/document-preview.ts';
 export * from './preview/pages-overlay.ts';
 export * from './preview/game-preview.ts';
+export * from './publish/index.ts';
