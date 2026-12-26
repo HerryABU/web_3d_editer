@@ -5,7 +5,8 @@ import {
 } from '@web3d/project-model';
 import {
   DEFAULT_HTML_EXPORT_CHOICE, HTML_TIER_LABELS, buildHtmlExportArchive,
-  planHtmlExport, planPdfExport, presetLabel,
+  planHtmlExport, planHtmlExportLive, planPdfExport, prepareSceneStage, presetLabel,
+  type SceneStageAdapters,
 } from '../src/app/html-export.ts';
 
 function singleText(): ProjectDocument {
@@ -103,4 +104,100 @@ test('pdf plan uses the plain print source without scripts and implies desktop r
   assert.match(pdf.html, /@media print/);
   assert.match(pdf.html, /break-after: page/);
   assert.equal((pdf.html.match(/<section class="pub-page"/g) || []).length, 3);
+});
+
+function sceneAdapters(overrides: Partial<SceneStageAdapters> = {}) {
+  const calls = { transpile: 0, text: [] as string[], base64: [] as string[] };
+  const vendor: Record<string, string> = {
+    'three.mjs': 'export const THREE = 1;',
+    'rapier.mjs': 'export default { init() {} };',
+    'babylon.mjs': 'export const BABYLON = 1;',
+    'havok.mjs': 'export default { init() {} };',
+  };
+  const adapters: SceneStageAdapters = {
+    transpileScene: async (code) => { calls.transpile += 1; return `/*transpiled*/\n${code.length};`; },
+    loadVendorText: async (name) => { calls.text.push(name); return vendor[name]; },
+    loadVendorBase64: async (name) => { calls.base64.push(name); return 'V0FT'; },
+    ...overrides,
+  };
+  return { calls, adapters };
+}
+
+test('live HTML export keeps the synchronous plan when there is no scene3d block', async () => {
+  const project = singleText();
+  const { adapters, calls } = sceneAdapters();
+  assert.equal(await prepareSceneStage(project, adapters), null);
+  const live = await planHtmlExportLive(project, DEFAULT_HTML_EXPORT_CHOICE, adapters);
+  const sync = planHtmlExport(project, DEFAULT_HTML_EXPORT_CHOICE);
+  assert.deepEqual(live, sync);
+  assert.equal(live.result.liveScene, false);
+  assert.equal(calls.transpile, 0);
+  assert.deepEqual(calls.text, []);
+});
+
+test('prepareSceneStage compiles the scene and loads the vendor runtime for three + physics', async () => {
+  const { adapters, calls } = sceneAdapters();
+  const stage = await prepareSceneStage(singleScene(), adapters);
+  assert.ok(stage);
+  assert.equal(calls.transpile, 1);
+  assert.deepEqual(calls.text, ['three.mjs', 'rapier.mjs']);
+  assert.deepEqual(calls.base64, []);
+  assert.match(stage.sceneStage.code, /^\/\*transpiled\*\//);
+  assert.deepEqual(Object.keys(stage.vendor), ['three.mjs', 'rapier.mjs']);
+  assert.equal(stage.vendor['three.mjs'], 'export const THREE = 1;');
+});
+
+test('live single-file export embeds a real WebGL stage with inline vendor runtime', async () => {
+  const { adapters } = sceneAdapters();
+  const plan = await planHtmlExportLive(singleScene(), { format: 'single-file', preset: 'auto' }, adapters);
+  assert.equal(plan.kind, 'html');
+  assert.equal(plan.filename, 'demo-3d.html');
+  assert.equal(plan.result.tier, 'three');
+  assert.equal(plan.result.liveScene, true);
+  const html = plan.html ?? '';
+  assert.match(html, /data-scene-stage/);
+  assert.match(html, /<iframe class="blk-scene3d-frame"/);
+  assert.match(html, /data-pub-vendor="three\.mjs"/);
+  assert.match(html, /data-pub-vendor="rapier\.mjs"/);
+  assert.match(html, /data-pub-scene/);
+  assert.match(html, /IntersectionObserver/);
+  const config = JSON.parse(html.match(/<script type="application\/json" data-pub-scene>([\s\S]*?)<\/script>/)![1]);
+  assert.equal(config.mode, 'inline');
+  assert.equal(config.base, './');
+  assert.match(config.code, /transpiled/);
+  assert.match(html, /已|three/);
+});
+
+test('live multi-file export ships vendor files and assets/scene.js in the archive', async () => {
+  const { adapters } = sceneAdapters();
+  const plan = await planHtmlExportLive(singleScene(), { format: 'multi-file', preset: 'auto' }, adapters);
+  assert.equal(plan.kind, 'zip');
+  assert.equal(plan.filename, 'demo-3d-html.zip');
+  assert.equal(plan.archiveRoot, 'demo-3d');
+  assert.equal(plan.result.liveScene, true);
+  const paths = plan.result.files.map((file) => file.path);
+  assert.deepEqual(paths, ['index.html', 'assets/style.css', 'assets/publish.js', 'assets/scene.js', 'vendor/three.mjs', 'vendor/rapier.mjs']);
+  const index = plan.result.files[0].content;
+  assert.match(index, /data-scene-stage/);
+  assert.match(index, /src="\.\/assets\/scene\.js"/);
+  const config = JSON.parse(index.match(/<script type="application\/json" data-pub-scene>([\s\S]*?)<\/script>/)![1]);
+  assert.equal(config.mode, 'files');
+  assert.equal(config.base, './');
+  const archive = buildHtmlExportArchive(plan);
+  assert.equal(archive[0], 0x50);
+  assert.match(new TextDecoder().decode(archive), /demo-3d\/vendor\/three\.mjs/);
+});
+
+test('babylon physics inlines havok wasm as a data URL and requests havok vendor assets', async () => {
+  const base = createBlankProject({ mode: 'demo', name: 'Babylon 3D', engine: 'babylonjs' });
+  const project = withPages(base, addTextBlock(base.pages, base.pages[0].id, 'scene3d', null).pages);
+  const { calls, adapters } = sceneAdapters({
+    transpileScene: async () => "const wasm = './vendor/havok.wasm';",
+  });
+  const stage = await prepareSceneStage(project, adapters);
+  assert.ok(stage);
+  assert.deepEqual(calls.text, ['babylon.mjs', 'havok.mjs']);
+  assert.deepEqual(calls.base64, ['havok.wasm']);
+  assert.match(stage.sceneStage.code, /data:application\/wasm;base64,V0FT/);
+  assert.doesNotMatch(stage.sceneStage.code, /\.\/vendor\/havok\.wasm/);
 });

@@ -25,7 +25,7 @@ import { ViewportPanel } from '../layout/ViewportPanel.tsx';
 import { currentDesktopBridge } from './desktop-bridge.ts';
 import { downloadBytes, downloadFile } from './download.ts';
 import {
-  HTML_TIER_LABELS, buildHtmlExportArchive, planHtmlExport, planPdfExport, presetLabel,
+  HTML_TIER_LABELS, buildHtmlExportArchive, planHtmlExportLive, planPdfExport, presetLabel,
   type HtmlExportChoice,
 } from './html-export.ts';
 import { t } from './localization.ts';
@@ -166,9 +166,11 @@ export function App() {
     } catch (err) { log(`导出失败: ${String(err)}`, 'error'); }
   };
 
-  const handleExportHtml = (choice: HtmlExportChoice) => {
+  const handleExportHtml = async (choice: HtmlExportChoice) => {
     try {
-      const plan = planHtmlExport(project, choice);
+      const hasSceneStage = project.pages.some((page) => page.blocks.some((block) => block.type === 'scene3d'));
+      if (hasSceneStage) log('正在编译 3D 场景并准备 3D HTML（场景代码与 WebGL 运行时将打包进成品）…');
+      const plan = await planHtmlExportLive(project, choice);
       if (plan.kind === 'html' && plan.html !== undefined) {
         downloadFile(plan.filename, plan.html, 'text/html;charset=utf-8');
       } else {
@@ -176,7 +178,8 @@ export function App() {
       }
       const { result } = plan;
       const packLabel = result.format === 'multi-file' ? `多文件 ${result.files.length} 个` : '单文件';
-      log(`已导出 HTML 成品 ${plan.filename}（${HTML_TIER_LABELS[result.tier]} · ${packLabel} · ${result.pageCount} 页 · ${(result.totalBytes / 1024).toFixed(1)} KB · 预设 ${presetLabel(result.preset)}）`);
+      const liveLabel = result.liveScene ? ' · 真实 WebGL 舞台' : '';
+      log(`已导出 HTML 成品 ${plan.filename}（${HTML_TIER_LABELS[result.tier]}${liveLabel} · ${packLabel} · ${result.pageCount} 页 · ${(result.totalBytes / 1024).toFixed(1)} KB · 预设 ${presetLabel(result.preset)}）`);
     } catch (err) { log(`导出 HTML 失败: ${String(err)}`, 'error'); }
   };
 

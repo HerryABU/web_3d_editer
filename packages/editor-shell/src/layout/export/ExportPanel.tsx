@@ -119,6 +119,7 @@ export function ExportPanel({ project, canRenderPdf, onExportHtml, onExportPdf }
           </label>
           <p className="export-hint">
             交互式 HTML（文本 / 图形条 / 公式 / 状态机）→ 含 3D 演示块为 3D HTML → 多页为多页 HTML。
+            3D 演示块会以真实 WebGL 舞台导出（场景代码与 three / rapier 等运行时内联进单文件或随多文件包的 vendor 目录输出）。
             PPT 翻页支持方向键、空格、按钮与触屏左右滑动；滑动预设在单文件内一页一屏纵向吸附。
           </p>
           <div className="export-actions">
