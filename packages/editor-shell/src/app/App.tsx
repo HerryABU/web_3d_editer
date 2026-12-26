@@ -24,6 +24,7 @@ import { TopBar } from '../layout/TopBar.tsx';
 import { ViewportPanel } from '../layout/ViewportPanel.tsx';
 import { t } from './localization.ts';
 import { runMotionCommand } from './motion-commands.ts';
+import { useTheme } from '../theme/use-theme.ts';
 import {
   createWorkspaceState, workspaceReducer,
   type WorkspaceRightTab,
@@ -52,6 +53,7 @@ function downloadBytes(name: string, bytes: Uint8Array, type = 'application/zip'
 export function App() {
   const [state, dispatch] = useReducer(workspaceReducer, undefined, () => createWorkspaceState('threejs'));
   const [focusTick, setFocusTick] = useState(0);
+  const { theme, toggleTheme } = useTheme();
   const project = state.history.present;
   const scene = project.scene;
   const mode = modeDescriptor(project.mode);
@@ -248,6 +250,8 @@ export function App() {
     <div className="app-shell">
       <TopBar
         project={project}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         canUndo={state.history.past.length > 0}
         canRedo={state.history.future.length > 0}
         playing={state.playing}

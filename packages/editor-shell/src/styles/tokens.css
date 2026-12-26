@@ -1,0 +1,190 @@
+/* 主题令牌：默认深色（黑），[data-theme="light"] 覆盖为浅色（白）。
+   所有编辑器外壳颜色只引用这里的变量，主题切换时由 theme-mode 写入 html[data-theme]。 */
+:root {
+  color-scheme: dark;
+
+  --bg: #171b24;
+  --panel: #1e2430;
+  --panel-alt: #252c3a;
+  --panel-sunken: #1a202c;
+  --topbar-bg: #131720;
+  --border: #313a4b;
+  --text: #d8e1f0;
+  --text-strong: #ffffff;
+  --muted: #8392ab;
+
+  --accent: #4c8dff;
+  --accent-text: #9dc0ff;
+  --accent-soft: #24395f;
+  --accent-soft-text: #ffffff;
+  --danger: #f06a6a;
+  --danger-bg: #8e3030;
+  --danger-text: #fca5a5;
+  --ok-text: #7fe0a8;
+  --play: #3fc77a;
+  --play-bg: #247c4d;
+  --primary-bg: #2e6ad8;
+  --primary-border: #2e6ad8;
+  --warning: #fbbf24;
+
+  --input-bg: #151a24;
+  --input-deep-bg: #121826;
+  --hover-bg: #273145;
+  --surface-alt: #1b212d;
+  --chip-bg: #1e2a3f;
+  --chip-text: #cfe0ff;
+  --tag-bg: #223050;
+
+  --code-bg: #141923;
+  --code-text: #d8e1f0;
+  --line-no-text: #5d6b82;
+  --canvas-bg: #10141d;
+
+  --ribbon-bg: #1b202b;
+  --ribbon-tab-active-bg: rgba(76, 141, 255, 0.08);
+  --ribbon-command-bg: #222b3d;
+  --ribbon-command-hover-bg: #263652;
+  --ribbon-accent-bg: #1f3258;
+  --ribbon-accent-border: #3b6fd4;
+  --ribbon-accent-hover-bg: #274171;
+  --ribbon-accent-text: #cfe0ff;
+  --ribbon-icon-bg: rgba(255, 255, 255, 0.08);
+  --ribbon-variable-bg: #222b3d;
+  --missing-border: #7f3b46;
+  --missing-text: #fca5a5;
+  --tip-text: #b6c2da;
+
+  --badge-text: #b7c8ff;
+  --badge-bg: #1e2a45;
+  --badge-border: #3b4d7a;
+  --motion-bar-bg: #141a26;
+  --motion-chip-bg: #1d2638;
+  --motion-chip-border: #34425c;
+
+  --graph-bg: #121722;
+  --graph-dot: #293449;
+  --canvas-toolbar-bg: rgba(30, 36, 48, 0.92);
+  --edge-color: #6b86b8;
+  --node-bg: #1e2533;
+  --node-border: #3a465e;
+  --node-header-bg: #2a354a;
+  --node-shadow: rgba(0, 0, 0, 0.35);
+
+  --paper-stage-bg: #1a212e;
+  --paper-stage-dot: #2c3648;
+
+  /* 卡西欧公式键盘（位于白色纸张内，仍随主题切换按键配色） */
+  --keypad-bg: #1b2334;
+  --keypad-border: #2c3850;
+  --key-bg: #232e45;
+  --key-border: #33415c;
+  --key-text: #e8eefc;
+  --key-hover-bg: #293a5c;
+  --key-hover-border: #60a5fa;
+  --key-function-bg: #1f2f4d;
+  --key-function-border: #36507d;
+  --key-function-text: #9dc0ff;
+  --key-operator-bg: #23354a;
+  --key-operator-border: #33415c;
+  --key-operator-text: #a5e3ff;
+  --key-variable-bg: #2a2b4d;
+  --key-variable-border: #47497f;
+  --key-variable-text: #d8c9ff;
+  --key-action-bg: #3a2430;
+  --key-action-border: #6b3548;
+  --key-action-text: #ffc9d6;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #eef1f6;
+  --panel: #ffffff;
+  --panel-alt: #f3f5f9;
+  --panel-sunken: #eef1f6;
+  --topbar-bg: #ffffff;
+  --border: #d5dce8;
+  --text: #1f2937;
+  --text-strong: #0f172a;
+  --muted: #5b6b82;
+
+  --accent: #2563eb;
+  --accent-text: #1d4ed8;
+  --accent-soft: #dbeafe;
+  --accent-soft-text: #1d4ed8;
+  --danger: #dc2626;
+  --danger-bg: #dc2626;
+  --danger-text: #b91c1c;
+  --ok-text: #15803d;
+  --play: #16a34a;
+  --play-bg: #16a34a;
+  --primary-bg: #2563eb;
+  --primary-border: #2563eb;
+  --warning: #b45309;
+
+  --input-bg: #ffffff;
+  --input-deep-bg: #ffffff;
+  --hover-bg: #e8eef8;
+  --surface-alt: #f7f9fc;
+  --chip-bg: #e8eef8;
+  --chip-text: #1d4ed8;
+  --tag-bg: #e0ecff;
+
+  --code-bg: #f6f8fa;
+  --code-text: #1f2937;
+  --line-no-text: #94a3b8;
+  --canvas-bg: #eef2f7;
+
+  --ribbon-bg: #f5f7fa;
+  --ribbon-tab-active-bg: #eaf1ff;
+  --ribbon-command-bg: #ffffff;
+  --ribbon-command-hover-bg: #eaf1ff;
+  --ribbon-accent-bg: #e0ecff;
+  --ribbon-accent-border: #93b4f5;
+  --ribbon-accent-hover-bg: #cfe0ff;
+  --ribbon-accent-text: #1d4ed8;
+  --ribbon-icon-bg: rgba(37, 99, 235, 0.1);
+  --ribbon-variable-bg: #ffffff;
+  --missing-border: #fca5a5;
+  --missing-text: #b91c1c;
+  --tip-text: #4b5b73;
+
+  --badge-text: #1d4ed8;
+  --badge-bg: #e0ecff;
+  --badge-border: #b9d1fb;
+  --motion-bar-bg: #fbf9f3;
+  --motion-chip-bg: #ffffff;
+  --motion-chip-border: #e4dcc8;
+
+  --graph-bg: #f8fafc;
+  --graph-dot: #d5dce8;
+  --canvas-toolbar-bg: rgba(255, 255, 255, 0.94);
+  --edge-color: #64748b;
+  --node-bg: #ffffff;
+  --node-border: #cbd5e1;
+  --node-header-bg: #eef2f7;
+  --node-shadow: rgba(15, 23, 42, 0.12);
+
+  --paper-stage-bg: #e8edf5;
+  --paper-stage-dot: #c9d4e4;
+
+  --keypad-bg: #f3f6fb;
+  --keypad-border: #d6e0ef;
+  --key-bg: #ffffff;
+  --key-border: #cbd7ea;
+  --key-text: #1e293b;
+  --key-hover-bg: #eef4ff;
+  --key-hover-border: #2563eb;
+  --key-function-bg: #e8f0ff;
+  --key-function-border: #bfd3f5;
+  --key-function-text: #1d4ed8;
+  --key-operator-bg: #e6f4fb;
+  --key-operator-border: #b9dcef;
+  --key-operator-text: #0e6a9e;
+  --key-variable-bg: #efeaff;
+  --key-variable-border: #cfc2f5;
+  --key-variable-text: #5b3fd6;
+  --key-action-bg: #fde8ee;
+  --key-action-border: #f3bfd0;
+  --key-action-text: #b91c4c;
+}

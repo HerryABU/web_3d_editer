@@ -5,11 +5,14 @@ import {
 } from '@web3d/project-model';
 import type { ViewportEngine, ViewportProjection } from '@web3d/scene-model';
 import { t } from '../app/localization.ts';
+import type { ThemeMode } from '../theme/theme-mode.ts';
 import { DesktopBadge } from './desktop/DesktopBadge.tsx';
 import { TemplateGallery } from './templates/TemplateGallery.tsx';
+import { ThemeToggle } from './theme/ThemeToggle.tsx';
 
 export interface TopBarProps {
   project: ProjectDocument;
+  theme: ThemeMode;
   canUndo: boolean;
   canRedo: boolean;
   playing: boolean;
@@ -25,6 +28,7 @@ export interface TopBarProps {
   onProjection: (view: ViewportProjection) => void;
   onPlay: () => void;
   onStop: () => void;
+  onToggleTheme: () => void;
   onSave: () => void;
   onLoad: () => void;
   onExport: () => void;
@@ -90,6 +94,7 @@ export function TopBar(props: TopBarProps) {
         ))}
       </div>
       <div className="top-actions">
+        <ThemeToggle theme={props.theme} onToggle={props.onToggleTheme} />
         {props.playing
           ? <button className="danger" onClick={props.onStop}>■ {t('ui.stop')}</button>
           : <button className="play" onClick={props.onPlay}>▶ {t('ui.play')}</button>}
