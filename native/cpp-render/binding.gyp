@@ -8,7 +8,7 @@
         ["OS=='win'", {
           "msvs_settings": {
             "VCCLCompilerTool": {
-              "AdditionalOptions": ["/std:c++17", "/utf-8"]
+              "AdditionalOptions": ["/std:c++17", "/EHsc", "/utf-8"]
             }
           }
         }],

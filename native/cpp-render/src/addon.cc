@@ -1,6 +1,6 @@
 #include <node_api.h>
 
-#include <zlib.h>
+#include "inflate.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -9,7 +9,7 @@
 
 namespace {
 
-constexpr const char* kAddonVersion = "0.2.0";
+constexpr const char* kAddonVersion = "0.2.1";
 
 bool get_int32(napi_env env, napi_value value, int32_t* out) {
   return napi_get_value_int32(env, value, out) == napi_ok;
@@ -125,7 +125,7 @@ napi_value downsample_rgba(napi_env env, napi_callback_info info) {
 }
 
 /**
- * RAW DEFLATE 解压（zlib inflateInit2(-MAX_WBITS)），供 .ggb ZIP 条目原生加速解包。
+ * RAW DEFLATE 解压（自包含 RFC1951，无 zlib ABI 依赖，Node / Electron 通用）。
  * 接受 Uint8Array / ArrayBuffer，返回解压后的 Uint8Array。
  */
 napi_value inflate_raw(napi_env env, napi_callback_info info) {
@@ -140,47 +140,23 @@ napi_value inflate_raw(napi_env env, napi_callback_info info) {
     return throw_error(env, "ERR_TYPE", "bytes must be a Uint8Array or ArrayBuffer");
   }
 
-  z_stream strm{};
-  if (inflateInit2(&strm, -MAX_WBITS) != Z_OK) {
-    return throw_error(env, "ERR_ZLIB", "inflateInit2 failed");
+  std::vector<uint8_t> output;
+  try {
+    output = web3d::inflate_raw(data, length);
+  } catch (const std::exception& error) {
+    return throw_error(env, "ERR_ZLIB", error.what());
   }
-  strm.next_in = const_cast<Bytef*>(data);
-  strm.avail_in = static_cast<uInt>(length);
-
-  size_t capacity = std::max<size_t>(4096, length * 2 + 64);
-  std::vector<uint8_t> buffer(capacity);
-  int status = Z_OK;
-  while (true) {
-    const size_t produced = static_cast<size_t>(strm.total_out);
-    if (produced >= buffer.size()) {
-      buffer.resize(buffer.size() * 2);
-    }
-    strm.next_out = static_cast<Bytef*>(buffer.data() + produced);
-    strm.avail_out = static_cast<uInt>(buffer.size() - produced);
-    status = inflate(&strm, Z_NO_FLUSH);
-    if (status == Z_STREAM_END) break;
-    if (status != Z_OK) {
-      inflateEnd(&strm);
-      return throw_error(env, "ERR_ZLIB", "raw deflate stream is invalid or truncated");
-    }
-    if (strm.avail_in == 0 && strm.avail_out != 0) {
-      inflateEnd(&strm);
-      return throw_error(env, "ERR_ZLIB", "raw deflate stream ended unexpectedly");
-    }
-  }
-  const size_t total = static_cast<size_t>(strm.total_out);
-  inflateEnd(&strm);
 
   napi_value array_buffer;
   void* out_data = nullptr;
-  if (napi_create_arraybuffer(env, total, &out_data, &array_buffer) != napi_ok) return nullptr;
-  if (total > 0) std::memcpy(out_data, buffer.data(), total);
+  if (napi_create_arraybuffer(env, output.size(), &out_data, &array_buffer) != napi_ok) return nullptr;
+  if (!output.empty()) std::memcpy(out_data, output.data(), output.size());
   napi_value result;
-  if (napi_create_typedarray(env, napi_uint8_array, total, array_buffer, 0, &result) != napi_ok) return nullptr;
+  if (napi_create_typedarray(env, napi_uint8_array, output.size(), array_buffer, 0, &result) != napi_ok) return nullptr;
   return result;
 }
 
-/** CRC-32（zlib crc32），用于校验 .ggb ZIP 条目数据完整性。 */
+/** CRC-32（IEEE 多项式，自包含实现），用于校验 .ggb ZIP 条目数据完整性。 */
 napi_value zip_crc32(napi_env env, napi_callback_info info) {
   size_t argc = 1;
   napi_value argv[1];
@@ -192,10 +168,9 @@ napi_value zip_crc32(napi_env env, napi_callback_info info) {
   if (!get_bytes(env, argv[0], &data, &length)) {
     return throw_error(env, "ERR_TYPE", "bytes must be a Uint8Array or ArrayBuffer");
   }
-  uLong crc = crc32(0L, Z_NULL, 0);
-  if (length > 0) crc = crc32(crc, data, static_cast<uInt>(length));
+  const uint32_t crc = web3d::crc32_ieee(data, length);
   napi_value result;
-  if (napi_create_uint32(env, static_cast<uint32_t>(crc), &result) != napi_ok) return nullptr;
+  if (napi_create_uint32(env, crc, &result) != napi_ok) return nullptr;
   return result;
 }
 

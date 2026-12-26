@@ -248,7 +248,7 @@ test(
     const runtime = createNativeRuntime({ loader: { binaryPath: builtCppBinary } });
     const cpp = runtime.layers.find((layer) => layer.name === 'cpp-render');
     assert.equal(cpp?.loaded, true);
-    assert.equal(cpp?.version, '0.2.0');
+    assert.equal(cpp?.version, '0.2.1');
     const cases: Array<[number, number, number, number]> = [
       [2, 2, 1, 1],
       [3, 1, 2, 1],
