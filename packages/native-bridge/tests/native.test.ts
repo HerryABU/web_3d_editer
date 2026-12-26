@@ -248,7 +248,7 @@ test(
     const runtime = createNativeRuntime({ loader: { binaryPath: builtCppBinary } });
     const cpp = runtime.layers.find((layer) => layer.name === 'cpp-render');
     assert.equal(cpp?.loaded, true);
-    assert.equal(cpp?.version, '0.1.0');
+    assert.equal(cpp?.version, '0.2.0');
     const cases: Array<[number, number, number, number]> = [
       [2, 2, 1, 1],
       [3, 1, 2, 1],
@@ -274,7 +274,7 @@ test(
   () => {
     const layer = loadNativeLayer('rust-core', { binaryPath: builtRustBinary });
     assert.equal(layer.loaded, true, layer.error ?? '');
-    assert.equal(layer.version, '0.1.0');
+    assert.equal(layer.version, '0.2.0');
     const native = layer.module as RustCoreNativeModule;
     for (const input of ['', 'a', 'hello', 'foobar', '中文']) {
       assert.equal(native.fnv1a64Hex(input), fnv1a64HexFallback(input), `hash mismatch for ${JSON.stringify(input)}`);

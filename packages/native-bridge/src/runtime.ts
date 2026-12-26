@@ -12,6 +12,8 @@ import {
   type LoadNativeOptions,
   type LoadedNativeLayer,
 } from './loader.ts';
+import { ggbScriptScanFallback, ggbZipIndexFallback, inflateRawFallback, zipCrc32Fallback } from './ggb/index.ts';
+import type { GgbScriptHit, ZipIndexEntry } from './ggb/index.ts';
 import type {
   CppRenderNativeModule,
   NativeLayerName,
@@ -122,6 +124,58 @@ export function createNativeRuntime(options: NativeRuntimeOptions = {}): NativeR
     return downsampleRgbaFallback(width, height, pixels, targetWidth, targetHeight);
   }
 
+  function ggbZipIndex(bytes: Uint8Array): ZipIndexEntry[] {
+    if (!(bytes instanceof Uint8Array)) throw new TypeError('ggbZipIndex 输入必须是 Uint8Array');
+    const rust = layer('rust-core');
+    if (rust.loaded && rust.module && typeof (rust.module as RustCoreNativeModule).ggbZipIndex === 'function') {
+      try {
+        return (rust.module as RustCoreNativeModule).ggbZipIndex!(bytes);
+      } catch (error) {
+        markUnavailable('rust-core', error);
+      }
+    }
+    return ggbZipIndexFallback(bytes);
+  }
+
+  function ggbScriptScan(xml: string): GgbScriptHit[] {
+    if (typeof xml !== 'string') throw new TypeError('ggbScriptScan 输入必须是字符串');
+    const rust = layer('rust-core');
+    if (rust.loaded && rust.module && typeof (rust.module as RustCoreNativeModule).ggbScriptScan === 'function') {
+      try {
+        return (rust.module as RustCoreNativeModule).ggbScriptScan!(xml);
+      } catch (error) {
+        markUnavailable('rust-core', error);
+      }
+    }
+    return ggbScriptScanFallback(xml);
+  }
+
+  async function inflateRaw(bytes: Uint8Array): Promise<Uint8Array> {
+    if (!(bytes instanceof Uint8Array)) throw new TypeError('inflateRaw 输入必须是 Uint8Array');
+    const cpp = layer('cpp-render');
+    if (cpp.loaded && cpp.module && typeof (cpp.module as CppRenderNativeModule).inflateRaw === 'function') {
+      try {
+        return (cpp.module as CppRenderNativeModule).inflateRaw!(bytes);
+      } catch (error) {
+        markUnavailable('cpp-render', error);
+      }
+    }
+    return inflateRawFallback(bytes);
+  }
+
+  function zipCrc32(bytes: Uint8Array): number {
+    if (!(bytes instanceof Uint8Array)) throw new TypeError('zipCrc32 输入必须是 Uint8Array');
+    const cpp = layer('cpp-render');
+    if (cpp.loaded && cpp.module && typeof (cpp.module as CppRenderNativeModule).zipCrc32 === 'function') {
+      try {
+        return (cpp.module as CppRenderNativeModule).zipCrc32!(bytes);
+      } catch (error) {
+        markUnavailable('cpp-render', error);
+      }
+    }
+    return zipCrc32Fallback(bytes);
+  }
+
   return {
     get layers() {
       return describe();
@@ -129,6 +183,10 @@ export function createNativeRuntime(options: NativeRuntimeOptions = {}): NativeR
     hashText,
     search,
     downsampleRgba,
+    ggbZipIndex,
+    ggbScriptScan,
+    inflateRaw,
+    zipCrc32,
     describe,
   };
 }

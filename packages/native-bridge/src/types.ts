@@ -23,11 +23,19 @@ export interface SearchHit {
   preview: string;
 }
 
+import type { GgbScriptHit, ZipIndexEntry } from './ggb/types.ts';
+
+export type { GgbScriptHit, ZipIndexEntry };
+
 /** Rust 原生模块（native/rust-core）导出的形状（napi-rs snake_case → camelCase）。 */
 export interface RustCoreNativeModule {
   addonVersion?: () => string;
   fnv1a64Hex: (input: string) => string;
   searchText: (text: string, query: string, caseSensitive: boolean) => Array<{ line: number; column: number; preview: string }>;
+  /** 0.2.0+：解析 ZIP 中央目录 */
+  ggbZipIndex?: (bytes: Uint8Array) => ZipIndexEntry[];
+  /** 0.2.0+：扫描 geogebra.xml 对象脚本 */
+  ggbScriptScan?: (xml: string) => GgbScriptHit[];
 }
 
 /** C++ 原生模块（native/cpp-render）导出的形状（纯 Node-API C ABI）。 */
@@ -40,6 +48,10 @@ export interface CppRenderNativeModule {
     targetWidth: number,
     targetHeight: number,
   ) => Uint8Array;
+  /** 0.2.0+：RAW DEFLATE 解压（.ggb ZIP 条目） */
+  inflateRaw?: (bytes: Uint8Array) => Uint8Array;
+  /** 0.2.0+：CRC-32 校验 */
+  zipCrc32?: (bytes: Uint8Array) => number;
 }
 
 export interface NativeLayerReport {
@@ -70,5 +82,13 @@ export interface NativeRuntime {
     targetWidth: number,
     targetHeight: number,
   ): Uint8Array;
+  /** Rust：ZIP 中央目录索引；原生层缺失时回退 TS */
+  ggbZipIndex(bytes: Uint8Array): ZipIndexEntry[];
+  /** Rust：geogebra.xml 对象脚本扫描；原生层缺失时回退 TS */
+  ggbScriptScan(xml: string): GgbScriptHit[];
+  /** C++：RAW DEFLATE 解压；原生层缺失时回退 DecompressionStream */
+  inflateRaw(bytes: Uint8Array): Promise<Uint8Array>;
+  /** C++：CRC-32 校验；原生层缺失时回退 TS */
+  zipCrc32(bytes: Uint8Array): number;
   describe(): NativeLayerReport[];
 }
