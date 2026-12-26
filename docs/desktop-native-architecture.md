@@ -1,7 +1,7 @@
 # 桌面原生架构决策：Electron（Node.js）+ Rust + C++
 
 日期：2026-12-26
-状态：**已定稿**（取代 `html-publish-and-desktop-stack.md` 第 3 节的 Tauri/Go 建议）
+状态：**已定稿并落地**（取代 `html-publish-and-desktop-stack.md` 第 3 节的 Tauri/Go 建议；实现状态见第 7 节）
 
 ## 1. 最终结论
 
@@ -81,3 +81,24 @@
 - 发布产物（交互式 HTML / 3D HTML / 多页单文件或多文件）仍由 `publishHtml` 纯 TS 生成，**不依赖任何原生层**。
 - 原生层只增强交付：Rust 做产物打包与校验哈希，C++ 做缩略图，Chromium/Skia 做 PDF 与预览图。
 - 二阶段「3D HTML 真 WebGL」仍在渲染进程完成，Rust 可选编 wasm32 复用同一份计算代码，但不是前置条件。
+
+## 7. 落地状态（2026-12-26）
+
+| 项 | 位置 | 状态 |
+|---|---|---|
+| 原生桥（加载 / 校验 / 回退） | `packages/native-bridge` | 已实现，17 项单测（含 2 项真实二进制对照，Rust 未构建时跳过 1 项） |
+| C++ 渲染扩展 | `native/cpp-render`（纯 `node_api.h`，无第三方依赖） | **已实际编译**：`packages/native-bridge/native/win32-x64/cpp-render.node`，与 TS 回退逐字节一致 |
+| Rust 计算扩展 | `native/rust-core`（napi-rs） | 源码与构建脚本就绪；`rustc` 组件仍在下载，`npm run native:build` 当前对 rust 报 `skipped` |
+| 页面渲染服务 | `packages/desktop-shell/src/main/page-render.ts` + `electron-page-render-host.ts` | 已实现，5 项单测 |
+| 构建命令 | `npm run native:build [-- --only rust|cpp]` | 工具链缺失跳过、编译失败返回 1；已处理本机 node-gyp 缓存 `x64/node.lib` 与 `Release/node.lib` 布局差异 |
+
+Electron 40.8.5 实测（`file://` 桌面运行时，主进程直接调用页面渲染服务）：
+
+- PDF：隐藏窗口加载临时 HTML，`printToPDF({ pageSize: 'A4', landscape: true })` 返回 6122 字节，文件头 `%PDF-`（Chromium/Skia 矢量管线）。
+- 缩略图：离屏窗口 `capturePage` 得到 400×300 BGRA 位图，经 C++ 扩展 `downsampleRgba` 重采样为 16×12（768 字节），采样值 `145,61,11,255` 对应测试页背景 `#0b3d91`；共 49 种颜色，确认不是空白帧。每次渲染后隐藏窗口关闭、临时目录清理。
+- 注意：`destroy()` 最后一个窗口会触发 Electron 默认的 `window-all-closed` 退出行为；编辑器主窗口常驻时不受影响，纯工具模式下需自行监听该事件。
+
+后续接入点：
+
+1. `rustc` 就绪后执行 `npm run native:build -- --only rust`，条件测试会自动加载 `rust-core.node` 与 TS 回退对拍。
+2. 将 `renderHtmlToPdf` / `renderHtmlThumbnail` 接到 TopBar 的「导出」入口，并把 `@web3d/native-bridge` 的运行时注入桌面壳主进程（打包时指定 `nativeRoot = resources/native`，electron-builder `asarUnpack: "**/*.node"`）。
