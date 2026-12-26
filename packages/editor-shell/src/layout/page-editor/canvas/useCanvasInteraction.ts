@@ -74,6 +74,7 @@ export function useCanvasInteraction(options: UseCanvasInteractionOptions) {
         next = snapped.frame;
         nextGuides = snapped.guides;
       }
+      latestFrameRef.current = { id: active.id, frame: next };
       setPreview({ [active.id]: next });
       setGuides(nextGuides);
     };
@@ -82,13 +83,14 @@ export function useCanvasInteraction(options: UseCanvasInteractionOptions) {
       if (!active) return;
       if (commit) {
         const current = latestRef.current.blocks.find((item) => item.id === active.id)?.frame;
-        const changed = previewRef.current[active.id];
+        const changed = latestFrameRef.current?.id === active.id ? latestFrameRef.current.frame : undefined;
         if (changed && (!current || changed.x !== current.x || changed.y !== current.y || changed.w !== current.w || changed.h !== current.h)) {
           latestRef.current.onUpdateFrame(active.id, changed);
         }
       }
       activeRef.current = null;
       handleRef.current = null;
+      latestFrameRef.current = null;
       setActiveId(null);
       setPreview({});
       setGuides({ vertical: [], horizontal: [] });
@@ -106,8 +108,7 @@ export function useCanvasInteraction(options: UseCanvasInteractionOptions) {
   }, []);
 
   const handleRef = useRef<ResizeHandle | null>(null);
-  const previewRef = useRef(preview);
-  previewRef.current = preview;
+  const latestFrameRef = useRef<{ id: string; frame: BlockFrame } | null>(null);
 
   const beginMove = useCallback((event: ReactPointerEvent, block: TextBlock) => {
     begin(event, block, 'move');

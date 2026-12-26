@@ -38,11 +38,16 @@ export function SlideCanvas(props: SlideCanvasProps) {
   useEffect(() => {
     const element = viewportRef.current;
     if (!element) return;
-    const update = () => setFitScale(fitCanvasScale(element.clientWidth, element.clientHeight));
+    const update = () => {
+      const width = element.clientWidth || Math.max(320, window.innerWidth - 460);
+      const height = element.clientHeight || Math.max(240, window.innerHeight - 280);
+      setFitScale(fitCanvasScale(width, height, 24));
+    };
     update();
     const observer = new ResizeObserver(update);
     observer.observe(element);
-    return () => observer.disconnect();
+    window.addEventListener('resize', update);
+    return () => { observer.disconnect(); window.removeEventListener('resize', update); };
   }, []);
 
   const interaction = useCanvasInteraction({

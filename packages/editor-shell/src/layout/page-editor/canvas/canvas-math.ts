@@ -21,7 +21,7 @@ export const SNAP_THRESHOLD = 6;
 export function fitCanvasScale(width: number, height: number, padding = 48): number {
   const availableW = Math.max(1, width - padding);
   const availableH = Math.max(1, height - padding);
-  return clamp(Math.min(1, availableW / SLIDE_WIDTH, availableH / SLIDE_HEIGHT), 0.2, 1.5);
+  return clamp(Math.min(1, availableW / SLIDE_WIDTH, availableH / SLIDE_HEIGHT), 0.45, 1.5);
 }
 
 export function screenDeltaToCanvas(dx: number, dy: number, scale: number): { dx: number; dy: number } {

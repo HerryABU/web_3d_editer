@@ -140,11 +140,14 @@ export function reorderPage(pages: PageDocument[], pageId: string, toIndex: numb
 }
 
 function cloneBlockWithId(block: TextBlock, id: string): TextBlock {
-  if (block.type === 'bullets') return { ...block, id, items: [...block.items] };
+  const frame = block.frame
+    ? { ...block.frame, x: Math.min(block.frame.x + 24, 1280 - block.frame.w), y: Math.min(block.frame.y + 24, 720 - block.frame.h), z: block.frame.z + 1 }
+    : undefined;
+  if (block.type === 'bullets') return { ...block, id, items: [...block.items], ...(frame ? { frame } : {}) };
   if (block.type === 'stateText') {
-    return { ...block, id, states: block.states.map((state) => ({ ...state, id: nextId('s') })) };
+    return { ...block, id, states: block.states.map((state) => ({ ...state, id: nextId('s') })), ...(frame ? { frame } : {}) };
   }
-  return { ...block, id };
+  return { ...block, id, ...(frame ? { frame } : {}) };
 }
 
 /** 复制文本块并插入到原块之后（PowerPoint 的 Ctrl+D 体验）。 */
