@@ -30,11 +30,14 @@ export interface PageEditorPanelProps {
   onSetVariable: (name: string, value: number) => void;
   onSetEntryPage: (pageId: string | null) => void;
   onOpenViewport: () => void;
+  /** Office 一体化功能区模式下隐藏内部 PageRibbon，避免重复选项卡 */
+  hideRibbon?: boolean;
 }
 
 /** 中间「页面编辑」视图：像 PPT / Word 一样在纸面上直接编辑标题与文本块，支持拖拽排序与一键版式。 */
 export function PageEditorPanel(props: PageEditorPanelProps) {
   const { project, page } = props;
+  const hideRibbon = props.hideRibbon === true;
   const blockIds = page ? page.blocks.map((block) => block.id) : [];
   const drag = useListDrag(blockIds, props.onReorderBlock);
   const total = project.pages.length;
@@ -71,7 +74,7 @@ export function PageEditorPanel(props: PageEditorPanelProps) {
           <button data-flow-to-canvas onClick={() => props.onUpdatePage({ canvas: { ...FREE_SLIDE_CANVAS } })}>切为 16:9 自由画布</button>
         )}
       </div>
-      <PageRibbon
+      {!hideRibbon && <PageRibbon
         project={project}
         page={page}
         selectedBlock={selectedBlock}
@@ -83,7 +86,7 @@ export function PageEditorPanel(props: PageEditorPanelProps) {
         onFocusSelectedEntity={(block) => {
           if (props.selectedEntityId) props.onUpdateBlock(block.id, { focusEntityId: props.selectedEntityId });
         }}
-      />
+      />}
       {isFreeCanvas ? (
         <>
           {project.mode === 'game' && (

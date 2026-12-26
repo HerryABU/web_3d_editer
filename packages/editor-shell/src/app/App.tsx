@@ -11,9 +11,9 @@ import {
   type ComponentType, type SceneDocument, type TransformComponent, type ViewportEngine,
 } from '@web3d/scene-model';
 import licenses from '../../../../licenses.json';
+import { AiGenerationPanel } from '../layout/ai/AiGenerationPanel.tsx';
 import { BottomPanel } from '../layout/BottomPanel.tsx';
 import { BlueprintPanel } from '../layout/BlueprintPanel.tsx';
-import { MotionCommandBar } from '../layout/commands/MotionCommandBar.tsx';
 import { HierarchyPanel } from '../layout/HierarchyPanel.tsx';
 import { AssetsPanel, type PrefabSpec } from '../layout/AssetsPanel.tsx';
 import { InspectorPanel } from '../layout/inspector/InspectorPanel.tsx';
@@ -21,6 +21,9 @@ import { PageEditorPanel } from '../layout/page-editor/PageEditorPanel.tsx';
 import { PagesPanel } from '../layout/pages/PagesPanel.tsx';
 import { PageInspector } from '../layout/pages/PageInspector.tsx';
 import { TopBar } from '../layout/TopBar.tsx';
+import { OfficeRibbon } from '../layout/ribbon/OfficeRibbon.tsx';
+import { buildOfficeCommandCatalog, catalogToDocsLines, type OfficeDrawerId } from '../layout/ribbon/catalog.ts';
+import type { OfficeRibbonActions } from '../layout/ribbon/types.ts';
 import { ViewportPanel } from '../layout/ViewportPanel.tsx';
 import { currentDesktopBridge } from './desktop-bridge.ts';
 import { downloadBytes, downloadFile } from './download.ts';
@@ -34,7 +37,6 @@ import { runMotionCommand } from './motion-commands.ts';
 import { useTheme } from '../theme/use-theme.ts';
 import {
   createWorkspaceState, workspaceReducer,
-  type WorkspaceRightTab,
 } from './workspace-state.ts';
 import { useSceneCodegen } from './use-scene-codegen.ts';
 import { useProjectCodegen } from './use-project-codegen.ts';
@@ -42,6 +44,7 @@ import { useProjectCodegen } from './use-project-codegen.ts';
 export function App() {
   const [state, dispatch] = useReducer(workspaceReducer, undefined, () => createWorkspaceState('threejs'));
   const [focusTick, setFocusTick] = useState(0);
+  const [officeDrawer, setOfficeDrawer] = useState<OfficeDrawerId | null>(null);
   const { theme, toggleTheme } = useTheme();
   const project = state.history.present;
   const scene = project.scene;
@@ -250,8 +253,20 @@ export function App() {
     dispatch({ type: 'select-entity', id });
   };
 
+  const handleCreateBlueprint = () => {
+    const id = `bp_${Date.now().toString(36)}`;
+    const blueprint = {
+      schemaVersion: 1 as const, engine: scene.engine, name: `blueprint-${Object.keys(scene.blueprints).length + 1}`,
+      nodes: [{ id: 'b_self', type: 'behavior-self', position: { x: 40, y: 80 }, config: {} }],
+      edges: [],
+    };
+    commit({ ...scene, blueprints: { ...scene.blueprints, [id]: blueprint } }, '新建蓝图');
+    dispatch({ type: 'select-blueprint', id });
+    setOfficeDrawer('blueprints');
+  };
+
   const pageActions = {
-    onUpdatePage: (patch: Partial<Pick<PageDocument, 'title' | 'subtitle' | 'kind'>>) => {
+    onUpdatePage: (patch: Partial<Pick<PageDocument, 'title' | 'subtitle' | 'kind' | 'canvas'>>) => {
       if (selectedPage) dispatch({ type: 'update-page', pageId: selectedPage.id, patch });
     },
     onUpdateLevel: (patch: Partial<GameLevelConfig>) => {
@@ -283,102 +298,89 @@ export function App() {
     },
   };
 
-  const rightTabs: { id: WorkspaceRightTab; label: string }[] = [
-    { id: 'inspector', label: t('ui.inspector') },
-    { id: 'page', label: `${t('ui.page')} · ${mode.pageNoun}` },
-    { id: 'blueprint', label: t('ui.blueprint') },
-  ];
+  const handleOpenDrawer = (drawer: OfficeDrawerId | null) => {
+    if (drawer === 'blueprints' && !state.selectedBlueprintId) {
+      const first = Object.keys(scene.blueprints)[0];
+      if (first) dispatch({ type: 'select-blueprint', id: first });
+      else { handleCreateBlueprint(); return; }
+    }
+    setOfficeDrawer(drawer);
+  };
+
+  const ribbonActions: OfficeRibbonActions = {
+    project, page: selectedPage, selectedBlock: selectedPage && state.selectedBlockId ? selectedPage.blocks.find((b) => b.id === state.selectedBlockId) || null : null,
+    selectedEntityId: state.selectedEntityId,
+    canUndo: state.history.past.length > 0, canRedo: state.history.future.length > 0,
+    playing: state.playing, canExportPdf: Boolean(desktopBridge?.renderPdf), theme,
+    onUndo: () => dispatch({ type: 'undo' }), onRedo: () => dispatch({ type: 'redo' }),
+    onNewProject: (engine) => dispatch({ type: 'new-project', engine }),
+    onCreateFromTemplate: (templateId, framework, engine) => dispatch({ type: 'create-from-template', templateId, framework, engine }),
+    onModeChange: (nextMode) => dispatch({ type: 'set-mode', mode: nextMode }),
+    onFrameworkChange: (framework) => dispatch({ type: 'set-framework', framework }),
+    onLoad: handleLoad, onSave: handleSave, onToggleTheme: toggleTheme,
+    onAddBlock: pageActions.onAddBlock,
+    onUpdateBlock: pageActions.onUpdateBlock,
+    onRemoveBlock: pageActions.onRemoveBlock,
+    onDuplicateBlock: pageActions.onDuplicateBlock,
+    onApplyLayout: pageActions.onApplyLayout,
+    onSetVariable: pageActions.onSetVariable,
+    onUpdatePage: pageActions.onUpdatePage,
+    onRunMotion: handleMotionCommand,
+    onCreateBlueprint: handleCreateBlueprint,
+    onSelectBlueprint: (id) => dispatch({ type: 'select-blueprint', id }),
+    onOpenDrawer: handleOpenDrawer,
+    activeDrawer: officeDrawer,
+    onSpawnPrefab: spawnPrefab,
+    onGizmo: (gizmo) => dispatch({ type: 'set-gizmo', mode: gizmo }),
+    onProjection: (view) => dispatch({ type: 'set-projection', view }),
+    onToggleWireframe: () => dispatch({ type: 'toggle-wireframe' }),
+    onFocus: () => setFocusTick((n) => n + 1),
+    onOpenViewport: () => dispatch({ type: 'set-center-view', view: 'viewport' }),
+    onOpenPages: () => dispatch({ type: 'set-center-view', view: 'pages' }),
+    onPlay: handlePlay,
+    onStop: () => dispatch({ type: 'set-playing', playing: false }),
+    onExportHtml: handleExportHtml,
+    onExportPdf: () => { void handleExportPdf(); },
+    onExportGgb: () => { void handleExportGgb(); },
+    onExportZip: handleExport,
+    onLog: log,
+  };
+  const systemDocs = catalogToDocsLines(buildOfficeCommandCatalog());
+  const drawerLabels: Record<OfficeDrawerId, string> = {
+    inspector: '对象检查器', blueprints: '蓝图编辑器', scene: '场景树与资源',
+    console: '代码 / 控制台 / 数据表', ai: 'AI 生成（三段式提示词 + 内嵌 Vite）', properties: '页面与属性',
+  };
 
   return (
-    <div className="app-shell">
+    <div className="app-shell office-shell">
       <TopBar
         project={project}
         theme={theme}
-        onToggleTheme={toggleTheme}
         canUndo={state.history.past.length > 0}
         canRedo={state.history.future.length > 0}
-        playing={state.playing}
-        projection={state.projection}
-        versions={versions}
         onRename={(name) => dispatch({ type: 'rename-project', name })}
-        onModeChange={(nextMode) => dispatch({ type: 'set-mode', mode: nextMode })}
-        onFrameworkChange={(framework) => dispatch({ type: 'set-framework', framework })}
-        onNewProject={(engine: ViewportEngine) => dispatch({ type: 'new-project', engine })}
-        onCreateFromTemplate={(templateId, framework, engine) => dispatch({ type: 'create-from-template', templateId, framework, engine })}
         onUndo={() => dispatch({ type: 'undo' })}
         onRedo={() => dispatch({ type: 'redo' })}
-        onProjection={(view) => dispatch({ type: 'set-projection', view })}
-        onPlay={handlePlay}
-        onStop={() => dispatch({ type: 'set-playing', playing: false })}
-        onSave={handleSave}
-        onLoad={handleLoad}
-        onExport={handleExport}
-        onExportHtml={handleExportHtml}
-        onExportPdf={() => { void handleExportPdf(); }}
-        onExportGgb={() => { void handleExportGgb(); }}
-        canExportPdf={Boolean(desktopBridge?.renderPdf)}
+        onToggleTheme={toggleTheme}
       />
-      <main className="workspace">
-        <aside className="left-dock">
-          <div className="left-tabs">
-            <button className={state.leftTab === 'scene' ? 'active' : ''} onClick={() => dispatch({ type: 'set-left-tab', tab: 'scene' })}>{t('ui.scene')}</button>
-            <button className={state.leftTab === 'pages' ? 'active' : ''} onClick={() => dispatch({ type: 'set-left-tab', tab: 'pages' })}>{t('ui.pages')} · {mode.pageNoun}</button>
-          </div>
-          {state.leftTab === 'scene' ? (
-            <>
-              <HierarchyPanel
-                scene={scene}
-                selectedId={state.selectedEntityId}
-                onSelect={(id) => dispatch({ type: 'select-entity', id })}
-                onAdd={(name, parentId) => {
-                  const { scene: next, id } = addEntity(scene, { name, parentId, components: ['mesh', 'material'] });
-                  commit(next, `创建 ${name}`);
-                  dispatch({ type: 'select-entity', id });
-                }}
-                onDelete={(id) => { commit(removeEntity(scene, id), '删除对象'); dispatch({ type: 'select-entity', id: null }); }}
-                onRename={(id, name) => commit(renameEntity(scene, id, name), '重命名对象')}
-                onToggleVisible={(id) => commit(toggleVisibility(scene, id), '切换显隐')}
-                onReparent={(id, parentId) => commit(reparentEntity(scene, id, parentId), '调整层级')}
-              />
-              <AssetsPanel
-                scene={scene}
-                onSpawn={spawnPrefab}
-                onSelectBlueprint={(id) => dispatch({ type: 'select-blueprint', id })}
-                onCreateBlueprint={() => {
-                  const id = `bp_${Date.now().toString(36)}`;
-                  const blueprint = {
-                    schemaVersion: 1 as const, engine: scene.engine, name: `blueprint-${Object.keys(scene.blueprints).length + 1}`,
-                    nodes: [{ id: 'b_self', type: 'behavior-self', position: { x: 40, y: 80 }, config: {} }],
-                    edges: [],
-                  };
-                  commit({ ...scene, blueprints: { ...scene.blueprints, [id]: blueprint } }, '新建蓝图');
-                  dispatch({ type: 'select-blueprint', id });
-                }}
-              />
-            </>
-          ) : (
-            <PagesPanel
-              pages={project.pages}
-              project={project}
-              selectedPageId={selectedPage?.id || null}
-              entryPageId={project.entryPageId || null}
-              mode={project.mode}
-              onSelect={(id) => dispatch({ type: 'select-page', id })}
-              onAdd={() => dispatch({ type: 'add-page', kind: pageKindForMode(project.mode), afterId: selectedPage?.id ?? null })}
-              onDuplicate={(id) => dispatch({ type: 'duplicate-page', pageId: id })}
-              onRemove={(id) => dispatch({ type: 'remove-page', pageId: id })}
-              onMove={(id, direction) => dispatch({ type: 'move-page', pageId: id, direction })}
-              onReorder={(id, toIndex) => dispatch({ type: 'reorder-page', pageId: id, toIndex })}
-            />
-          )}
+      <OfficeRibbon actions={ribbonActions} />
+      <main className="workspace office-workspace">
+        <aside className="office-thumbnails" data-office-thumbnails>
+          <PagesPanel
+            pages={project.pages}
+            project={project}
+            selectedPageId={selectedPage?.id || null}
+            entryPageId={project.entryPageId || null}
+            mode={project.mode}
+            onSelect={(id) => dispatch({ type: 'select-page', id })}
+            onAdd={() => dispatch({ type: 'add-page', kind: pageKindForMode(project.mode), afterId: selectedPage?.id ?? null })}
+            onDuplicate={(id) => dispatch({ type: 'duplicate-page', pageId: id })}
+            onRemove={(id) => dispatch({ type: 'remove-page', pageId: id })}
+            onMove={(id, direction) => dispatch({ type: 'move-page', pageId: id, direction })}
+            onReorder={(id, toIndex) => dispatch({ type: 'reorder-page', pageId: id, toIndex })}
+          />
         </aside>
         <div className="center-column">
-          <div className="center-tabs">
-            <button className={state.centerView === 'pages' && !state.playing ? 'active' : ''} onClick={() => dispatch({ type: 'set-center-view', view: 'pages' })}>页面设计 · {mode.pageNoun}</button>
-            <button className={state.centerView === 'viewport' && !state.playing ? 'active' : ''} onClick={() => dispatch({ type: 'set-center-view', view: 'viewport' })}>3D 设计 · 场景与运动</button>
-            <span className="center-tab-hint">先创建空白页面并排版文本框 / 图形条，再把 3D 演示插入页面；这是两个独立设计页面</span>
-          </div>
-          <MotionCommandBar scene={scene} selectedEntityId={state.selectedEntityId} onRun={handleMotionCommand} />
           {showViewport ? (
             <ViewportPanel
               engine={scene.engine}
@@ -418,81 +420,111 @@ export function App() {
               onSetVariable={pageActions.onSetVariable}
               onSetEntryPage={pageActions.onSetEntryPage}
               onOpenViewport={() => dispatch({ type: 'set-center-view', view: 'viewport' })}
+              hideRibbon
             />
           )}
-          <BottomPanel
-            tab={state.bottomTab}
-            result={result}
-            error={generationError}
-            console={state.console}
-            dataTables={scene.dataTables}
-            projectResult={projectResult}
-            projectError={projectError}
-            projectBlocked={projectBlocked}
-            projectCompiling={projectCompiling}
-            onSetTab={(tab) => dispatch({ type: 'set-bottom-tab', tab })}
-            onExportProject={handleExport}
-            onImportDataTable={(name, values) => commit({ ...scene, dataTables: { ...scene.dataTables, [name]: values } }, '导入数据表')}
-          />
+          {officeDrawer === 'console' && (
+            <BottomPanel
+              tab={state.bottomTab}
+              result={result}
+              error={generationError}
+              console={state.console}
+              dataTables={scene.dataTables}
+              projectResult={projectResult}
+              projectError={projectError}
+              projectBlocked={projectBlocked}
+              projectCompiling={projectCompiling}
+              onSetTab={(tab) => dispatch({ type: 'set-bottom-tab', tab })}
+              onExportProject={handleExport}
+              onImportDataTable={(name, values) => commit({ ...scene, dataTables: { ...scene.dataTables, [name]: values } }, '导入数据表')}
+            />
+          )}
         </div>
-        <aside className="right-dock">
-          <div className="right-tabs">
-            {rightTabs.map((tab) => (
-              <button
-                key={tab.id}
-                className={state.rightTab === tab.id ? 'active' : ''}
-                onClick={() => dispatch({ type: 'set-right-tab', tab: tab.id })}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-          {state.rightTab === 'inspector' && (
-            <InspectorPanel
-              scene={scene}
-              entity={selectedEntity}
-              onChangeTransform={(transform) => commit(setComponent(scene, selectedEntity!.id, 'transform', transform), '编辑变换', true)}
-              onChangeComponent={(type: ComponentType, value: unknown) => commit(setComponent(scene, selectedEntity!.id, type, value as never), `编辑 ${type} 组件`)}
-              onAddComponent={(type) => commit(setComponent(scene, selectedEntity!.id, type, defaultComponent(type)), `添加 ${type} 组件`)}
-              onRemoveComponent={(type) => commit(setComponent(scene, selectedEntity!.id, type, null), `移除 ${type} 组件`)}
-              onRename={(name) => commit(renameEntity(scene, selectedEntity!.id, name), '重命名对象')}
-              onOpenBlueprint={(id) => dispatch({ type: 'select-blueprint', id })}
-            />
-          )}
-          {state.rightTab === 'page' && (
-            <PageInspector
-              page={selectedPage}
-              pageIndex={selectedPageIndex}
-              pageCount={project.pages.length}
-              mode={project.mode}
-              selectedBlockId={selectedPage && state.selectedBlockId ? state.selectedBlockId : null}
-              onUpdatePage={pageActions.onUpdatePage}
-              onUpdateLevel={pageActions.onUpdateLevel}
-              onApplyLayout={pageActions.onApplyLayout}
-              onSelectBlock={(id) => pageActions.onSelectBlock(id)}
-              onAddBlock={pageActions.onAddBlock}
-              onMoveBlock={pageActions.onMoveBlock}
-              onRemoveBlock={pageActions.onRemoveBlock}
-              onDuplicateBlock={pageActions.onDuplicateBlock}
-              onReorderBlock={pageActions.onReorderBlock}
-              onDuplicatePage={() => { if (selectedPage) dispatch({ type: 'duplicate-page', pageId: selectedPage.id }); }}
-              onRemovePage={() => { if (selectedPage) dispatch({ type: 'remove-page', pageId: selectedPage.id }); }}
-              onOpenEditor={() => dispatch({ type: 'set-center-view', view: 'pages' })}
-            />
-          )}
-          {state.rightTab === 'blueprint' && (
-            <BlueprintPanel
-              blueprintId={state.selectedBlueprintId}
-              graph={activeBlueprint || { schemaVersion: 1, engine: scene.engine, name: 'empty', nodes: [], edges: [] }}
-              onChange={(graph, label) => {
-                if (!state.selectedBlueprintId) return;
-                commit({ ...scene, blueprints: { ...scene.blueprints, [state.selectedBlueprintId]: graph } }, label);
-              }}
-              onLog={log}
-            />
-          )}
-        </aside>
+        {officeDrawer && officeDrawer !== 'console' && (
+          <aside className="office-drawer" data-office-drawer={officeDrawer}>
+            <div className="office-drawer-head">
+              <strong>{drawerLabels[officeDrawer]}</strong>
+              <button type="button" data-close-drawer onClick={() => setOfficeDrawer(null)} title="关闭抽屉">×</button>
+            </div>
+            {officeDrawer === 'inspector' && selectedEntity && (
+              <InspectorPanel
+                scene={scene}
+                entity={selectedEntity}
+                onChangeTransform={(transform) => commit(setComponent(scene, selectedEntity.id, 'transform', transform), '编辑变换', true)}
+                onChangeComponent={(type: ComponentType, value: unknown) => commit(setComponent(scene, selectedEntity.id, type, value as never), `编辑 ${type} 组件`)}
+                onAddComponent={(type) => commit(setComponent(scene, selectedEntity.id, type, defaultComponent(type)), `添加 ${type} 组件`)}
+                onRemoveComponent={(type) => commit(setComponent(scene, selectedEntity.id, type, null), `移除 ${type} 组件`)}
+                onRename={(name) => commit(renameEntity(scene, selectedEntity.id, name), '重命名对象')}
+                onOpenBlueprint={(id) => { dispatch({ type: 'select-blueprint', id }); setOfficeDrawer('blueprints'); }}
+              />
+            )}
+            {officeDrawer === 'blueprints' && (
+              <BlueprintPanel
+                blueprintId={state.selectedBlueprintId}
+                graph={activeBlueprint || { schemaVersion: 1, engine: scene.engine, name: 'empty', nodes: [], edges: [] }}
+                onChange={(graph, label) => {
+                  if (!state.selectedBlueprintId) return;
+                  commit({ ...scene, blueprints: { ...scene.blueprints, [state.selectedBlueprintId]: graph } }, label);
+                }}
+                onLog={log}
+              />
+            )}
+            {officeDrawer === 'scene' && (
+              <>
+                <HierarchyPanel
+                  scene={scene}
+                  selectedId={state.selectedEntityId}
+                  onSelect={(id) => dispatch({ type: 'select-entity', id })}
+                  onAdd={(name, parentId) => {
+                    const { scene: next, id } = addEntity(scene, { name, parentId, components: ['mesh', 'material'] });
+                    commit(next, `创建 ${name}`);
+                    dispatch({ type: 'select-entity', id });
+                  }}
+                  onDelete={(id) => { commit(removeEntity(scene, id), '删除对象'); dispatch({ type: 'select-entity', id: null }); }}
+                  onRename={(name) => commit(renameEntity(scene, selectedEntity!.id, name), '重命名对象')}
+                  onToggleVisible={(id) => commit(toggleVisibility(scene, id), '切换显隐')}
+                  onReparent={(id, parentId) => commit(reparentEntity(scene, id, parentId), '调整层级')}
+                />
+                <AssetsPanel scene={scene} onSpawn={spawnPrefab} onSelectBlueprint={(id) => { dispatch({ type: 'select-blueprint', id }); setOfficeDrawer('blueprints'); }} onCreateBlueprint={handleCreateBlueprint} />
+              </>
+            )}
+            {officeDrawer === 'ai' && (
+              <AiGenerationPanel
+                defaultSystemDocs={systemDocs}
+                framework={project.framework}
+                onLog={log}
+                onInsertSummary={(text) => pageActions.onAddBlock('paragraph', { text })}
+              />
+            )}
+            {officeDrawer === 'properties' && (
+              <PageInspector
+                page={selectedPage}
+                pageIndex={selectedPageIndex}
+                pageCount={project.pages.length}
+                mode={project.mode}
+                selectedBlockId={selectedPage && state.selectedBlockId ? state.selectedBlockId : null}
+                onUpdatePage={pageActions.onUpdatePage}
+                onUpdateLevel={pageActions.onUpdateLevel}
+                onApplyLayout={pageActions.onApplyLayout}
+                onSelectBlock={pageActions.onSelectBlock}
+                onAddBlock={pageActions.onAddBlock}
+                onMoveBlock={pageActions.onMoveBlock}
+                onRemoveBlock={pageActions.onRemoveBlock}
+                onDuplicateBlock={pageActions.onDuplicateBlock}
+                onReorderBlock={pageActions.onReorderBlock}
+                onDuplicatePage={() => { if (selectedPage) dispatch({ type: 'duplicate-page', pageId: selectedPage.id }); }}
+                onRemovePage={() => { if (selectedPage) dispatch({ type: 'remove-page', pageId: selectedPage.id }); }}
+                onOpenEditor={() => dispatch({ type: 'set-center-view', view: 'pages' })}
+              />
+            )}
+          </aside>
+        )}
       </main>
+      <footer className="office-status-bar">
+        <span>{mode.pageNoun} {project.pages.length} 页 · {scene.engine === 'threejs' ? 'Three.js' : 'Babylon.js'} · {project.framework.toUpperCase()}</span>
+        <span>{state.console[state.console.length - 1]?.text || '就绪'}</span>
+        <span>16:9 自由画布 · Office 选项卡</span>
+      </footer>
     </div>
   );
 }

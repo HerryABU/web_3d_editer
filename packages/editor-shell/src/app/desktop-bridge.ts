@@ -54,6 +54,13 @@ export interface DesktopGgbImportLike {
   };
 }
 
+export interface DesktopCompileResultLike {
+  ok: boolean;
+  files: Array<{ path: string; content: string; base64?: boolean }>;
+  logs: string[];
+  durationMs: number;
+}
+
 export interface DesktopBridgeLike {
   isDesktop: true;
   info: () => Promise<DesktopInfoLike>;
@@ -68,6 +75,10 @@ export interface DesktopBridgeLike {
   readVendorAsset?: (file: string) => Promise<Uint8Array | null>;
   /** 原生加速 .ggb 加载 */
   importGgb?: (bytes: Uint8Array) => Promise<DesktopGgbImportLike | null>;
+  /** 内嵌 Node.js + Vite 编译 AI 生成的 React / Vue 项目 */
+  compileProject?: (
+    files: Array<{ path: string; content: string }>, framework: 'react' | 'vue',
+  ) => Promise<DesktopCompileResultLike | null>;
 }
 
 /** 只接受由桌面壳 preload 注入且带 info() 的对象，避免页面里被任意对象冒充。 */
