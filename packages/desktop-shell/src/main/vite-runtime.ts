@@ -63,9 +63,22 @@ function collectDist(root: string, distDir: string): CompiledProjectFile[] {
   return out.sort((a, b) => a.path.localeCompare(b.path));
 }
 
+function resolvePackageEntry(runtimeRoot: string, name: string): string {
+  const packageDir = join(runtimeRoot, 'modules', name);
+  const manifest = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf-8')) as {
+    main?: string;
+    exports?: Record<string, unknown> | string;
+  };
+  const dot = typeof manifest.exports === 'object' && manifest.exports ? manifest.exports['.'] : undefined;
+  const entry = typeof dot === 'string' ? dot
+    : (dot && typeof dot === 'object' ? ((dot as Record<string, unknown>).require || (dot as Record<string, unknown>).default) : undefined)
+    || manifest.main || 'index.js';
+  return join(packageDir, String(entry));
+}
+
 function pluginFactory(name: string, runtimeRoot: string): () => unknown {
   const req = createRequire(join(runtimeRoot, 'package.json'));
-  const loaded = req(name) as { default?: () => unknown } | (() => unknown);
+  const loaded = req(resolvePackageEntry(runtimeRoot, name)) as { default?: () => unknown } | (() => unknown);
   const factory = typeof loaded === 'function' ? loaded : loaded.default;
   if (typeof factory !== 'function') throw new Error(`内嵌插件不可用：${name}`);
   return factory as () => unknown;
@@ -80,7 +93,7 @@ export async function compileGeneratedProject(
   const started = Date.now();
   const runtimeRoot = options.runtimeRoot ?? resolveNodeRuntimeRoot();
   const req = createRequire(join(runtimeRoot, 'package.json'));
-  const vite = req('vite') as {
+  const vite = req(resolvePackageEntry(runtimeRoot, 'vite')) as {
     build: (config: Record<string, unknown>) => Promise<unknown>;
   };
   const pluginName = framework === 'vue' ? '@vitejs/plugin-vue' : '@vitejs/plugin-react';
@@ -94,7 +107,7 @@ export async function compileGeneratedProject(
 
     const alias: Record<string, string> = {};
     const addAlias = (name: string, target: string) => {
-      const full = join(runtimeRoot, 'node_modules', target);
+      const full = join(runtimeRoot, 'modules', target);
       if (existsSync(full)) alias[name] = full;
     };
     if (framework === 'vue') {
@@ -116,6 +129,8 @@ export async function compileGeneratedProject(
         outDir: distDir,
         emptyOutDir: true,
         minify: false,
+        // 内嵌运行时目录名为 modules（避开 .gitignore 的 node_modules 规则），需显式纳入 CJS 转换
+        commonjsOptions: { include: [/modules/, /node_modules/] },
         rollupOptions: { input: join(root, 'index.html') },
       },
     });

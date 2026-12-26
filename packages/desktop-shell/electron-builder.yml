@@ -25,6 +25,8 @@ extraResources:
     to: native
   - from: runtime
     to: runtime
+    filter:
+      - "**/*"
 
 win:
   target:

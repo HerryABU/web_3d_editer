@@ -6,7 +6,7 @@ import { buildAiPromptBundle, DEFAULT_SYSTEM_PROMPT, generateOfflineProject } fr
 import { compileGeneratedProject, resolveNodeRuntimeRoot } from '../src/main/vite-runtime.ts';
 
 const root = resolveNodeRuntimeRoot();
-const hasVite = existsSync(join(root, 'node_modules', 'vite', 'package.json'));
+const hasVite = existsSync(join(root, 'modules', 'vite', 'package.json'));
 
 test(
   '内嵌 Node.js + Vite 运行时编译 React 与 Vue AI 生成项目',

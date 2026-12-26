@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const sourceModules = join(root, 'node_modules');
 const runtimeDir = join(root, 'packages', 'desktop-shell', 'runtime');
-const targetModules = join(runtimeDir, 'node_modules');
+const targetModules = join(runtimeDir, 'modules');
 
 const ENTRY_PACKAGES = [
   'vite', '@vitejs/plugin-react', '@vitejs/plugin-vue',
@@ -52,4 +52,4 @@ writeFileSync(join(runtimeDir, 'package.json'), JSON.stringify({
   name: 'web3d-node-runtime', version: '0.1.0', private: true, type: 'module',
 }, null, 2) + '\n', 'utf-8');
 copyFileSync(join(root, 'package-lock.json'), join(runtimeDir, 'package-lock.json'));
-console.log(`[node-runtime] staged ${names.length} packages into packages/desktop-shell/runtime`);
+console.log(`[node-runtime] staged ${names.length} packages into packages/desktop-shell/runtime/modules`);
