@@ -102,4 +102,9 @@ Electron 40.8.5 实测（`file://` 桌面运行时，主进程直接调用页面
 后续接入点：
 
 1. ~~`rustc` 就绪后执行 `npm run native:build -- --only rust`~~ —— 已完成，Rust 条件测试已启用并通过。
-2. 将 `renderHtmlToPdf` / `renderHtmlThumbnail` 接到 TopBar 的「导出」入口，并把 `@web3d/native-bridge` 的运行时注入桌面壳主进程（打包时指定 `nativeRoot = resources/native`，electron-builder `asarUnpack: "**/*.node"`）。
+2. **导出入口已接入**（2026-12-26 第二轮）：
+   - TopBar 新增「导出 HTML ▾」面板（层级自动判定：交互式 HTML / 3D HTML / 多页 HTML；打包方式单文件或多文件；逻辑预设 ppt / scroll / plain）与「导出 PDF」按钮（桌面壳有 `renderPdf` 才可用，浏览器版禁用并提示）。
+   - 桌面壳新增白名单 IPC `web3d:desktop:render-pdf`（preload `renderPdf(html, options)` → 主进程 `renderHtmlToPdf(html, createElectronPageRenderHost(), options)`），选项在 handler 内白名单过滤。
+   - PDF 源由 `publishPdfSource(project)` 生成：plain 平铺单文件 + `@media print` 每张 `.pub-page` 独立分页、无翻页脚本/控件。
+   - Electron 40.8.5 端到端实测（file:// 加载 `editor-shell/dist` + 真实 preload）：`导出 HTML` 单文件 16,771 B（plain、0 script、1 页）、多文件 ZIP 18,186 B（PK 头，含 `smoke-deck/index.html` 与 `smoke-deck/assets/publish.js`，选多文件时预设禁用）、`导出 PDF` 24,527 B（`%PDF-` 头）；日志输出「已导出 HTML 成品 / 已导出 PDF」。
+3. 待办：把 `@web3d/native-bridge` 的运行时（`nativeRoot = resources/native` + electron-builder `asarUnpack: "**/*.node"`）注入打包后的主进程；缩略图 UI 与 3D HTML 的真 WebGL 舞台仍在后续阶段。

@@ -1,7 +1,7 @@
 # HTML 发布体系与桌面技术栈选型（ADR）
 
 日期：2026-12-26
-状态：HTML 发布 v1 已落地；3D WebGL 舞台与编辑器导出入口为下一阶段
+状态：HTML 发布 v1 已落地（编辑器顶栏已接入「导出 HTML」与桌面端「导出 PDF」）；3D WebGL 舞台仍在下一阶段
 说明：第 3 节的 Tauri / Go 建议已被 `docs/desktop-native-architecture.md`（Electron + Node.js + Rust + C++）取代
 
 ## 1. 背景
