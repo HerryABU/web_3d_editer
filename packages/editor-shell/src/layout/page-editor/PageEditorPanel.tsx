@@ -113,6 +113,7 @@ export function PageEditorPanel(props: PageEditorPanelProps) {
                 block={block}
                 selected={props.selectedBlockId === block.id}
                 pages={project.pages}
+                project={project}
                 index={index}
                 total={page.blocks.length}
                 dragging={drag.draggingId === block.id}

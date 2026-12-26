@@ -1,9 +1,14 @@
-import type { DragEvent } from 'react';
+import { useMemo, type DragEvent } from 'react';
 import {
   BLOCK_CATALOG,
-  type BlockTone, type ButtonAction, type PageDocument, type TextBlock,
+  type BlockTone, type ButtonAction, type PageDocument, type ProjectDocument, type TextBlock,
 } from '@web3d/project-model';
+import { projectScope } from '../../app/project-variables.ts';
 import type { DropPosition } from '../dnd.ts';
+import { FormulaEditor } from './blocks/FormulaEditor.tsx';
+import { Scene3dEditor } from './blocks/Scene3dEditor.tsx';
+import { StateTextEditor } from './blocks/StateTextEditor.tsx';
+import { TextboxEditor } from './blocks/TextboxEditor.tsx';
 
 const ACTION_LABEL: Record<ButtonAction, string> = {
   next: '下一页', prev: '上一页', restart: '重新开始', jump: '跳转到指定页',
@@ -14,6 +19,7 @@ export interface BlockEditorProps {
   block: TextBlock;
   selected: boolean;
   pages: PageDocument[];
+  project: ProjectDocument;
   index: number;
   total: number;
   dragging: boolean;
@@ -34,6 +40,7 @@ export function BlockEditor(props: BlockEditorProps) {
   const { block } = props;
   const label = BLOCK_CATALOG.find((item) => item.type === block.type)?.label || block.type;
   const stop = (event: { stopPropagation: () => void }) => event.stopPropagation();
+  const scope = useMemo(() => projectScope(props.project), [props.project]);
 
   const body = (() => {
     switch (block.type) {
@@ -106,6 +113,14 @@ export function BlockEditor(props: BlockEditorProps) {
             )}
           </div>
         );
+      case 'textbox':
+        return <TextboxEditor block={block} scope={scope} onChange={props.onChange} />;
+      case 'formula':
+        return <FormulaEditor block={block} scope={scope} onChange={props.onChange} />;
+      case 'stateText':
+        return <StateTextEditor block={block} scope={scope} onChange={props.onChange} />;
+      case 'scene3d':
+        return <Scene3dEditor block={block} scene={props.project.scene} onChange={props.onChange} />;
       default:
         return null;
     }
