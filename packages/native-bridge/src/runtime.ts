@@ -1,0 +1,137 @@
+import {
+  downsampleRgbaFallback,
+  fnv1a64HexFallback,
+  searchFilesFallback,
+  searchTextFallback,
+  validateDownsampleInput,
+} from './fallback.ts';
+import {
+  NATIVE_LAYER_NAMES,
+  loadNativeLayer,
+  toLayerReport,
+  type LoadNativeOptions,
+  type LoadedNativeLayer,
+} from './loader.ts';
+import type {
+  CppRenderNativeModule,
+  NativeLayerName,
+  NativeLayerReport,
+  NativeRuntime,
+  RustCoreNativeModule,
+  SearchFile,
+  SearchHit,
+  SearchOptions,
+} from './types.ts';
+
+export interface NativeRuntimeOptions {
+  /** 强制只走 TS 回退（诊断 / 无原生二进制环境），仍返回完整状态报告 */
+  forceFallback?: boolean;
+  loader?: LoadNativeOptions;
+}
+
+const DEFAULT_MAX_HITS_PER_FILE = 20;
+
+function assertSearchArgs(query: string, options: SearchOptions): { caseSensitive: boolean; limit: number } {
+  if (typeof query !== 'string') throw new TypeError('query 必须是字符串');
+  const caseSensitive = options.caseSensitive === true;
+  const limit = options.maxHitsPerFile ?? DEFAULT_MAX_HITS_PER_FILE;
+  if (!Number.isInteger(limit) || limit < 1) throw new RangeError('maxHitsPerFile 必须是正整数');
+  return { caseSensitive, limit };
+}
+
+/**
+ * 创建原生运行时：优先调用 Rust / C++ 扩展，缺失、加载失败或调用抛错时自动回退到纯 TS 实现。
+ * 只在主进程或 utilityProcess 中使用（不要在渲染进程 / Web Worker 里加载 .node）。
+ */
+export function createNativeRuntime(options: NativeRuntimeOptions = {}): NativeRuntime {
+  const layers = new Map<NativeLayerName, LoadedNativeLayer>();
+  for (const name of NATIVE_LAYER_NAMES) {
+    layers.set(name, loadNativeLayer(name, { ...options.loader, enabled: options.forceFallback ? false : options.loader?.enabled }));
+  }
+
+  const layer = (name: NativeLayerName): LoadedNativeLayer => layers.get(name) as LoadedNativeLayer;
+
+  function markUnavailable(name: NativeLayerName, error: unknown): void {
+    const current = layer(name);
+    const message = error instanceof Error ? error.message : String(error);
+    current.loaded = false;
+    current.error = `原生调用失败，已回退 TS：${message}`;
+    current.module = null;
+  }
+
+  function describe(): NativeLayerReport[] {
+    return NATIVE_LAYER_NAMES.map((name) => toLayerReport(layer(name)));
+  }
+
+  function hashText(input: string): string {
+    if (typeof input !== 'string') throw new TypeError('hashText 输入必须是字符串');
+    const rust = layer('rust-core');
+    if (rust.loaded && rust.module) {
+      try {
+        return (rust.module as RustCoreNativeModule).fnv1a64Hex(input);
+      } catch (error) {
+        markUnavailable('rust-core', error);
+      }
+    }
+    return fnv1a64HexFallback(input);
+  }
+
+  function search(files: readonly SearchFile[], query: string, searchOptions: SearchOptions = {}): SearchHit[] {
+    const { caseSensitive, limit } = assertSearchArgs(query, searchOptions);
+    if (!query) return [];
+    const rust = layer('rust-core');
+    if (rust.loaded && rust.module) {
+      try {
+        const hits: SearchHit[] = [];
+        for (const file of files) {
+          const found = (rust.module as RustCoreNativeModule)
+            .searchText(file.text, query, caseSensitive)
+            .slice(0, limit);
+          for (const hit of found) {
+            hits.push({ path: file.path, line: hit.line, column: hit.column, preview: hit.preview });
+          }
+        }
+        return hits;
+      } catch (error) {
+        markUnavailable('rust-core', error);
+      }
+    }
+    return searchFilesFallback(files, query, { caseSensitive, maxHitsPerFile: limit });
+  }
+
+  function downsampleRgba(
+    width: number,
+    height: number,
+    pixels: Uint8Array,
+    targetWidth: number,
+    targetHeight: number,
+  ): Uint8Array {
+    validateDownsampleInput({ width, height, pixels, targetWidth, targetHeight });
+    const cpp = layer('cpp-render');
+    if (cpp.loaded && cpp.module) {
+      try {
+        const result = (cpp.module as CppRenderNativeModule).downsampleRgba(width, height, pixels, targetWidth, targetHeight);
+        if (result instanceof Uint8Array && result.length === targetWidth * targetHeight * 4) {
+          return result;
+        }
+        throw new Error('downsampleRgba 返回值不是预期长度的 Uint8Array');
+      } catch (error) {
+        markUnavailable('cpp-render', error);
+      }
+    }
+    return downsampleRgbaFallback(width, height, pixels, targetWidth, targetHeight);
+  }
+
+  return {
+    get layers() {
+      return describe();
+    },
+    hashText,
+    search,
+    downsampleRgba,
+    describe,
+  };
+}
+
+// 仅供测试与诊断：直接暴露单文件检索回退，便于和原生语义对照。
+export { searchTextFallback };
