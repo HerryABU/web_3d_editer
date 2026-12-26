@@ -4,7 +4,7 @@ import {
   GAME_PREVIEW_ENTRY, buildZip, gamePreviewEntrySource, renderDocumentPreviewHtml,
   renderGamePreviewOverlayHtml, renderPagesOverlayHtml,
 } from '@web3d/project-codegen';
-import { coerceProject, modeDescriptor, pageKindForMode, type BlockType, type GameLevelConfig, type PageDocument, type SlideLayoutDescriptor, type TextBlock } from '@web3d/project-model';
+import { coerceProject, defaultBlockFrame, modeDescriptor, pageKindForMode, type BlockType, type GameLevelConfig, type PageDocument, type SlideLayoutDescriptor, type TextBlock } from '@web3d/project-model';
 import {
   addEntity, defaultComponent, removeEntity, renameEntity, reparentEntity, setComponent,
   toggleVisibility,
@@ -278,7 +278,14 @@ export function App() {
     },
     onSelectBlock: (id: string | null) => dispatch({ type: 'select-block', id }),
     onAddBlock: (blockType: BlockType, patch?: Partial<TextBlock>) => {
-      if (selectedPage) dispatch({ type: 'add-block', pageId: selectedPage.id, blockType, afterBlockId: state.selectedBlockId, patch });
+      if (!selectedPage) return;
+      const free = selectedPage.canvas?.mode === 'free';
+      let finalPatch = patch;
+      if (free && !patch?.frame) {
+        const maxZ = selectedPage.blocks.reduce((max, block) => Math.max(max, block.frame?.z ?? 0), 0);
+        finalPatch = { ...patch, frame: defaultBlockFrame(blockType, selectedPage.blocks.length, maxZ + 1) };
+      }
+      dispatch({ type: 'add-block', pageId: selectedPage.id, blockType, afterBlockId: state.selectedBlockId, patch: finalPatch });
     },
     onSetVariable: (name: string, value: number) => dispatch({ type: 'set-project-variable', name, value }),
     onSetEntryPage: (pageId: string | null) => dispatch({ type: 'set-game-entry', pageId }),
