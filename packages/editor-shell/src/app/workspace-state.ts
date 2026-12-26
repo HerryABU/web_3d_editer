@@ -1,7 +1,8 @@
 import {
-  addPage, addTextBlock, applySlideLayout, canApplySlideLayout, createProject, duplicateBlock, duplicatePage, findPage,
-  findProjectTemplate, frameworkDescriptor, modeDescriptor, moveBlock, movePage, removeBlock, removePage, reorderBlock,
-  reorderPage, updateBlock, updateLevelConfig, updatePage, withFramework, withMode, withPages, withVariable,
+  addPage, addTextBlock, applySlideLayout, canApplySlideLayout, createBlankProject, createProject, duplicateBlock,
+  duplicatePage, findPage, findProjectTemplate, frameworkDescriptor, modeDescriptor, moveBlock, movePage, removeBlock,
+  removePage, reorderBlock, reorderPage, resolveEntryPageId, updateBlock, updateLevelConfig, updatePage, withEntryPage,
+  withFramework, withMode, withPages, withVariable,
   type BlockType, type GameLevelConfig, type PageDocument, type PageKind, type ProjectDocument, type ProjectMode,
   type SlideLayoutId, type TextBlock, type UiFramework,
 } from '@web3d/project-model';
@@ -67,6 +68,7 @@ export type WorkspaceAction =
   | { type: 'move-page'; pageId: string; direction: -1 | 1 }
   | { type: 'update-page'; pageId: string; patch: Partial<Pick<PageDocument, 'title' | 'subtitle' | 'kind'>> }
   | { type: 'update-level'; pageId: string; patch: Partial<GameLevelConfig> }
+  | { type: 'set-game-entry'; pageId: string | null }
   | { type: 'add-block'; pageId: string; blockType: BlockType; afterBlockId?: string | null; patch?: Partial<TextBlock> }
   | { type: 'set-project-variable'; name: string; value: number }
   | { type: 'update-block'; pageId: string; blockId: string; patch: Partial<TextBlock> }
@@ -81,9 +83,12 @@ export type WorkspaceAction =
   | { type: 'set-preview'; html: string | null; lineOffset?: number }
   | { type: 'log'; entry: ConsoleEntry };
 
-/** 页面为主的模式默认打开页面列表与页面编辑视图。 */
-export function prefersPages(mode: ProjectMode): boolean {
-  return mode === 'document' || mode === 'game';
+/**
+ * 页面设计与 3D 场景设计是两个独立页面：新建项目 / 切换模式后先落到空白页面设计视图，
+ * 3D 模型与运动在独立的「3D 设计」页面摆好后，再通过「插入 3D 演示」嵌入页面。
+ */
+export function prefersPages(_mode: ProjectMode): boolean {
+  return true;
 }
 
 function appendLog(state: WorkspaceState, text: string, level: 'info' | 'error' = 'info'): ConsoleEntry[] {
@@ -106,7 +111,7 @@ export function createWorkspaceState(
   engine: ViewportEngine = 'threejs',
   options: { mode?: ProjectMode; framework?: UiFramework; project?: ProjectDocument } = {},
 ): WorkspaceState {
-  const project = options.project || createProject({ engine, mode: options.mode || 'project', framework: options.framework || 'react' });
+  const project = options.project || createBlankProject({ engine, mode: options.mode || 'project', framework: options.framework || 'react' });
   const pagesFirst = prefersPages(project.mode);
   const base: WorkspaceState = {
     history: createHistory(project),
@@ -126,7 +131,7 @@ export function createWorkspaceState(
     previewLineOffset: 0,
     console: [{
       level: 'info',
-      text: `已加载 ${project.scene.engine === 'threejs' ? 'Three.js' : 'Babylon.js'} · ${modeDescriptor(project.mode).label} · ${frameworkDescriptor(project.framework).label}（${project.pages.length} 页）`,
+      text: `已加载 ${project.scene.engine === 'threejs' ? 'Three.js' : 'Babylon.js'} · ${modeDescriptor(project.mode).label} · ${frameworkDescriptor(project.framework).label}（${project.pages.length} 页，空白页起步）`,
     }],
     lastCommitAt: 0,
   };
@@ -150,7 +155,9 @@ function applyPages(
   label: string,
   options: { coalesce?: boolean; selectPageId?: string | null; selectBlockId?: string | null } = {},
 ): WorkspaceState {
-  const project = withPages(state.history.present, pages);
+  const base = withPages(state.history.present, pages);
+  const project = base.entryPageId && !pages.some((page) => page.id === base.entryPageId && page.kind === 'level')
+    ? withEntryPage(base, null) : base;
   const next = commitProject(state, project, label, options.coalesce);
   const desired = {
     ...next,
@@ -229,10 +236,10 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
       return { ...committed, console: appendLog(state, `动态文本 / 交互界面框架：${frameworkDescriptor(action.framework).label} ${frameworkDescriptor(action.framework).version}`) };
     }
     case 'new-project': {
-      const fresh = createProject({ engine: action.engine, mode: project.mode, framework: project.framework, name: project.name });
+      const fresh = createBlankProject({ engine: action.engine, mode: project.mode, framework: project.framework, name: project.name });
       return {
         ...createWorkspaceState(action.engine, { project: fresh }),
-        console: appendLog(state, `已用 ${action.engine === 'threejs' ? 'Three.js' : 'Babylon.js'} 重新创建场景`),
+        console: appendLog(state, `已用 ${action.engine === 'threejs' ? 'Three.js' : 'Babylon.js'} 重新创建空白页面（游戏入口需重新定义）`),
       };
     }
     case 'create-from-template': {
@@ -291,6 +298,16 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
       return applyPages(state, updatePage(project.pages, action.pageId, action.patch), '编辑页面信息', { coalesce: true });
     case 'update-level':
       return applyPages(state, updateLevelConfig(project.pages, action.pageId, action.patch), '修改关卡配置', { coalesce: true });
+    case 'set-game-entry': {
+      const next = withEntryPage(project, action.pageId);
+      if (next === project) return state;
+      const committed = commitProject(state, next, action.pageId === null ? '清除游戏入口' : '设为游戏入口');
+      const page = action.pageId ? next.pages.find((item) => item.id === action.pageId) : null;
+      return {
+        ...committed,
+        console: appendLog(state, page ? `游戏入口已设为「${page.title}」：导出项目将从这一关开始` : '已清除游戏入口'),
+      };
+    }
     case 'add-block': {
       const added = addTextBlock(project.pages, action.pageId, action.blockType, action.afterBlockId, action.patch);
       if (!added.block) return state;

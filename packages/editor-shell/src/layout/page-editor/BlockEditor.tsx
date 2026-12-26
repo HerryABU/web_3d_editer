@@ -7,6 +7,7 @@ import { projectScope } from '../../app/project-variables.ts';
 import type { DropPosition } from '../dnd.ts';
 import { FormulaEditor } from './blocks/FormulaEditor.tsx';
 import { Scene3dEditor } from './blocks/Scene3dEditor.tsx';
+import { ShapeBarEditor } from './blocks/ShapeBarEditor.tsx';
 import { StateTextEditor } from './blocks/StateTextEditor.tsx';
 import { TextboxEditor } from './blocks/TextboxEditor.tsx';
 
@@ -115,6 +116,8 @@ export function BlockEditor(props: BlockEditorProps) {
         );
       case 'textbox':
         return <TextboxEditor block={block} scope={scope} onChange={props.onChange} />;
+      case 'shape':
+        return <ShapeBarEditor block={block} onChange={props.onChange} />;
       case 'formula':
         return <FormulaEditor block={block} scope={scope} onChange={props.onChange} />;
       case 'stateText':

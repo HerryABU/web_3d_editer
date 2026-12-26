@@ -126,7 +126,7 @@ export function App() {
         }
         if (projectCompiling) return;
         const gameFiles = projectResult.files
-          .filter((file) => /^src\/(content|game\/core|game\/runtime)\.ts$/.test(file.path))
+          .filter((file) => /^src\/(content|game\/(core|runtime|entry))\.ts$/.test(file.path))
           .map((file) => ({ path: file.path, content: file.content }));
         const bundle = await bundleVirtualFiles(
           [...gameFiles, { path: GAME_PREVIEW_ENTRY, content: gamePreviewEntrySource() }],
@@ -223,6 +223,7 @@ export function App() {
       if (selectedPage) dispatch({ type: 'add-block', pageId: selectedPage.id, blockType, afterBlockId: state.selectedBlockId, patch });
     },
     onSetVariable: (name: string, value: number) => dispatch({ type: 'set-project-variable', name, value }),
+    onSetEntryPage: (pageId: string | null) => dispatch({ type: 'set-game-entry', pageId }),
     onUpdateBlock: (blockId: string, patch: Partial<TextBlock>) => {
       if (selectedPage) dispatch({ type: 'update-block', pageId: selectedPage.id, blockId, patch });
     },
@@ -313,6 +314,7 @@ export function App() {
             <PagesPanel
               pages={project.pages}
               selectedPageId={selectedPage?.id || null}
+              entryPageId={project.entryPageId || null}
               mode={project.mode}
               onSelect={(id) => dispatch({ type: 'select-page', id })}
               onAdd={() => dispatch({ type: 'add-page', kind: pageKindForMode(project.mode), afterId: selectedPage?.id ?? null })}
@@ -325,9 +327,9 @@ export function App() {
         </aside>
         <div className="center-column">
           <div className="center-tabs">
-            <button className={state.centerView === 'viewport' && !state.playing ? 'active' : ''} onClick={() => dispatch({ type: 'set-center-view', view: 'viewport' })}>3D 视口</button>
-            <button className={state.centerView === 'pages' && !state.playing ? 'active' : ''} onClick={() => dispatch({ type: 'set-center-view', view: 'pages' })}>页面编辑 · {mode.pageNoun}</button>
-            <span className="center-tab-hint">场景树 / 3D 编辑与 Office 式页面文本编辑可随时切换</span>
+            <button className={state.centerView === 'pages' && !state.playing ? 'active' : ''} onClick={() => dispatch({ type: 'set-center-view', view: 'pages' })}>页面设计 · {mode.pageNoun}</button>
+            <button className={state.centerView === 'viewport' && !state.playing ? 'active' : ''} onClick={() => dispatch({ type: 'set-center-view', view: 'viewport' })}>3D 设计 · 场景与运动</button>
+            <span className="center-tab-hint">先创建空白页面并排版文本框 / 图形条，再把 3D 演示插入页面；这是两个独立设计页面</span>
           </div>
           <MotionCommandBar scene={scene} selectedEntityId={state.selectedEntityId} onRun={handleMotionCommand} />
           {showViewport ? (
@@ -367,6 +369,7 @@ export function App() {
               onDuplicateBlock={pageActions.onDuplicateBlock}
               onReorderBlock={pageActions.onReorderBlock}
               onSetVariable={pageActions.onSetVariable}
+              onSetEntryPage={pageActions.onSetEntryPage}
               onOpenViewport={() => dispatch({ type: 'set-center-view', view: 'viewport' })}
             />
           )}

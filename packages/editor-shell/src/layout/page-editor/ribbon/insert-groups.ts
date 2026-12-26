@@ -15,7 +15,7 @@ export interface InsertRibbonGroup {
 }
 
 const GROUP_LAYOUT: Array<{ id: InsertRibbonGroup['id']; title: string; types: BlockType[] }> = [
-  { id: 'text', title: '文本与内容块', types: ['textbox', 'heading', 'paragraph', 'bullets', 'callout', 'stat', 'button'] },
+  { id: 'text', title: '文本与图形块', types: ['textbox', 'shape', 'heading', 'paragraph', 'bullets', 'callout', 'stat', 'button'] },
   { id: 'formula', title: '公式与动态文本', types: ['formula', 'stateText'] },
 ];
 

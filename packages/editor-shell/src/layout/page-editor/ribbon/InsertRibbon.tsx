@@ -4,6 +4,7 @@ import type { RibbonAddBlock } from './types.ts';
 
 const BLOCK_ICON: Record<BlockType, string> = {
   textbox: 'T',
+  shape: '▬',
   heading: 'H',
   paragraph: '¶',
   bullets: '•',
@@ -60,7 +61,7 @@ export function InsertRibbon(props: InsertRibbonProps) {
       ))}
       <div className="ribbon-group ribbon-tip-group">
         <span className="ribbon-group-title">空白页起步</span>
-        <p className="ribbon-tip">新页面默认是空白页。页面里的 3D 内容就是一块「3D 演示」舞台，可随时插入多块、调整高度或聚焦到某个对象。</p>
+        <p className="ribbon-tip">先创建空白页面，像 PPT 一样放文本框与图形条；3D 模型与运动是后面再插入的「3D 演示」块，可插入多块、调整高度或聚焦到某个对象。</p>
       </div>
     </div>
   );

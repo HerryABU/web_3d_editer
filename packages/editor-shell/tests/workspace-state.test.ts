@@ -14,17 +14,21 @@ function current(state: WorkspaceState): ProjectDocument {
   return state.history.present;
 }
 
-test('default workspace hosts a project document with pages, scene and framework', () => {
+test('default workspace starts on a blank page in page design, separate from the 3D design view', () => {
   const state = createWorkspaceState('threejs');
   assert.equal(current(state).mode, 'project');
   assert.equal(current(state).framework, 'react');
-  assert.ok(current(state).pages.length >= 1);
+  assert.equal(current(state).pages.length, 1);
+  assert.deepEqual(current(state).pages[0].blocks, [], 'new project opens on a blank page, not 3D content');
   assert.equal(state.selectedPageId, current(state).pages[0].id);
-  assert.equal(state.leftTab, 'scene');
+  assert.equal(state.leftTab, 'pages');
+  assert.equal(state.centerView, 'pages');
+  assert.equal(state.rightTab, 'page');
   assert.equal(prefersPages('document'), true);
   assert.equal(prefersPages('game'), true);
-  assert.equal(prefersPages('demo'), false);
+  assert.equal(prefersPages('demo'), true);
   assert.match(state.console[0].text, /项目模式/);
+  assert.match(state.console[0].text, /空白页起步/);
 });
 
 test('switching project modes keeps scene/name, rebuilds pages and flips workspace to pages', () => {
@@ -38,8 +42,10 @@ test('switching project modes keeps scene/name, rebuilds pages and flips workspa
   assert.equal(current(game).mode, 'game');
   assert.equal(current(game).name, 'Arena Quest');
   assert.equal(current(game).scene, current(renamed).scene);
-  assert.equal(current(game).pages.length, 3);
+  assert.equal(current(game).pages.length, 1);
   assert.ok(current(game).pages.every((page) => page.kind === 'level' && page.level));
+  assert.deepEqual(current(game).pages[0].blocks, [], 'switching to game mode also starts blank');
+  assert.equal(current(game).entryPageId, undefined, 'game entry has to be defined explicitly');
   assert.equal(game.leftTab, 'pages');
   assert.equal(game.rightTab, 'page');
   assert.equal(game.selectedPageId, current(game).pages[0].id);
@@ -49,12 +55,15 @@ test('switching project modes keeps scene/name, rebuilds pages and flips workspa
   assert.equal(same, game, 'same mode is a no-op');
 
   const doc = run(game, { type: 'set-mode', mode: 'document' });
-  assert.ok(current(doc).pages.every((page) => page.kind === 'slide'));
+  assert.ok(current(doc).pages.every((page) => page.kind === 'slide' && page.blocks.length === 0));
   assert.equal(current(doc).scene, current(game).scene, 'scene survives mode switches');
 
   const demo = run(doc, { type: 'set-mode', mode: 'demo' });
   assert.equal(current(demo).pages.length, 1);
-  assert.equal(demo.leftTab, 'scene');
+  assert.equal(current(demo).pages[0].kind, 'demo');
+  assert.deepEqual(current(demo).pages[0].blocks, []);
+  assert.equal(demo.leftTab, 'pages');
+  assert.equal(demo.centerView, 'pages');
   assert.equal(current(demo).scene, current(game).scene);
 });
 
@@ -77,13 +86,13 @@ test('page mutations add, duplicate, reorder, update and remove pages with valid
   const firstId = current(state).pages[0].id;
 
   state = run(state, { type: 'add-page', kind: 'slide' });
-  assert.equal(current(state).pages.length, 4);
-  assert.equal(state.selectedPageId, current(state).pages[3].id);
-  assert.match(current(state).pages[3].title, /新页面/);
+  assert.equal(current(state).pages.length, 2);
+  assert.equal(state.selectedPageId, current(state).pages[1].id);
+  assert.match(current(state).pages[1].title, /新页面/);
 
   const selected = state.selectedPageId!;
   state = run(state, { type: 'duplicate-page', pageId: selected });
-  assert.equal(current(state).pages.length, 5);
+  assert.equal(current(state).pages.length, 3);
   assert.match(current(state).pages.find((p) => p.id === state.selectedPageId)!.title, /副本/);
 
   state = run(state, { type: 'update-page', pageId: firstId, patch: { title: '封面', subtitle: '年度汇报' } });
@@ -112,10 +121,11 @@ test('page mutations add, duplicate, reorder, update and remove pages with valid
 test('text blocks and game level configuration edit through history with coalescing', () => {
   let state = run(createWorkspaceState('threejs'), { type: 'set-mode', mode: 'game' });
   const pageId = current(state).pages[0].id;
-  const initialBlocks = current(state).pages[0].blocks.length;
+  assert.deepEqual(current(state).pages[0].blocks, [], 'blank game level page starts without blocks');
 
+  state = run(state, { type: 'add-block', pageId, blockType: 'paragraph' });
   state = run(state, { type: 'add-block', pageId, blockType: 'heading' });
-  assert.equal(current(state).pages[0].blocks.length, initialBlocks + 1);
+  assert.equal(current(state).pages[0].blocks.length, 2);
   const blockId = state.selectedBlockId!;
   const heading = current(state).pages[0].blocks.find((b) => b.id === blockId)!;
   assert.equal(heading.type, 'heading');
@@ -128,9 +138,9 @@ test('text blocks and game level configuration edit through history with coalesc
   assert.equal(state.history.past.length, pastAfterEdit, 'rapid edits within the same label coalesce');
 
   state = run(state, { type: 'move-block', pageId, blockId, direction: -1 });
-  assert.equal(current(state).pages[0].blocks[initialBlocks - 1].id, blockId);
+  assert.equal(current(state).pages[0].blocks[0].id, blockId);
   state = run(state, { type: 'move-block', pageId, blockId, direction: 1 });
-  assert.equal(current(state).pages[0].blocks[initialBlocks].id, blockId);
+  assert.equal(current(state).pages[0].blocks[1].id, blockId);
 
   state = run(state, { type: 'update-level', pageId, patch: { goal: 'survive', targetCount: 0, timeLimit: 45, reward: '终极徽章' } });
   const level = current(state).pages[0].level!;
@@ -164,12 +174,14 @@ test('scene commits update nested scene while undo restores pages and reconciles
 
 test('select-page switches right tab to page and keeps block selection valid', () => {
   let state = run(createWorkspaceState('threejs'), { type: 'set-mode', mode: 'document' });
-  const second = current(state).pages[1].id;
+  state = run(state, { type: 'add-page', kind: 'slide' });
+  const second = state.selectedPageId!;
+  state = run(state, { type: 'add-block', pageId: second, blockType: 'shape' });
+  const blockId = state.selectedBlockId!;
   state = run(state, { type: 'select-page', id: second });
   assert.equal(state.selectedPageId, second);
   assert.equal(state.rightTab, 'page');
   assert.equal(state.centerView, 'pages');
-  const blockId = current(state).pages[1].blocks[0].id;
   state = run(state, { type: 'select-block', id: blockId });
   assert.equal(state.selectedBlockId, blockId);
   assert.equal(run(state, { type: 'select-page', id: 'missing' }), state);
@@ -240,7 +252,7 @@ test('apply-layout swaps the page blocks, clears block selection and is undoable
   assert.match(state.history.label, /版式/);
 
   state = run(state, { type: 'undo' });
-  assert.ok(current(state).pages[0].blocks.some((b) => b.type === 'button'));
+  assert.deepEqual(current(state).pages[0].blocks, [], 'undo restores the blank document page');
 
   const game = run(createWorkspaceState('threejs'), { type: 'set-mode', mode: 'game' });
   assert.equal(run(game, { type: 'apply-layout', pageId: current(game).pages[0].id, layoutId: 'cover' }), game);
@@ -248,6 +260,7 @@ test('apply-layout swaps the page blocks, clears block selection and is undoable
 
 test('reorder-page, duplicate-block and reorder-block flow through history', () => {
   let state = run(createWorkspaceState('threejs'), { type: 'set-mode', mode: 'document' });
+  state = run(state, { type: 'add-page', kind: 'slide' }, { type: 'add-page', kind: 'slide' });
   const ids = current(state).pages.map((p) => p.id);
   state = run(state, { type: 'reorder-page', pageId: ids[0], toIndex: 2 });
   assert.deepEqual(current(state).pages.map((p) => p.id), [ids[1], ids[2], ids[0]]);
@@ -255,6 +268,7 @@ test('reorder-page, duplicate-block and reorder-block flow through history', () 
 
   const pageId = state.selectedPageId!;
   assert.equal(pageId, ids[0], 'dragged page stays selected');
+  state = run(state, { type: 'add-block', pageId, blockType: 'textbox' });
   const pageOf = () => current(state).pages.find((p) => p.id === pageId)!;
   const blockCount = pageOf().blocks.length;
   const blockId = pageOf().blocks[0].id;
@@ -299,4 +313,42 @@ test('seeded block insertion and project variables flow through workspace histor
   state = run(state, { type: 'undo' });
   assert.deepEqual(current(state).variables, { a: 3 });
   assert.equal(pageId.length > 0, true);
+});
+
+test('game entry definition is required in game mode and flows through history', () => {
+  let state = run(createWorkspaceState('threejs'), { type: 'set-mode', mode: 'game' });
+  const pageId = current(state).pages[0].id;
+  assert.equal(current(state).entryPageId, undefined);
+  state = run(state, { type: 'set-game-entry', pageId });
+  assert.equal(current(state).entryPageId, pageId);
+  assert.match(state.history.label, /入口/);
+  assert.match(state.console.at(-1)!.text, /游戏入口/);
+  assert.equal(run(state, { type: 'set-game-entry', pageId: 'missing' }), state);
+
+  state = run(state, { type: 'add-page', kind: 'level' });
+  const secondId = state.selectedPageId!;
+  state = run(state, { type: 'set-game-entry', pageId: secondId });
+  assert.equal(current(state).entryPageId, secondId);
+
+  state = run(state, { type: 'remove-page', pageId: secondId });
+  assert.equal(current(state).entryPageId, undefined, 'removing the entry level clears the entry');
+  state = run(state, { type: 'undo' });
+  assert.equal(current(state).entryPageId, secondId, 'undo restores the entry definition');
+
+  let cleared = run(state, { type: 'set-game-entry', pageId: null });
+  assert.equal(current(cleared).entryPageId, undefined);
+  cleared = run(cleared, { type: 'undo' });
+  assert.equal(current(cleared).entryPageId, secondId);
+});
+
+test('blank page accepts shape bars through add-block and labels the history entry', () => {
+  let state = createWorkspaceState('threejs');
+  assert.equal(state.centerView, 'pages');
+  state = run(state, { type: 'add-block', pageId: state.selectedPageId!, blockType: 'shape' });
+  const shape = current(state).pages[0].blocks[0];
+  assert.equal(shape.type, 'shape');
+  assert.equal(current(state).pages[0].blocks.length, 1);
+  assert.match(state.history.label, /添加文本块|图形条/);
+  state = run(state, { type: 'update-block', pageId: state.selectedPageId!, blockId: shape.id, patch: { shape: 'banner', label: '标题横幅' } });
+  assert.equal((current(state).pages[0].blocks[0] as { label: string }).label, '标题横幅');
 });

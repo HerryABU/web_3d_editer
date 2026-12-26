@@ -421,3 +421,43 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .theme-toggle { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px; background: var(--panel-alt); border: 1px solid var(--border); color: var(--text); font-size: 11px; white-space: nowrap; flex: 0 0 auto; }
 .theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
 .theme-toggle-icon { font-size: 12px; line-height: 1; color: var(--accent); }
+
+/* ===== 图形条块（PPT 式形状：色条 / 圆角条 / 描边条 / 分隔线 / 横幅） ===== */
+.pe-shape-editor { display: flex; flex-direction: column; gap: 6px; }
+.pe-shape-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.pe-shape-label-input { flex: 1 1 140px; min-width: 110px; }
+.pe-shape-hint { color: var(--muted); font-size: 10px; line-height: 1.5; }
+.pe-shape-preview { padding: 8px 10px; border-radius: 9px; background: #ffffff; border: 1px dashed #cfd8e6; }
+.blk-shape { display: flex; flex: 1 1 100%; width: 100%; }
+.blk-shape.align-left { justify-content: flex-start; }
+.blk-shape.align-center { justify-content: center; }
+.blk-shape.align-right { justify-content: flex-end; }
+.blk-shape-piece { display: flex; align-items: center; justify-content: center; max-width: 100%; overflow: hidden; border-radius: 4px; background: #4c8dff; color: #ffffff; font-size: 12px; font-weight: 700; letter-spacing: 0.03em; }
+.blk-shape-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 8px; }
+.blk-shape-pill .blk-shape-piece { border-radius: 999px; }
+.blk-shape-banner .blk-shape-piece { border-radius: 9px; padding: 0 14px; }
+.blk-shape-line .blk-shape-piece { border-radius: 999px; min-height: 2px; }
+.blk-shape.tone-accent .blk-shape-piece { background: #4c8dff; border-color: #4c8dff; }
+.blk-shape.tone-info .blk-shape-piece { background: #38bdf8; border-color: #38bdf8; }
+.blk-shape.tone-success .blk-shape-piece { background: #34c77b; border-color: #34c77b; }
+.blk-shape.tone-warn .blk-shape-piece { background: #f59e0b; border-color: #f59e0b; color: #3b2500; }
+.blk-shape.tone-neutral .blk-shape-piece { background: #94a3b8; border-color: #94a3b8; color: #0f172a; }
+.blk-shape.tone-dark .blk-shape-piece { background: #334155; border-color: #334155; }
+.blk-shape-outline .blk-shape-piece { background: transparent; border: 2px solid #4c8dff; color: #2563eb; }
+.blk-shape-outline.tone-info .blk-shape-piece { border-color: #0ea5e9; color: #0369a1; }
+.blk-shape-outline.tone-success .blk-shape-piece { border-color: #22c55e; color: #15803d; }
+.blk-shape-outline.tone-warn .blk-shape-piece { border-color: #f59e0b; color: #b45309; }
+.blk-shape-outline.tone-neutral .blk-shape-piece { border-color: #94a3b8; color: #475569; }
+.blk-shape-outline.tone-dark .blk-shape-piece { border-color: #334155; color: #1e293b; }
+
+/* ===== 游戏入口定义（游戏模式先定义入口，再导出多文件项目） ===== */
+.pe-entry-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 6px 0 8px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-alt); color: var(--text); font-size: 11px; }
+.pe-entry-bar.is-entry { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-soft-text); }
+.pe-entry-badge { font-weight: 700; color: #fbbf24; white-space: nowrap; }
+.pe-entry-set, .pe-entry-clear { border: 1px solid var(--border); border-radius: 6px; background: var(--input-bg); color: var(--text); font-size: 11px; padding: 3px 9px; cursor: pointer; white-space: nowrap; }
+.pe-entry-set { border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+.pe-entry-set:hover:not(:disabled), .pe-entry-clear:hover { background: var(--hover-bg); }
+.pe-entry-set:disabled { opacity: 0.45; cursor: not-allowed; }
+.pe-entry-hint { color: var(--muted); line-height: 1.45; }
+.pe-entry-bar.is-entry .pe-entry-hint { color: var(--accent-text); }
+.page-entry-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: #f59e0b; color: #1f2937; font-size: 10px; font-weight: 700; vertical-align: middle; }

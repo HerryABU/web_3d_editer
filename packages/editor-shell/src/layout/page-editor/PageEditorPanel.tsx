@@ -27,6 +27,7 @@ export interface PageEditorPanelProps {
   onDuplicateBlock: (blockId: string) => void;
   onReorderBlock: (blockId: string, toIndex: number) => void;
   onSetVariable: (name: string, value: number) => void;
+  onSetEntryPage: (pageId: string | null) => void;
   onOpenViewport: () => void;
 }
 
@@ -87,6 +88,32 @@ export function PageEditorPanel(props: PageEditorPanelProps) {
               </select>
             )}
           </div>
+          {project.mode === 'game' && (
+            <div className={`pe-entry-bar ${page.id === project.entryPageId && page.kind === 'level' ? 'is-entry' : ''}`} data-game-entry={page.id}>
+              {page.id === project.entryPageId && page.kind === 'level' ? (
+                <>
+                  <span className="pe-entry-badge">★ 游戏入口</span>
+                  <span className="pe-entry-hint">导出项目从这一关开始，会生成 src/game/entry.ts 等多文件结构</span>
+                  <button className="pe-entry-clear" data-clear-entry onClick={() => props.onSetEntryPage(null)}>取消入口</button>
+                </>
+              ) : (
+                <>
+                  <button
+                    className="pe-entry-set"
+                    data-set-entry={page.id}
+                    disabled={page.kind !== 'level'}
+                    title={page.kind === 'level' ? '把当前关卡设为游戏入口' : '只有关卡页可以设为游戏入口'}
+                    onClick={() => props.onSetEntryPage(page.id)}
+                  >
+                    设为游戏入口
+                  </button>
+                  <span className="pe-entry-hint">
+                    {project.entryPageId ? '当前入口是另一张关卡页；可改设为这一关' : '游戏模式需要先定义入口关卡，之后才能预览与导出多文件项目'}
+                  </span>
+                </>
+              )}
+            </div>
+          )}
           <input
             className="pe-title-input"
             value={page.title}
@@ -130,7 +157,7 @@ export function PageEditorPanel(props: PageEditorPanelProps) {
               />
             ))}
             {page.blocks.length === 0 && (
-              <div className="pe-empty">这一页还是空白页。用上方「插入」添加文本框、公式、状态机文本或 3D 演示。</div>
+              <div className="pe-empty">这一页还是空白页。先用上方「插入」像 PPT 一样添加文本框、图形条、公式；需要 3D 模型与运动时再插入「3D 演示」。</div>
             )}
           </div>
         </article>

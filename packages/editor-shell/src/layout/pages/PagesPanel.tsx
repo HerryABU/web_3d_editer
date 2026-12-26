@@ -10,6 +10,7 @@ const KIND_ICON: Record<PageKind, string> = { slide: '▤', doc: '❐', demo: '�
 export interface PagesPanelProps {
   pages: PageDocument[];
   selectedPageId: string | null;
+  entryPageId?: string | null;
   mode: ProjectMode;
   onSelect: (id: string) => void;
   onAdd: () => void;
@@ -42,7 +43,10 @@ export function PagesPanel(props: PagesPanelProps) {
             <span className="page-index">{String(index + 1).padStart(2, '0')}</span>
             <span className="page-icon">{KIND_ICON[page.kind] || '▤'}</span>
             <div className="page-text">
-              <div className="page-title">{page.title || '未命名'}</div>
+              <div className="page-title">
+                {page.title || '未命名'}
+                {props.entryPageId === page.id ? <span className="page-entry-tag">入口</span> : null}
+              </div>
               <div className="page-meta">
                 {pageKindLabel(page.kind)} · {page.blocks.length} 块
                 {page.level ? ` · ${GAME_GOAL_LABELS[page.level.goal]}` : ''}
