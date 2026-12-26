@@ -4,13 +4,16 @@ import { escapeHtml } from '../emit/common/text.ts';
 import type { PreviewScope } from '../preview/block-html.ts';
 import type { ProjectFile } from '../types.ts';
 import { publishPageFilename, renderPublishPage } from './page-html.ts';
-import { defaultPresetFor, resolveHtmlPublishTier } from './presets.ts';
+import { PRESENTATION_CSS } from './presentation/presentation-css.ts';
 import {
-  SCENE_STAGE_SCRIPT, sceneStageImports, sceneStageVendorAssets,
-} from './scene-stage.ts';
-import { MULTI_FILE_SCRIPT, PPT_SCRIPT, SCROLL_SCRIPT } from './scripts.ts';
+  buildPresentationControls, buildPresentationOverlays, buildPresentationProgress, buildScrollControls,
+} from './presentation/presentation-markup.ts';
+import { PPT_SCRIPT } from './presentation/ppt-script.ts';
+import { defaultPresetFor, resolveHtmlPublishTier, resolvePptTransition } from './presets.ts';
+import { SCENE_STAGE_SCRIPT, sceneStageImports, sceneStageVendorAssets } from './scene-stage.ts';
+import { MULTI_FILE_SCRIPT, SCROLL_SCRIPT } from './scripts.ts';
 import type {
-  HtmlLogicPreset, HtmlPublishFormat, HtmlPublishOptions, HtmlPublishResult, HtmlPublishTier,
+  HtmlLogicPreset, HtmlPptTransition, HtmlPublishFormat, HtmlPublishOptions, HtmlPublishResult, HtmlPublishTier,
 } from './types.ts';
 
 /** 成品 HTML 版式（幻灯片纸张 + 底部翻页控件 + 多文件链接导航）。文本块样式复用 document 主题。 */
@@ -46,7 +49,7 @@ body.pub-preset-scroll .pub-page { scroll-snap-align: start; scroll-snap-stop: a
 `;
 
 function publishCss(): string {
-  return `${buildStyles('document')}\n/* ===== html publish ===== */\n${PUBLISH_CSS}`;
+  return `${buildStyles('document')}\n/* ===== html publish ===== */\n${PUBLISH_CSS}\n${PRESENTATION_CSS}`;
 }
 
 function utf8Bytes(text: string): number {
@@ -82,24 +85,28 @@ function multiFileSceneConfig(live: LiveSceneContext, base: string): string {
   return `<script type="application/json" data-pub-scene>${jsonForScript(config)}</script>`;
 }
 
-function buildControls(pages: PageDocument[]): string {
-  const dots = pages.map((page, index) => `<button type="button" data-pub-dot="${index}" class="${index === 0 ? 'active' : ''}" aria-label="第 ${index + 1} 页：${escapeHtml(page.title)}"></button>`).join('');
-  return `<nav class="pub-controls" aria-label="翻页"><button type="button" data-pub-prev disabled>← 上一页</button><div class="pub-dots">${dots}</div><button type="button" data-pub-next>下一页 →</button></nav>`;
-}
-
-function singleFileHtml(project: ProjectDocument, tier: HtmlPublishTier, preset: HtmlLogicPreset, scope: PreviewScope, liveScene: LiveSceneContext | null): string {
+function singleFileHtml(
+  project: ProjectDocument, tier: HtmlPublishTier, preset: HtmlLogicPreset, scope: PreviewScope,
+  liveScene: LiveSceneContext | null, transition: HtmlPptTransition,
+): string {
   const pages = project.pages;
   const total = pages.length;
   const navigable = preset !== 'plain' && total > 1;
+  const slideShow = preset === 'ppt' && navigable;
   const pagesHtml = pages
     .map((page, index) => renderPublishPage(page, index, total, scope, {
-      hidden: preset === 'ppt' && navigable && index > 0,
+      hidden: slideShow && index > 0,
       liveScene: Boolean(liveScene),
     }))
     .join('\n');
-  const controls = navigable ? `\n${buildControls(pages)}` : '';
+  const progress = slideShow ? `\n${buildPresentationProgress(100 / total)}` : '';
+  const controls = navigable ? `\n${slideShow ? buildPresentationControls(pages) : buildScrollControls(pages)}` : '';
+  const overlays = slideShow ? `\n${buildPresentationOverlays()}` : '';
   const script = navigable ? `\n<script>\n${preset === 'scroll' ? SCROLL_SCRIPT : PPT_SCRIPT}\n</script>` : '';
   const sceneScripts = liveScene ? `\n${singleFileScene(liveScene)}` : '';
+  const bodyTag = slideShow
+    ? `<body class="pub-export pub-preset-${preset} pub-transition-${transition}" data-pub-transition="${transition}">`
+    : `<body class="pub-export pub-preset-${preset}">`;
   return `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -111,10 +118,10 @@ function singleFileHtml(project: ProjectDocument, tier: HtmlPublishTier, preset:
 ${publishCss()}
 </style>
 </head>
-<body class="pub-export pub-preset-${preset}">
+${bodyTag}
 <main class="pub-stage" data-pub-stage>
 ${pagesHtml}
-</main>${controls}${script}${sceneScripts}
+</main>${progress}${controls}${overlays}${script}${sceneScripts}
 </body>
 </html>
 `;
@@ -142,7 +149,8 @@ function multiFilePageNav(pages: PageDocument[], index: number, links: MultiPage
     ? `<a class="pub-btn" data-pub-nav="next" href="${escapeHtml(links.nextHref)}">下一页 →</a>`
     : '<span class="pub-btn is-disabled" data-pub-nav="next" aria-disabled="true">下一页 →</span>';
   const counter = `${String(index + 1).padStart(2, '0')} / ${String(pages.length).padStart(2, '0')}`;
-  return `\n  <nav class="pub-nav" aria-label="翻页">${prev}<span class="pub-nav-counter">${counter}</span>${next}</nav>`;
+  const present = '<button type="button" class="pub-btn" data-pub-fullscreen aria-pressed="false" title="全屏放映（F）">⛶ 放映</button>';
+  return `\n  <nav class="pub-nav" aria-label="翻页">${prev}<span class="pub-nav-counter">${counter}</span>${present}${next}</nav>`;
 }
 
 function multiFilePage(project: ProjectDocument, preset: HtmlLogicPreset, scope: PreviewScope, index: number, liveScene: LiveSceneContext | null): string {
@@ -153,6 +161,7 @@ function multiFilePage(project: ProjectDocument, preset: HtmlLogicPreset, scope:
     footer: multiFilePageNav(pages, index, links),
     liveScene: Boolean(liveScene),
   });
+  const progress = pages.length > 1 ? `\n${buildPresentationProgress(((index + 1) / pages.length) * 100)}` : '';
   const pageHasScene = Boolean(liveScene) && page.blocks.some((block) => block.type === 'scene3d');
   const sceneConfig = pageHasScene && liveScene ? `\n${multiFileSceneConfig(liveScene, links.assetPrefix)}` : '';
   const sceneScript = pageHasScene ? `\n<script src="${links.assetPrefix}assets/scene.js"></script>` : '';
@@ -164,7 +173,7 @@ function multiFilePage(project: ProjectDocument, preset: HtmlLogicPreset, scope:
 <title>${escapeHtml(page.title)} · ${escapeHtml(project.name)}</title>
 <link rel="stylesheet" href="${links.assetPrefix}assets/style.css" />
 </head>
-<body class="pub-export pub-preset-${preset}">
+<body class="pub-export pub-preset-${preset}">${progress}
 <main class="pub-stage" data-pub-stage>
 ${body}
 </main>${sceneConfig}
@@ -193,13 +202,15 @@ function multiFileOutput(project: ProjectDocument, preset: HtmlLogicPreset, scop
 /**
  * 将项目文档发布为 HTML 成品：
  * - 自动判定层级（interactive / three / multipage）
- * - single-file：单 HTML（内联样式与翻页脚本，逻辑预设 ppt / scroll / plain）
+ * - single-file：单 HTML（内联样式与翻页脚本，逻辑预设 ppt / scroll / plain；
+ *   ppt 预设带放映级交互：全屏放映、幻灯片总览、快捷键帮助、黑白屏、进度条、翻页转场与 #页码 深链）
  * - multi-file：index.html + pages/*.html + assets/style.css + assets/publish.js，链接翻页、脱 JS 可用
  */
 export function publishHtml(project: ProjectDocument, options: HtmlPublishOptions = {}): HtmlPublishResult {
   const tier = resolveHtmlPublishTier(project);
   const format: HtmlPublishFormat = options.format || 'single-file';
   const preset: HtmlLogicPreset = options.preset || defaultPresetFor(tier);
+  const transition = resolvePptTransition(options.transition);
   const scope: PreviewScope = project.variables || {};
   const hasScene3d = project.pages.some((page) => page.blocks.some((block) => block.type === 'scene3d'));
   let liveScene: LiveSceneContext | null = null;
@@ -216,8 +227,8 @@ export function publishHtml(project: ProjectDocument, options: HtmlPublishOption
   }
   const files: ProjectFile[] = format === 'multi-file'
     ? multiFileOutput(project, preset, scope, liveScene)
-    : [{ path: 'index.html', content: singleFileHtml(project, tier, preset, scope, liveScene) }];
-  return {
+    : [{ path: 'index.html', content: singleFileHtml(project, tier, preset, scope, liveScene, transition) }];
+  const result: HtmlPublishResult = {
     tier,
     format,
     preset,
@@ -227,6 +238,8 @@ export function publishHtml(project: ProjectDocument, options: HtmlPublishOption
     totalBytes: files.reduce((sum, file) => sum + utf8Bytes(file.content), 0),
     liveScene: Boolean(liveScene),
   };
+  if (preset === 'ppt' && format === 'single-file' && project.pages.length > 1) result.transition = transition;
+  return result;
 }
 
 /** 打印 / PDF 源样式：每张幻灯片独立分页，去掉屏幕阴影与页面背景；仅 @media print 生效，屏幕成品不受影响。 */

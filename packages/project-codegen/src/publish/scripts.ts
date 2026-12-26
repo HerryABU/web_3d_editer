@@ -1,57 +1,8 @@
 /**
  * HTML 成品导出注入的浏览器端脚本（原生 JS，无依赖，可离线运行）。
- * 路径：src/publish/scripts.ts —— 每段脚本只负责一种翻页逻辑，避免一个巨型脚本。
+ * 路径：src/publish/scripts.ts —— 每段脚本只负责一种翻页逻辑，避免一个巨型脚本；
+ * 单文件 PPT 放映脚本拆在 src/publish/presentation/ 下（见 ppt-script.ts）。
  */
-
-/** 单文件 PPT 预设：方向键 / 空格 / 按钮 / 触屏左右滑动 / 进度点切换页面。 */
-export const PPT_SCRIPT = `(function () {
-  var pages = Array.prototype.slice.call(document.querySelectorAll('[data-publish-page]'));
-  if (pages.length < 2) return;
-  var dots = Array.prototype.slice.call(document.querySelectorAll('[data-pub-dot]'));
-  var prev = document.querySelector('[data-pub-prev]');
-  var next = document.querySelector('[data-pub-next]');
-  var index = 0;
-  function pad(n) { return n < 10 ? '0' + n : String(n); }
-  function show(target) {
-    index = Math.max(0, Math.min(pages.length - 1, target));
-    pages.forEach(function (page, i) { page.hidden = i !== index; });
-    dots.forEach(function (dot, i) { dot.classList.toggle('active', i === index); });
-    if (prev) prev.disabled = index === 0;
-    if (next) next.disabled = index === pages.length - 1;
-  }
-  function jump(pageId) {
-    for (var i = 0; i < pages.length; i += 1) {
-      if (pages[i].getAttribute('data-page-id') === pageId) { show(i); return; }
-    }
-  }
-  document.addEventListener('click', function (event) {
-    var el = event.target && event.target.closest ? event.target.closest('[data-action],[data-pub-prev],[data-pub-next],[data-pub-dot]') : null;
-    if (!el) return;
-    if (el.hasAttribute('data-pub-prev')) { show(index - 1); return; }
-    if (el.hasAttribute('data-pub-next')) { show(index + 1); return; }
-    if (el.hasAttribute('data-pub-dot')) { show(Number(el.getAttribute('data-pub-dot'))); return; }
-    var action = el.getAttribute('data-action');
-    if (action === 'next') show(index + 1);
-    else if (action === 'prev') show(index - 1);
-    else if (action === 'restart') show(0);
-    else if (action === 'jump' && el.getAttribute('data-target')) jump(el.getAttribute('data-target'));
-  });
-  document.addEventListener('keydown', function (event) {
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown' || event.key === ' ' || event.key === 'PageDown') { event.preventDefault(); show(index + 1); }
-    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp' || event.key === 'PageUp') { event.preventDefault(); show(index - 1); }
-    else if (event.key === 'Home') show(0);
-    else if (event.key === 'End') show(pages.length - 1);
-  });
-  var touchX = null;
-  document.addEventListener('touchstart', function (event) { if (event.touches.length === 1) touchX = event.touches[0].clientX; }, { passive: true });
-  document.addEventListener('touchend', function (event) {
-    if (touchX === null) return;
-    var dx = event.changedTouches[0].clientX - touchX;
-    touchX = null;
-    if (Math.abs(dx) > 48) show(index + (dx < 0 ? 1 : -1));
-  }, { passive: true });
-  show(0);
-})();`;
 
 /** 单文件 scroll 预设：滚动容器纵向吸附，滚轮 / 触摸 / 方向键 / 导航点切换。 */
 export const SCROLL_SCRIPT = `(function () {
@@ -115,12 +66,50 @@ export const SCROLL_SCRIPT = `(function () {
   mark(0);
 })();`;
 
-/** 多文件模式：每页独立 HTML，方向键 / 空格 / 触屏滑动通过上一页/下一页链接跳转。 */
+/**
+ * 多文件模式：每页独立 HTML，方向键 / 空格 / 触屏滑动通过上一页/下一页链接跳转；
+ * 每页加「⛶ 放映」按钮与 F 键全屏（全屏后隐藏浏览器外框，链接翻页保持不变）。
+ */
 export const MULTI_FILE_SCRIPT = `(function () {
   var prev = document.querySelector('[data-pub-nav="prev"]');
   var next = document.querySelector('[data-pub-nav="next"]');
+  var presentBtn = document.querySelector('[data-pub-fullscreen]');
   function go(link) { if (link && link.getAttribute('href')) window.location.href = link.getAttribute('href'); }
+  function fullscreenElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+  function syncPresent() {
+    var active = Boolean(fullscreenElement()) || document.body.classList.contains('pub-presenting');
+    if (presentBtn) {
+      presentBtn.textContent = active ? '退出放映' : '⛶ 放映';
+      presentBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+  }
+  function togglePresent() {
+    var root = document.documentElement;
+    if (fullscreenElement()) {
+      var exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) { try { exit.call(document); } catch (error) { /* ignore */ } }
+      return;
+    }
+    if (document.body.classList.contains('pub-presenting')) { document.body.classList.remove('pub-presenting'); syncPresent(); return; }
+    var request = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (request) {
+      try {
+        var pending = request.call(root);
+        if (pending && typeof pending.then === 'function') pending.then(syncPresent, function () { document.body.classList.add('pub-presenting'); syncPresent(); });
+        else { document.body.classList.add('pub-presenting'); syncPresent(); }
+        return;
+      } catch (error) { /* 退化到页面内放映 */ }
+    }
+    document.body.classList.add('pub-presenting');
+    syncPresent();
+  }
+  document.addEventListener('fullscreenchange', function () {
+    if (!fullscreenElement()) document.body.classList.remove('pub-presenting');
+    syncPresent();
+  });
+  if (presentBtn) presentBtn.addEventListener('click', function () { togglePresent(); if (presentBtn.blur) presentBtn.blur(); });
   document.addEventListener('keydown', function (event) {
+    if (event.key === 'f' || event.key === 'F') { event.preventDefault(); togglePresent(); return; }
     if (event.key === 'ArrowRight' || event.key === 'ArrowDown' || event.key === ' ' || event.key === 'PageDown') { event.preventDefault(); go(next); }
     else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp' || event.key === 'PageUp') { event.preventDefault(); go(prev); }
   });

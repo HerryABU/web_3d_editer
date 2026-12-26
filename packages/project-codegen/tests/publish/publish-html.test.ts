@@ -44,7 +44,7 @@ test('single-file ppt preset renders every page, nav controls and escapes user t
   assert.equal(result.files.length, 1);
   assert.equal(result.pageCount, 3);
   const html = result.files[0].content;
-  assert.match(html, /body class="pub-export pub-preset-ppt"/);
+  assert.match(html, /body class="pub-export pub-preset-ppt pub-transition-slide" data-pub-transition="slide"/);
   assert.equal((html.match(/<section class="pub-page"/g) || []).length, 3);
   assert.equal((html.match(/ class="pub-page"[^>]* hidden>/g) || []).length, 2);
   assert.match(html, /data-pub-prev/);

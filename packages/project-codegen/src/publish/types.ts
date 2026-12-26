@@ -14,6 +14,14 @@ export type HtmlPublishFormat = 'single-file' | 'multi-file';
 /** 逻辑预设：ppt 翻页 / scroll 滑动吸附 / plain 静态长页 */
 export type HtmlLogicPreset = 'ppt' | 'scroll' | 'plain';
 
+/** PPT 预设翻页转场：slide 方向感知滑动 / fade 淡入 / zoom 缩放 / none 无动画（尊重 reduce-motion） */
+export type HtmlPptTransition = 'slide' | 'fade' | 'zoom' | 'none';
+
+export interface HtmlPptTransitionDescriptor {
+  id: HtmlPptTransition;
+  label: string;
+}
+
 /** 已编译的 3D 场景舞台：浏览器可执行 ESM（裸导入由成品生成的 importmap 解析）。 */
 export interface HtmlSceneStage {
   code: string;
@@ -22,6 +30,8 @@ export interface HtmlSceneStage {
 export interface HtmlPublishOptions {
   format?: HtmlPublishFormat;
   preset?: HtmlLogicPreset;
+  /** 仅 single-file + ppt 预设生效的翻页转场（缺省 slide） */
+  transition?: HtmlPptTransition;
   /** 可选：真实 WebGL 舞台源码；提供后含 scene3d 块的项目输出 iframe + importmap 舞台（否则保留静态立方体占位） */
   sceneStage?: HtmlSceneStage;
   /** 3D 舞台运行时资源（键为 vendor 文件名，如 three.mjs / rapier.mjs / babylon.mjs / havok.mjs） */
@@ -46,4 +56,6 @@ export interface HtmlPublishResult {
   totalBytes: number;
   /** 是否已启用真实 WebGL 3D 舞台（sceneStage 有效且项目含 scene3d 块） */
   liveScene: boolean;
+  /** 仅 single-file + ppt 预设返回：实际生效的翻页转场 */
+  transition?: HtmlPptTransition;
 }
