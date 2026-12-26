@@ -56,7 +56,8 @@ export async function initCompiler(wasmURL?: string): Promise<void> {
   const bridge = wasmURL ? null : desktopCompilerBridge();
   const wasmModule = bridge ? await loadDesktopWasmModule(bridge) : null;
   if (wasmModule) {
-    await esbuild.initialize({ wasmModule });
+    // file:// 下 Blob Worker 被同源策略拦截，桌面桥路径在主线程运行 esbuild-wasm
+    await esbuild.initialize({ wasmModule, worker: false });
   } else {
     await esbuild.initialize({ wasmURL: wasmURL ?? resolveCompilerWasmURL(document.baseURI) });
   }
