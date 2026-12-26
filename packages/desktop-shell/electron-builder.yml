@@ -1,0 +1,45 @@
+appId: com.web3d.studio
+productName: Web3D Studio
+copyright: Copyright © 2026 Web3D Studio
+
+directories:
+  output: release
+  buildResources: build
+
+# 桌面壳已由 esbuild 打成 dist/main.cjs 与 dist/preload.cjs，运行时不需要 node_modules。
+files:
+  - dist/main.cjs
+  - dist/preload.cjs
+  - package.json
+
+asar: true
+npmRebuild: false
+electronVersion: 40.8.5
+electronDist: node_modules/electron/dist
+
+# 打包后主进程从 process.resourcesPath/editor 读取编辑器前端（含离线 vendor 与 KaTeX 字体）。
+extraResources:
+  - from: ../editor-shell/dist
+    to: editor
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+  artifactName: Web3D-Studio-Setup-${version}.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Web3D Studio
+  installerLanguages:
+    - zh_CN
+    - en_US
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false

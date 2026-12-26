@@ -116,6 +116,14 @@
       "from": "packages\\desktop-shell\\package.json"
     },
     {
+      "name": "electron-builder",
+      "version": "26.18.0",
+      "license": "MIT",
+      "path": "node_modules\\electron-builder",
+      "declaredVersion": "26.18.0",
+      "from": "packages\\desktop-shell\\package.json"
+    },
+    {
       "name": "esbuild",
       "version": "0.25.12",
       "license": "MIT",
