@@ -10,10 +10,19 @@ export interface DesktopInfoLike {
   };
 }
 
+export interface DesktopPdfOptionsLike {
+  landscape?: boolean;
+  printBackground?: boolean;
+  preferCssPageSize?: boolean;
+  pageSize?: 'A3' | 'A4' | 'A5' | 'Legal' | 'Letter' | 'Tabloid';
+}
+
 export interface DesktopBridgeLike {
   isDesktop: true;
   info: () => Promise<DesktopInfoLike>;
   openExternal?: (url: string) => Promise<boolean>;
+  /** 把成品 HTML 交给桌面壳主进程经 Chromium/Skia 输出矢量 PDF；浏览器版没有该能力 */
+  renderPdf?: (html: string, options?: DesktopPdfOptionsLike) => Promise<Uint8Array | null>;
 }
 
 /** 只接受由桌面壳 preload 注入且带 info() 的对象，避免页面里被任意对象冒充。 */

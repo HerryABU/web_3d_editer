@@ -22,6 +22,12 @@ import { PagesPanel } from '../layout/pages/PagesPanel.tsx';
 import { PageInspector } from '../layout/pages/PageInspector.tsx';
 import { TopBar } from '../layout/TopBar.tsx';
 import { ViewportPanel } from '../layout/ViewportPanel.tsx';
+import { currentDesktopBridge } from './desktop-bridge.ts';
+import { downloadBytes, downloadFile } from './download.ts';
+import {
+  HTML_TIER_LABELS, buildHtmlExportArchive, planHtmlExport, planPdfExport, presetLabel,
+  type HtmlExportChoice,
+} from './html-export.ts';
 import { t } from './localization.ts';
 import { runMotionCommand } from './motion-commands.ts';
 import { useTheme } from '../theme/use-theme.ts';
@@ -31,24 +37,6 @@ import {
 } from './workspace-state.ts';
 import { useSceneCodegen } from './use-scene-codegen.ts';
 import { useProjectCodegen } from './use-project-codegen.ts';
-
-function downloadFile(name: string, content: string, type = 'text/plain;charset=utf-8'): void {
-  const url = URL.createObjectURL(new Blob([content], { type }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
-function downloadBytes(name: string, bytes: Uint8Array, type = 'application/zip'): void {
-  const url = URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
-}
 
 export function App() {
   const [state, dispatch] = useReducer(workspaceReducer, undefined, () => createWorkspaceState('threejs'));
@@ -64,6 +52,7 @@ export function App() {
   const resultRef = useRef(result);
   resultRef.current = result;
   const log = useCallback((text: string, level: 'info' | 'error' = 'info') => dispatch({ type: 'log', entry: { level, text } }), []);
+  const desktopBridge = useMemo(() => currentDesktopBridge(), []);
 
   const commit = useCallback((next: SceneDocument, label: string, coalesce = false) => {
     dispatch({ type: 'commit-scene', scene: next, label, coalesce });
@@ -177,6 +166,33 @@ export function App() {
     } catch (err) { log(`导出失败: ${String(err)}`, 'error'); }
   };
 
+  const handleExportHtml = (choice: HtmlExportChoice) => {
+    try {
+      const plan = planHtmlExport(project, choice);
+      if (plan.kind === 'html' && plan.html !== undefined) {
+        downloadFile(plan.filename, plan.html, 'text/html;charset=utf-8');
+      } else {
+        downloadBytes(plan.filename, buildHtmlExportArchive(plan));
+      }
+      const { result } = plan;
+      const packLabel = result.format === 'multi-file' ? `多文件 ${result.files.length} 个` : '单文件';
+      log(`已导出 HTML 成品 ${plan.filename}（${HTML_TIER_LABELS[result.tier]} · ${packLabel} · ${result.pageCount} 页 · ${(result.totalBytes / 1024).toFixed(1)} KB · 预设 ${presetLabel(result.preset)}）`);
+    } catch (err) { log(`导出 HTML 失败: ${String(err)}`, 'error'); }
+  };
+
+  const handleExportPdf = async () => {
+    try {
+      const bridge = currentDesktopBridge();
+      if (!bridge?.renderPdf) throw new Error('需要桌面版 Web3D Studio（渲染进程未发现桌面桥的 renderPdf）');
+      const plan = planPdfExport(project);
+      const raw = await bridge.renderPdf(plan.html, { printBackground: true, preferCssPageSize: true });
+      if (!raw || raw.byteLength === 0) throw new Error('桌面壳未返回 PDF 内容');
+      const bytes = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
+      downloadBytes(plan.filename, bytes, 'application/pdf');
+      log(`已导出 PDF ${plan.filename}（${plan.pageCount} 页 · ${(bytes.length / 1024).toFixed(1)} KB · Chromium/Skia 矢量）`);
+    } catch (err) { log(`导出 PDF 失败: ${String(err)}`, 'error'); }
+  };
+
   const handleSave = () => downloadFile(`${project.name || 'project'}.web3d.json`, JSON.stringify(project, null, 2));
   const handleLoad = () => {
     const input = document.createElement('input');
@@ -271,6 +287,9 @@ export function App() {
         onSave={handleSave}
         onLoad={handleLoad}
         onExport={handleExport}
+        onExportHtml={handleExportHtml}
+        onExportPdf={() => { void handleExportPdf(); }}
+        canExportPdf={Boolean(desktopBridge?.renderPdf)}
       />
       <main className="workspace">
         <aside className="left-dock">

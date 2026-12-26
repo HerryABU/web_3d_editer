@@ -461,3 +461,15 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .pe-entry-hint { color: var(--muted); line-height: 1.45; }
 .pe-entry-bar.is-entry .pe-entry-hint { color: var(--accent-text); }
 .page-entry-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: #f59e0b; color: #1f2937; font-size: 10px; font-weight: 700; vertical-align: middle; }
+
+/* ===== 导出面板（HTML 成品 / PDF） ===== */
+.export-panel { display: inline-flex; align-items: center; gap: 5px; }
+.export-panel > button { white-space: nowrap; }
+.export-menu { position: fixed; z-index: 120; width: 380px; max-width: calc(100vw - 16px); display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel); color: var(--text); box-shadow: 0 18px 48px rgba(12, 24, 46, 0.28); text-align: left; }
+.export-tier { margin: 0; font-size: 12px; color: var(--muted); }
+.export-tier strong { color: var(--accent-text); }
+.export-row { display: grid; grid-template-columns: 60px 1fr; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.export-row select { width: 100%; min-width: 0; }
+.export-row select:disabled { opacity: 0.55; }
+.export-hint { margin: 0; font-size: 11px; line-height: 1.55; color: var(--muted); }
+.export-actions { display: flex; justify-content: flex-end; gap: 6px; }

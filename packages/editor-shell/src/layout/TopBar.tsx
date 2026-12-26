@@ -4,9 +4,11 @@ import {
   type ProjectDocument,
 } from '@web3d/project-model';
 import type { ViewportEngine, ViewportProjection } from '@web3d/scene-model';
+import type { HtmlExportChoice } from '../app/html-export.ts';
 import { t } from '../app/localization.ts';
 import type { ThemeMode } from '../theme/theme-mode.ts';
 import { DesktopBadge } from './desktop/DesktopBadge.tsx';
+import { ExportPanel } from './export/ExportPanel.tsx';
 import { TemplateGallery } from './templates/TemplateGallery.tsx';
 import { ThemeToggle } from './theme/ThemeToggle.tsx';
 
@@ -32,6 +34,9 @@ export interface TopBarProps {
   onSave: () => void;
   onLoad: () => void;
   onExport: () => void;
+  onExportHtml: (choice: HtmlExportChoice) => void;
+  onExportPdf: () => void;
+  canExportPdf: boolean;
 }
 
 export function TopBar(props: TopBarProps) {
@@ -100,6 +105,12 @@ export function TopBar(props: TopBarProps) {
           : <button className="play" onClick={props.onPlay}>▶ {t('ui.play')}</button>}
         <button onClick={props.onSave}>{t('ui.save')}</button>
         <button onClick={props.onLoad}>{t('ui.load')}</button>
+        <ExportPanel
+          project={project}
+          canRenderPdf={props.canExportPdf}
+          onExportHtml={props.onExportHtml}
+          onExportPdf={props.onExportPdf}
+        />
         <button className="primary" onClick={props.onExport} title="生成独立 Vite 项目（React 或 Vue）并打包为 ZIP">导出 ZIP / 源码</button>
       </div>
     </header>
