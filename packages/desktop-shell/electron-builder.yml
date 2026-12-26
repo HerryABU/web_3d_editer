@@ -21,6 +21,8 @@ electronDist: node_modules/electron/dist
 extraResources:
   - from: ../editor-shell/dist
     to: editor
+  - from: ../native-bridge/native
+    to: native
 
 win:
   target:

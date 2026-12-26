@@ -1,14 +1,16 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron';
 import type { MenuItemConstructorOptions } from 'electron';
+// 桌面主进程由 esbuild 直接打包，走相对路径不依赖 node_modules workspace 链接
+import { createNativeRuntime } from '../../../native-bridge/src/index.ts';
 import { createElectronPageRenderHost } from './electron-page-render-host.ts';
 import { registerDesktopIpc } from './ipc.ts';
 import { describeRendererTarget, resolveRendererTarget } from './loader.ts';
 import { buildMenuTemplate, type MenuAction } from './menu.ts';
 import { resolveDesktopPaths } from './paths.ts';
 import { attachDesktopProbe } from './probe.ts';
-import { renderHtmlToPdf } from './page-render.ts';
+import { renderHtmlThumbnail, renderHtmlToPdf } from './page-render.ts';
 import { createMainWindow } from './window.ts';
-import { readVendorWasm } from './vendor-assets.ts';
+import { readVendorAsset, readVendorWasm } from './vendor-assets.ts';
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -65,11 +67,20 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(() => {
     const paths = resolvePaths();
+    const nativeRuntime = createNativeRuntime({ loader: { nativeRoot: paths.nativeRoot } });
+    const layers = nativeRuntime.describe();
+    const layerSummary = layers
+      .map((layer) => `${layer.name}=${layer.loaded ? (layer.version || 'loaded') : `fallback(${layer.error || 'missing'})`}`)
+      .join(', ');
+    console.log(`[web3d-desktop] native layers: ${layerSummary}`);
     registerDesktopIpc({
       ipc: ipcMain,
       getWindow: () => mainWindow,
       readVendorWasm: () => readVendorWasm(paths.editorDistDir),
+      readVendorAsset: (file) => readVendorAsset(paths.editorDistDir, file),
       renderPdf: (html, pdfOptions) => renderHtmlToPdf(html, createElectronPageRenderHost(), pdfOptions),
+      renderThumbnail: (html, thumbnailOptions) => renderHtmlThumbnail(html, createElectronPageRenderHost(), nativeRuntime, thumbnailOptions),
+      nativeInfo: () => nativeRuntime.describe(),
       versions: {
         app: app.getVersion(),
         electron: process.versions.electron,

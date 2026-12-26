@@ -9,6 +9,7 @@ test('resolveDesktopPaths defaults to the sibling editor-shell dist and preload.
   assert.equal(paths.editorDistDir, resolve('C:/repo/packages/editor-shell/dist'));
   assert.equal(paths.devServerUrl, null);
   assert.equal(paths.preloadPath, join(moduleDir, 'preload.cjs'));
+  assert.equal(paths.nativeRoot, resolve('C:/repo/packages/native-bridge/native'));
 });
 
 test('resolveDesktopPaths honours env overrides and packaged resources directory', () => {
@@ -27,4 +28,11 @@ test('resolveDesktopPaths honours env overrides and packaged resources directory
     resourcesPath: resolve('C:/Program Files/Web3D/resources'),
   });
   assert.equal(packaged.editorDistDir, join(resolve('C:/Program Files/Web3D/resources'), 'editor'));
+  assert.equal(packaged.nativeRoot, join(resolve('C:/Program Files/Web3D/resources'), 'native'));
+
+  const overriddenNative = resolveDesktopPaths({
+    moduleDir,
+    env: { WEB3D_NATIVE_ROOT: ' C:/custom/native ' },
+  });
+  assert.equal(overriddenNative.nativeRoot, resolve('C:/custom/native'));
 });

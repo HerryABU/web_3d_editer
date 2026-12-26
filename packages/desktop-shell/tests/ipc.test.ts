@@ -1,9 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { IpcMain } from 'electron';
-import { DESKTOP_CHANNELS, type DesktopInfo } from '../src/shared/channels.ts';
+import {
+  DESKTOP_CHANNELS,
+  type DesktopInfo,
+  type DesktopNativeLayer,
+} from '../src/shared/channels.ts';
 import { registerDesktopIpc } from '../src/main/ipc.ts';
-import type { HtmlPdfOptions } from '../src/main/page-render.ts';
+import type {
+  HtmlPdfOptions,
+  RenderedThumbnail,
+  ThumbnailOptions,
+} from '../src/main/page-render.ts';
 
 interface FakeWindow {
   minimized: number;
@@ -12,7 +20,15 @@ interface FakeWindow {
   focused: number;
 }
 
-function setup(readVendorWasm?: () => Promise<Uint8Array>, renderPdf?: (html: string, options: HtmlPdfOptions) => Promise<Uint8Array>) {
+interface SetupInjections {
+  readVendorWasm?: () => Promise<Uint8Array>;
+  renderPdf?: (html: string, options: HtmlPdfOptions) => Promise<Uint8Array>;
+  readVendorAsset?: (file: string) => Promise<Uint8Array>;
+  renderThumbnail?: (html: string, options: ThumbnailOptions) => Promise<RenderedThumbnail>;
+  nativeInfo?: () => DesktopNativeLayer[];
+}
+
+function setup(injected: SetupInjections = {}) {
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
   const listeners = new Map<string, (event: unknown, ...args: unknown[]) => void>();
   const ipc = {
@@ -33,8 +49,7 @@ function setup(readVendorWasm?: () => Promise<Uint8Array>, renderPdf?: (html: st
     getWindow: () => window as never,
     versions: { app: '0.1.0', electron: '40.8.5', chrome: '130', node: '22' },
     openExternal: (url) => { opened.push(url); },
-    readVendorWasm,
-    renderPdf,
+    ...injected,
   });
   return { handlers, listeners, state, opened };
 }
@@ -74,7 +89,7 @@ test('desktop ipc exposes vendor wasm bytes only when a reader is injected', asy
   const plain = setup();
   assert.equal(await plain.handlers.get(DESKTOP_CHANNELS.vendorWasm)?.({}), null);
   const bytes = new Uint8Array([0, 97, 115, 109]);
-  const withReader = setup(async () => bytes);
+  const withReader = setup({ readVendorWasm: async () => bytes });
   assert.equal(await withReader.handlers.get(DESKTOP_CHANNELS.vendorWasm)?.({}), bytes);
 });
 
@@ -84,9 +99,11 @@ test('desktop ipc exposes renderPdf with sanitized options and rejects empty htm
 
   const calls: Array<{ html: string; options: HtmlPdfOptions }> = [];
   const pdf = new Uint8Array([37, 80, 68, 70]);
-  const withRenderer = setup(undefined, async (html, options) => {
-    calls.push({ html, options });
-    return pdf;
+  const withRenderer = setup({
+    renderPdf: async (html, options) => {
+      calls.push({ html, options });
+      return pdf;
+    },
   });
   const handler = withRenderer.handlers.get(DESKTOP_CHANNELS.renderPdf)!;
   assert.equal(
@@ -97,6 +114,62 @@ test('desktop ipc exposes renderPdf with sanitized options and rejects empty htm
   assert.deepEqual(await (async () => { calls.length = 0; await handler({}, '<p>y</p>', { pageSize: 'B7' }); return calls[0].options; })(), {});
   await assert.rejects(async () => handler({}, ''), /renderPdf 需要非空 HTML/);
   await assert.rejects(async () => handler({}, 123), /renderPdf 需要非空 HTML/);
-  const empty = setup(undefined, async () => new Uint8Array());
+  const empty = setup({ renderPdf: async () => new Uint8Array() });
   await assert.rejects(async () => empty.handlers.get(DESKTOP_CHANNELS.renderPdf)?.({}, '<p>x</p>'), /renderPdf 返回空内容/);
+});
+
+test('desktop ipc reads whitelisted vendor assets and hides missing readers', async () => {
+  const plain = setup();
+  assert.equal(await plain.handlers.get(DESKTOP_CHANNELS.vendorAsset)?.({}, 'three.mjs'), null);
+  const requested: string[] = [];
+  const bytes = new TextEncoder().encode('export const x = 1;');
+  const withAssets = setup({
+    readVendorAsset: async (file) => { requested.push(file); return bytes; },
+  });
+  const handler = withAssets.handlers.get(DESKTOP_CHANNELS.vendorAsset)!;
+  assert.equal(await handler({}, 'three.mjs'), bytes);
+  assert.equal(await handler({}, ''), null);
+  assert.equal(await handler({}, 42), null);
+  assert.deepEqual(requested, ['three.mjs']);
+});
+
+test('desktop ipc renders thumbnails with defaulted and clamped options', async () => {
+  const plain = setup();
+  assert.equal(await plain.handlers.get(DESKTOP_CHANNELS.renderThumbnail)?.({}, '<p>x</p>'), null);
+
+  const calls: Array<{ html: string; options: ThumbnailOptions }> = [];
+  const bgra = new Uint8Array(4 * 3 * 4).fill(7);
+  const withRenderer = setup({
+    renderThumbnail: async (html, options) => {
+      calls.push({ html, options });
+      return { width: 4, height: 3, bitmap: bgra, source: { width: 80, height: 60 } };
+    },
+  });
+  const handler = withRenderer.handlers.get(DESKTOP_CHANNELS.renderThumbnail)!;
+  const result = await handler({}, '<h1>页</h1>', { viewportWidth: 99999, viewportHeight: 10, targetWidth: 'x', targetHeight: 100.6, evil: true });
+  assert.deepEqual(result, { width: 4, height: 3, bgra });
+  assert.deepEqual(calls, [{
+    html: '<h1>页</h1>',
+    options: { viewportWidth: 1920, viewportHeight: 200, targetWidth: 160, targetHeight: 101 },
+  }]);
+  await handler({}, '<p>y</p>', null);
+  assert.deepEqual(calls[1].options, { viewportWidth: 800, viewportHeight: 500, targetWidth: 160, targetHeight: 100 });
+  await assert.rejects(async () => handler({}, ''), /renderThumbnail 需要非空 HTML/);
+  await assert.rejects(async () => handler({}, 5), /renderThumbnail 需要非空 HTML/);
+
+  const bad = setup({
+    renderThumbnail: async () => ({ width: 4, height: 3, bitmap: new Uint8Array(3), source: { width: 4, height: 3 } }),
+  });
+  await assert.rejects(async () => bad.handlers.get(DESKTOP_CHANNELS.renderThumbnail)?.({}, '<p>x</p>'), /renderThumbnail 返回无效位图/);
+});
+
+test('desktop ipc reports native layer status when injected', async () => {
+  const plain = setup();
+  assert.deepEqual(await plain.handlers.get(DESKTOP_CHANNELS.nativeInfo)?.({}), []);
+  const layers: DesktopNativeLayer[] = [
+    { name: 'rust-core', language: 'rust', binary: 'rust-core.node', path: 'C:/native/win32-x64/rust-core.node', loaded: true, version: '0.1.0', error: null },
+    { name: 'cpp-render', language: 'cpp', binary: 'cpp-render.node', path: 'C:/native/win32-x64/cpp-render.node', loaded: false, version: null, error: 'missing' },
+  ];
+  const withLayers = setup({ nativeInfo: () => layers });
+  assert.deepEqual(await withLayers.handlers.get(DESKTOP_CHANNELS.nativeInfo)?.({}), layers);
 });

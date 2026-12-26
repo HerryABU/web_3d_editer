@@ -10,6 +10,9 @@
     "start": "node ../../scripts/desktop/launch-desktop.mjs",
     "package": "node ../../scripts/desktop/package-installer.mjs"
   },
+  "dependencies": {
+    "@web3d/native-bridge": "0.1.0"
+  },
   "devDependencies": {
     "electron": "40.8.5",
     "electron-builder": "26.18.0",

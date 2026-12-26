@@ -6,7 +6,10 @@ export const DESKTOP_CHANNELS = {
   close: 'web3d:desktop:close',
   openExternal: 'web3d:desktop:open-external',
   vendorWasm: 'web3d:desktop:vendor-wasm',
+  vendorAsset: 'web3d:desktop:vendor-asset',
   renderPdf: 'web3d:desktop:render-pdf',
+  renderThumbnail: 'web3d:desktop:render-thumbnail',
+  nativeInfo: 'web3d:desktop:native-info',
 } as const;
 
 export type DesktopChannel = (typeof DESKTOP_CHANNELS)[keyof typeof DESKTOP_CHANNELS];
@@ -31,6 +34,32 @@ export interface DesktopPdfOptions {
   pageSize?: 'A3' | 'A4' | 'A5' | 'Legal' | 'Letter' | 'Tabloid';
 }
 
+/** 页面缩略图渲染选项（全部可省略，主进程按默认值并做范围收敛）。 */
+export interface DesktopThumbnailOptions {
+  viewportWidth?: number;
+  viewportHeight?: number;
+  targetWidth?: number;
+  targetHeight?: number;
+}
+
+/** 渲染后的缩略图：BGRA 像素（Electron NativeImage.toBitmap 通道顺序），长度 = width * height * 4。 */
+export interface DesktopThumbnail {
+  width: number;
+  height: number;
+  bgra: Uint8Array;
+}
+
+/** 原生扩展层（Rust / C++ Node-API addon）的加载状态。 */
+export interface DesktopNativeLayer {
+  name: 'rust-core' | 'cpp-render';
+  language: 'rust' | 'cpp';
+  binary: string;
+  path: string;
+  loaded: boolean;
+  version: string | null;
+  error: string | null;
+}
+
 /** 渲染进程里 `window.web3dDesktop` 的形状（由 preload 通过 contextBridge 注入）。 */
 export interface DesktopBridge {
   isDesktop: true;
@@ -43,4 +72,10 @@ export interface DesktopBridge {
   readVendorWasm: () => Promise<Uint8Array | null>;
   /** 把成品 HTML 交给隐藏窗口经 Chromium/Skia 输出矢量 PDF；主进程未注入渲染服务时返回 null */
   renderPdf: (html: string, options?: DesktopPdfOptions) => Promise<Uint8Array | null>;
+  /** 读取 vendor 白名单资源（three.mjs / babylon.mjs / rapier.mjs / havok.mjs / havok.wasm）字节 */
+  readVendorAsset: (file: string) => Promise<Uint8Array | null>;
+  /** 离屏渲染页面截图并缩略为 BGRA 位图（主进程未注入渲染服务时返回 null） */
+  renderThumbnail: (html: string, options?: DesktopThumbnailOptions) => Promise<DesktopThumbnail | null>;
+  /** 原生扩展（Rust / C++）加载状态；浏览器版没有该能力 */
+  nativeInfo: () => Promise<DesktopNativeLayer[]>;
 }

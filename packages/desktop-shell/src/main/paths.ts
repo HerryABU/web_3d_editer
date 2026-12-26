@@ -15,6 +15,8 @@ export interface DesktopPaths {
   devServerUrl: string | null;
   /** 预加载脚本路径 */
   preloadPath: string;
+  /** 原生扩展（Rust / C++ Node-API addon）根目录，内含 <platform>-<arch>/<layer>.node */
+  nativeRoot: string;
 }
 
 function cleanEnv(value: string | undefined): string | null {
@@ -36,9 +38,15 @@ export function resolveDesktopPaths(options: DesktopPathOptions): DesktopPaths {
     : options.isPackaged && options.resourcesPath
       ? join(options.resourcesPath, 'editor')
       : resolve(options.moduleDir, '..', '..', 'editor-shell', 'dist');
+  const nativeRoot = cleanEnv(env.WEB3D_NATIVE_ROOT)
+    ? resolve(cleanEnv(env.WEB3D_NATIVE_ROOT) as string)
+    : options.isPackaged && options.resourcesPath
+      ? join(options.resourcesPath, 'native')
+      : resolve(options.moduleDir, '..', '..', 'native-bridge', 'native');
   return {
     editorDistDir,
     devServerUrl: cleanEnv(env.WEB3D_DEV_SERVER_URL),
     preloadPath: join(options.moduleDir, 'preload.cjs'),
+    nativeRoot,
   };
 }

@@ -1,5 +1,13 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { DESKTOP_CHANNELS, type DesktopBridge, type DesktopInfo, type DesktopPdfOptions } from '../shared/channels.ts';
+import {
+  DESKTOP_CHANNELS,
+  type DesktopBridge,
+  type DesktopInfo,
+  type DesktopNativeLayer,
+  type DesktopPdfOptions,
+  type DesktopThumbnail,
+  type DesktopThumbnailOptions,
+} from '../shared/channels.ts';
 
 /** 只向页面暴露最小桌面桥：版本信息、外链打开与窗口控制，不暴露 Node / ipcRenderer 原语。 */
 const bridge: DesktopBridge = {
@@ -11,6 +19,9 @@ const bridge: DesktopBridge = {
   openExternal: (url: string) => ipcRenderer.invoke(DESKTOP_CHANNELS.openExternal, url) as Promise<boolean>,
   readVendorWasm: () => ipcRenderer.invoke(DESKTOP_CHANNELS.vendorWasm) as Promise<Uint8Array | null>,
   renderPdf: (html: string, options?: DesktopPdfOptions) => ipcRenderer.invoke(DESKTOP_CHANNELS.renderPdf, html, options) as Promise<Uint8Array | null>,
+  readVendorAsset: (file: string) => ipcRenderer.invoke(DESKTOP_CHANNELS.vendorAsset, file) as Promise<Uint8Array | null>,
+  renderThumbnail: (html: string, options?: DesktopThumbnailOptions) => ipcRenderer.invoke(DESKTOP_CHANNELS.renderThumbnail, html, options) as Promise<DesktopThumbnail | null>,
+  nativeInfo: () => ipcRenderer.invoke(DESKTOP_CHANNELS.nativeInfo) as Promise<DesktopNativeLayer[]>,
 };
 
 contextBridge.exposeInMainWorld('web3dDesktop', bridge);

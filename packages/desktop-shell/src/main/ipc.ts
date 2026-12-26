@@ -1,6 +1,16 @@
 import type { BrowserWindow, IpcMain } from 'electron';
-import { DESKTOP_CHANNELS, type DesktopInfo, type DesktopVersions } from '../shared/channels.ts';
-import type { HtmlPdfOptions, PdfPageSize } from './page-render.ts';
+import {
+  DESKTOP_CHANNELS,
+  type DesktopInfo,
+  type DesktopNativeLayer,
+  type DesktopVersions,
+} from '../shared/channels.ts';
+import type {
+  HtmlPdfOptions,
+  PdfPageSize,
+  RenderedThumbnail,
+  ThumbnailOptions,
+} from './page-render.ts';
 
 export interface DesktopIpcOptions {
   getWindow: () => BrowserWindow | null;
@@ -10,6 +20,12 @@ export interface DesktopIpcOptions {
   readVendorWasm?: () => Promise<Uint8Array>;
   /** 把成品 HTML 输出为 PDF；未注入时 IPC 返回 null（无 Electron 单测环境） */
   renderPdf?: (html: string, options: HtmlPdfOptions) => Promise<Uint8Array>;
+  /** 读取 vendor 白名单资源字节（导出 3D HTML 用）；未注入时 IPC 返回 null */
+  readVendorAsset?: (file: string) => Promise<Uint8Array>;
+  /** 离屏渲染页面并重采样为缩略图；未注入时 IPC 返回 null */
+  renderThumbnail?: (html: string, options: ThumbnailOptions) => Promise<RenderedThumbnail>;
+  /** 原生扩展层状态（Rust / C++）；未注入时返回空数组 */
+  nativeInfo?: () => DesktopNativeLayer[];
   /** 依赖注入，便于在无 Electron 运行时的单测里验证频道行为 */
   ipc: Pick<IpcMain, 'handle' | 'on'>;
 }
@@ -32,6 +48,29 @@ function sanitizePdfOptions(raw: unknown): HtmlPdfOptions {
     options.pageSize = input.pageSize as PdfPageSize;
   }
   return options;
+}
+
+const THUMBNAIL_DEFAULTS = {
+  viewportWidth: 800,
+  viewportHeight: 500,
+  targetWidth: 160,
+  targetHeight: 100,
+} as const;
+
+function clampInt(raw: unknown, fallback: number, min: number, max: number): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(raw)));
+}
+
+/** 缩略图参数白名单 + 范围收敛，避免渲染进程传入超大离屏视口。 */
+function sanitizeThumbnailOptions(raw: unknown): ThumbnailOptions {
+  const input = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+  return {
+    viewportWidth: clampInt(input.viewportWidth, THUMBNAIL_DEFAULTS.viewportWidth, 320, 1920),
+    viewportHeight: clampInt(input.viewportHeight, THUMBNAIL_DEFAULTS.viewportHeight, 200, 1200),
+    targetWidth: clampInt(input.targetWidth, THUMBNAIL_DEFAULTS.targetWidth, 40, 480),
+    targetHeight: clampInt(input.targetHeight, THUMBNAIL_DEFAULTS.targetHeight, 24, 300),
+  };
 }
 
 /** 注册桌面壳的 IPC：应用信息、外链打开与窗口控制（最小权限）。 */
@@ -62,6 +101,24 @@ export function registerDesktopIpc(options: DesktopIpcOptions): void {
     if (!(pdf instanceof Uint8Array) || pdf.length === 0) throw new Error('renderPdf 返回空内容');
     return pdf;
   });
+
+  ipc.handle(DESKTOP_CHANNELS.vendorAsset, async (_event: unknown, file: unknown): Promise<Uint8Array | null> => {
+    if (!options.readVendorAsset || typeof file !== 'string' || file.length === 0) return null;
+    return options.readVendorAsset(file);
+  });
+
+  const renderThumbnail = options.renderThumbnail;
+  ipc.handle(DESKTOP_CHANNELS.renderThumbnail, async (_event: unknown, html: unknown, rawOptions: unknown) => {
+    if (!renderThumbnail) return null;
+    if (typeof html !== 'string' || html.length === 0) throw new TypeError('renderThumbnail 需要非空 HTML 字符串');
+    const shot = await renderThumbnail(html, sanitizeThumbnailOptions(rawOptions));
+    if (!(shot.bitmap instanceof Uint8Array) || shot.bitmap.length !== shot.width * shot.height * 4) {
+      throw new Error('renderThumbnail 返回无效位图');
+    }
+    return { width: shot.width, height: shot.height, bgra: shot.bitmap };
+  });
+
+  ipc.handle(DESKTOP_CHANNELS.nativeInfo, (): DesktopNativeLayer[] => options.nativeInfo?.() ?? []);
 
   ipc.on(DESKTOP_CHANNELS.minimize, () => options.getWindow()?.minimize());
   ipc.on(DESKTOP_CHANNELS.toggleMaximize, () => {
