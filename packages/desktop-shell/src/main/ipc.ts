@@ -5,6 +5,8 @@ export interface DesktopIpcOptions {
   getWindow: () => BrowserWindow | null;
   versions: DesktopVersions;
   openExternal: (url: string) => void;
+  /** 读取 vendor wasm 字节；未注入时返回 null，渲染进程回退到 URL 加载 */
+  readVendorWasm?: () => Promise<Uint8Array>;
   /** 依赖注入，便于在无 Electron 运行时的单测里验证频道行为 */
   ipc: Pick<IpcMain, 'handle' | 'on'>;
 }
@@ -26,6 +28,11 @@ export function registerDesktopIpc(options: DesktopIpcOptions): void {
     if (!isHttpUrl(url)) return false;
     options.openExternal(url);
     return true;
+  });
+
+  ipc.handle(DESKTOP_CHANNELS.vendorWasm, async (): Promise<Uint8Array | null> => {
+    if (!options.readVendorWasm) return null;
+    return options.readVendorWasm();
   });
 
   ipc.on(DESKTOP_CHANNELS.minimize, () => options.getWindow()?.minimize());

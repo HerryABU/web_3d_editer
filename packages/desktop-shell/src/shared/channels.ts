@@ -5,6 +5,7 @@ export const DESKTOP_CHANNELS = {
   toggleMaximize: 'web3d:desktop:toggle-maximize',
   close: 'web3d:desktop:close',
   openExternal: 'web3d:desktop:open-external',
+  vendorWasm: 'web3d:desktop:vendor-wasm',
 } as const;
 
 export type DesktopChannel = (typeof DESKTOP_CHANNELS)[keyof typeof DESKTOP_CHANNELS];
@@ -29,4 +30,6 @@ export interface DesktopBridge {
   toggleMaximize: () => void;
   close: () => void;
   openExternal: (url: string) => Promise<boolean>;
+  /** 读取编辑器产物里的 esbuild.wasm（file:// 下 fetch 不可用，桌面壳直接读盘返回字节） */
+  readVendorWasm: () => Promise<Uint8Array | null>;
 }

@@ -11,7 +11,7 @@ interface FakeWindow {
   focused: number;
 }
 
-function setup() {
+function setup(readVendorWasm?: () => Promise<Uint8Array>) {
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
   const listeners = new Map<string, (event: unknown, ...args: unknown[]) => void>();
   const ipc = {
@@ -32,6 +32,7 @@ function setup() {
     getWindow: () => window as never,
     versions: { app: '0.1.0', electron: '40.8.5', chrome: '130', node: '22' },
     openExternal: (url) => { opened.push(url); },
+    readVendorWasm,
   });
   return { handlers, listeners, state, opened };
 }
@@ -65,4 +66,12 @@ test('desktop ipc window controls minimize, toggle maximize and close', () => {
   assert.equal(state.maximized, false);
   listeners.get(DESKTOP_CHANNELS.close)?.({});
   assert.equal(state.closed, 1);
+});
+
+test('desktop ipc exposes vendor wasm bytes only when a reader is injected', async () => {
+  const plain = setup();
+  assert.equal(await plain.handlers.get(DESKTOP_CHANNELS.vendorWasm)?.({}), null);
+  const bytes = new Uint8Array([0, 97, 115, 109]);
+  const withReader = setup(async () => bytes);
+  assert.equal(await withReader.handlers.get(DESKTOP_CHANNELS.vendorWasm)?.({}), bytes);
 });

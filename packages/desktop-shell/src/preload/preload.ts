@@ -9,6 +9,7 @@ const bridge: DesktopBridge = {
   toggleMaximize: () => ipcRenderer.send(DESKTOP_CHANNELS.toggleMaximize),
   close: () => ipcRenderer.send(DESKTOP_CHANNELS.close),
   openExternal: (url: string) => ipcRenderer.invoke(DESKTOP_CHANNELS.openExternal, url) as Promise<boolean>,
+  readVendorWasm: () => ipcRenderer.invoke(DESKTOP_CHANNELS.vendorWasm) as Promise<Uint8Array | null>,
 };
 
 contextBridge.exposeInMainWorld('web3dDesktop', bridge);

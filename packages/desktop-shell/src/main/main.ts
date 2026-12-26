@@ -6,6 +6,7 @@ import { buildMenuTemplate, type MenuAction } from './menu.ts';
 import { resolveDesktopPaths } from './paths.ts';
 import { attachDesktopProbe } from './probe.ts';
 import { createMainWindow } from './window.ts';
+import { readVendorWasm } from './vendor-assets.ts';
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -20,13 +21,17 @@ function handleMenuAction(action: MenuAction): void {
   if (action === 'about') showAbout();
 }
 
-function openMainWindow(): void {
-  const paths = resolveDesktopPaths({
+function resolvePaths() {
+  return resolveDesktopPaths({
     moduleDir: __dirname,
     env: process.env,
     isPackaged: app.isPackaged,
     resourcesPath: process.resourcesPath,
   });
+}
+
+function openMainWindow(): void {
+  const paths = resolvePaths();
   const target = resolveRendererTarget({ devServerUrl: paths.devServerUrl, editorDistDir: paths.editorDistDir });
   console.log(`[web3d-desktop] loading renderer: ${describeRendererTarget(target)}`);
   mainWindow = createMainWindow({ preloadPath: paths.preloadPath, target });
@@ -57,9 +62,11 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   void app.whenReady().then(() => {
+    const paths = resolvePaths();
     registerDesktopIpc({
       ipc: ipcMain,
       getWindow: () => mainWindow,
+      readVendorWasm: () => readVendorWasm(paths.editorDistDir),
       versions: {
         app: app.getVersion(),
         electron: process.versions.electron,
