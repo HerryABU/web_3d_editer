@@ -7,7 +7,7 @@ import {
   inflateRawFallback, loadNativeLayer, nativeBinaryPath, zipCrc32Fallback,
 } from '../src/index.ts';
 
-const SAMPLE = resolve('tmp/cube-and-sphere.ggb');
+const SAMPLE = resolve('fixtures/ggb-cube-and-sphere.ggb');
 const SCRIPT_XML = `<geogebra><construction>
   <element type="numeric" label="a"><ggbscript val="SetValue[a, 5]" onUpdate="SetValue[b, a]"/></element>
   <element type="point3d" label="P"><javascript val="ggbApplet.setCoords('P', 1, 2, 3)"/></element>

@@ -113,7 +113,7 @@ const { bytes, xml, doc: ggb, stats, warnings } = await exportGgb(project, { dat
 
 ## 5. 验证与实测
 
-- **单测**：`packages/ggb-format/tests/` 20 项（ZIP store / deflate / CRC / 确定性 / 非法输入；XML 实体、CDATA、转义回读、错误；quadric 球面编解码与拒绝椭球 / 双曲面；conic 圆方程、坐标往返、标签、颜色；`parseGgbXml` / `serializeGgbXml` 顺序与往返；扫描归类；导入映射；导出球 / 盒 / 点 / 变量 / 文本 + 再导入 + 字节确定 + 警告）；`packages/editor-shell/tests/ggb-io.test.ts` 3 项。
+- **单测**：`packages/ggb-format/tests/` 24 项（ZIP store / deflate / CRC / 确定性 / 非法输入；XML 实体、CDATA、转义回读、错误；quadric 球面编解码与拒绝椭球 / 双曲面；conic 圆方程、坐标往返、标签、颜色；`parseGgbXml` / `serializeGgbXml` 顺序与往返；扫描归类；导入映射；导出球 / 盒 / 点 / 变量 / 文本 + 再导入 + 字节确定 + 警告）；`packages/editor-shell/tests/ggb-io.test.ts` 4 项（详见第 7 节）。
 - **官方样例**：对下载自 `geogebra/geogebra` 的 18 个 `.ggb`（`cube-and-sphere`、`cube`、`polyhedron`、`mode_prism`、`cone`、`tetrahedron-and-plane`、`spring` 301 元素 / 201 变量、`mode_spherepointradius`、`circles`、`ggmexample`、`salade` 232 元素 / 160 变量、`material-VrT75QCK`、`svgs`、`ziptest` 及在线样例 `sample-3d`（标题「地球儀」）、`sample-bjgcgs8w`、`sample-kqxzj7na`、`sample-aMDexf4s`）全部可被导入，无崩溃；
   - `cube-and-sphere.ggb`：34 元素 → 2 变量（h、r）、2 空间点 + 1 球（`Sphere(Point, r)` 命令球经 `sphere-resolver` 解析）+ 3 条几何摘要；
   - `mode_spherepointradius.ggb`：9 元素 → 2 球 + 1 点；
@@ -123,7 +123,7 @@ const { bytes, xml, doc: ggb, stats, warnings } = await exportGgb(project, { dat
   - 导入 `sample-3d.ggb`：顶栏项目名与页面标题均变为「地球儀」，页面摘要「共 19 个对象：… 已映射到 3D 场景：球体 1 个、点 4 个」，8 个块、含 `scene3d` 块；
   - 点击「导出 GGB」：捕获下载 `地球儀.ggb` 28,594 B；解包得 `geogebra.xml` 119,452 字符（UTF-8 文本字符数；实际字节见文件），`format 5.0`、`uses3D=true`、元素 `numeric 2 / point3d 5 / quadric 1 / text 8`、命令 `Sphere 1`、quadric 含 `<matrix A0="1"…>`；再经 `importGgbBytes` 验证还原 1 球 + 4 点 + 2 变量 + 16 个元素。
   - 渲染进程仅出现 Electron 默认的 CSP 安全提示警告（无运行时错误）。
-- 质量门：`tsc --noEmit` 0；`npm test` 284/284；`check:licenses` 25 项通过；`check:dependencies` 通过；`npm run build -w @web3d/editor-shell` 成功。
+- 质量门：`tsc --noEmit` 0；`npm test` 299/299；`check:licenses` 25 项通过；`check:dependencies` 通过；`npm run build -w @web3d/editor-shell` 成功。
 
 ## 6. 边界与已知限制
 
@@ -133,3 +133,54 @@ const { bytes, xml, doc: ggb, stats, warnings } = await exportGgb(project, { dat
 - 文本块转 `.ggb` 后是按块换行的 `text` 元素（不是 GeoGebra 文本框富文本），不保留字体 / 颜色样式。
 - ZIP 读取不支持加密条目与 ZIP64（GeoGebra 样例均为常规 ZIP）。
 - 从编辑器导出暂不附带 `geogebra_thumbnail.png`（API 已预留 `thumbnailPng`）。
+
+## 7. GeoGebra JavaScript 加载、HTML 输出与 Rust / C++ / Node.js 加速
+
+### 7.1 `.ggb` 中的脚本来源
+
+依据官方 `ggb.xsd` / `common.xsd` 与样例，`.ggb` 的脚本分布在三处：
+
+| 位置 | 语言 | 触发时机 |
+|---|---|---|
+| ZIP 内 `geogebra_javascript.js` | JavaScript（常见 `function ggbOnInit() {}`） | 构造加载 |
+| `<element>` 子节点 `<ggbscript val="…" onUpdate="…"/>` | GeoGebra Script（如 `SetValue[a, 5]`） | 对象点击 / 更新 |
+| `<element>` 子节点 `<javascript val="…"/>` | JavaScript（如 `ggbApplet.setCoords('P', 1, 2, 3)`） | 对象点击 |
+| 根 `<scripting language disabled blocked/>` | 设置 | — |
+
+`@web3d/ggb-format/src/scripts/` 分层处理：
+
+- `scan-scripts.ts`：从 ZIP 条目与 XML 提取脚本（忽略官方默认空存根 `function ggbOnInit() {}`）；
+- `ggb-script-to-js.ts`：`splitStatements` / `splitArguments` + `transpileGgbScript` 将 GeoGebra Script 转译为 `ggbApplet.*` JS 调用（`SetValue`、`SetCoords`、`SetColor`、`SetVisible`、`StartAnimation`、`UpdateConstruction`、`EvalCommand` 等 20 余条命令；表达式中的变量名按已知标签替换为 `ggbApplet.getValue("x")`；未知命令降级为 `evalCommand` 并记警告）；
+- `project-scripts.ts`：产出 `ProjectScript[]` 写入 `ProjectDocument.scripts`（`code` 保留原文，`executable` 为可执行 JS，`calls` / `warnings` 为静态分析）；
+- `attach-scripts.ts`：导出时写回 `<scripting>`、对象 `<ggbscript>` / `<javascript>` 与 `geogebra_javascript.js`，脚本占用的标签预先保留避免分配冲突。
+
+`coerceProject` 对 `scripts` 做白名单清洗（来源 / 事件 / 语言 / 长度上限），保证 `.web3d.json` 往返安全。
+
+### 7.2 导出 HTML 附带 GeoGebra JS（用户可选）
+
+`packages/project-codegen/src/publish/ggb-runtime.ts` 生成自包含的 `ggbApplet` 兼容运行时（`getValue` / `setValue` / `getCoords` / `setCoords` / `setColor` / `setVisible` / `setCaption` / `setSliderMin` / `setSliderMax` / `evalCommand` / `updateConstruction` / `registerObjectUpdateListener` 等），并用项目变量与场景实体初始化对象表；加载脚本注册到 `load` 事件（含 `ggbOnInit` 钩子），对象脚本注册到 `click` / `update` 事件，异常集中写入 `window.web3dGgb.errors`。
+
+- `publishHtml(project, { includeGgbScripts: true })`：单文件内联运行时与脚本；多文件输出 `assets/ggb-runtime.js` 并由各页引用。
+- 编辑器「导出 HTML」菜单在项目含脚本时显示「GeoGebra 脚本」勾选框（默认勾选），取消则 HTML 不带运行时；日志输出附带脚本数。
+- 运行时代码经 `vm.Script` 语法诊断，避免坏脚本阻断页面。
+
+### 7.3 桌面原生流水线（Rust + C++ + Node.js）
+
+桌面壳加载 `.ggb` 时经 `web3d:desktop:import-ggb` IPC 走 `packages/desktop-shell/src/main/ggb-loader.ts`，由 Node.js 主进程编排：
+
+1. **Rust（`rust-core` 0.2.0）**：`ggbZipIndex` 解析 ZIP EOCD + 中央目录（路径 / 压缩方式 / 大小 / CRC / 本地头偏移），`ggbScriptScan` 快速字节级扫描 `<ggbscript>` / `<javascript>`；
+2. **C++（`cpp-render` 0.2.1）**：`inflateRaw`（自包含 RFC1951 解码器，`native/cpp-render/src/inflate.h`）与 `zipCrc32`（IEEE 多项式），不依赖进程内 zlib 符号，因此在 Node 22 与 Electron 40（Node 24）下 ABI 一致；
+3. **Node.js**：原生层不可用时用 `node:zlib.inflateRawSync` 兜底；`node:vm.Script` 对转译后的 JS 做语法校验；返回 `diagnostics`（原生层版本、解压器、条目数、脚本命中、语法错误、耗时）；
+4. 复用 `importGgbEntries(entries)` 完成纯逻辑映射，与浏览器路径共用同一套模型。
+
+`native-bridge` 暴露同名方法与纯 TS 回退（包括 `DecompressionStream` 解压），单测验证原生与回退结果一致。Node.js 独立命令行入口：
+
+```bash
+node --import tsx scripts/ggb/import-ggb.mjs <file.ggb> [out.web3d.json]
+```
+
+### 7.4 脚本与原生链路实测
+
+- 单测：`ggb-format` 24 项（含转译 / 扫描 / 往返 / 标签冲突补建隐藏按钮）、`project-codegen` 4 项（HTML 单文件 / 多文件 / `ggbApplet` 沙箱执行 / 异常隔离）、`native-bridge` 原生与回退对照、`desktop-shell` 原生流水线与 `vm` 语法诊断、`editor-shell` 桌面桥注入；全量 `npm test` 299/299。
+- Electron 40.8.5 端到端：真实 editor dist + preload + IPC，加载含全局 JS 与 `SetValue[r, 5]` 点击脚本的 `scripted-e2e.ggb` → 原生层 `rust-core=0.2.0 / cpp-render=0.2.1` 均加载，解压器 `cpp-render`，`scriptHits=1`、`syntaxErrors=0`，项目名「E2E 脚本构造」、3 变量、2 脚本；勾选「GeoGebra 脚本」导出 3D HTML（859,180 B），含 `window.ggbApplet`、`ggbOnInit` 与 `window.web3dGgb.on("click", "btn", …)`；点「导出 GGB」得 2,476 B，再经原生流水线还原 2 段脚本。
+- 修复记录：Electron `file://` 下 Blob Worker 被同源策略拦截，桌面桥路径改用 `esbuild.initialize({ wasmModule, worker: false })`，使含 3D 舞台的 HTML 导出可在桌面壳正常完成。

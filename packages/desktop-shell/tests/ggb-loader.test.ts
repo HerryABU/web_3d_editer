@@ -6,7 +6,7 @@ import { buildZipArchive, exportGgb, importGgbBytes } from '../../ggb-format/src
 import { createNativeRuntime } from '../../native-bridge/src/index.ts';
 import { importGgbWithRuntime } from '../src/main/ggb-loader.ts';
 
-const SAMPLE = resolve('tmp/cube-and-sphere.ggb');
+const SAMPLE = resolve('fixtures/ggb-cube-and-sphere.ggb');
 
 test('Node.js + Rust/C++ 流水线：解析官方 .ggb 并校验 CRC 与脚本', async () => {
   if (!existsSync(SAMPLE)) return;
