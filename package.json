@@ -13,6 +13,7 @@
     "desktop:build": "npm run build:vendor && npm run build -w @web3d/editor-shell && npm run build -w @web3d/desktop-shell",
     "build": "npm run build:vendor && npm run build -w @web3d/editor-shell && npm run build -w @web3d/circuit-module",
     "build:vendor": "node scripts/build/build-vendor.mjs",
+    "native:build": "node scripts/native/build-native.mjs",
     "start": "npm run dev",
     "test": "node --import tsx --test \"packages/*/tests/**/*.test.ts\" \"tests/**/*.test.ts\"",
     "check:licenses": "node scripts/checks/check-licenses.mjs",

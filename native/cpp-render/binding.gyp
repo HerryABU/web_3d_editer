@@ -1,0 +1,21 @@
+{
+  "targets": [
+    {
+      "target_name": "cpp_render",
+      "sources": ["src/addon.cc"],
+      "defines": ["NAPI_VERSION=8"],
+      "conditions": [
+        ["OS=='win'", {
+          "msvs_settings": {
+            "VCCLCompilerTool": {
+              "AdditionalOptions": ["/std:c++17", "/utf-8"]
+            }
+          }
+        }],
+        ["OS!='win'", {
+          "cflags_cc": ["-std=c++17"]
+        }]
+      ]
+    }
+  ]
+}

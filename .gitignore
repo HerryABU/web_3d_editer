@@ -38,3 +38,9 @@ packages/desktop-shell/release/
 
 # WorkBuddy project memory
 .workbuddy/
+
+# Native build scratch (staged node headers)
+native/.cache/
+
+# Native build outputs (npm run native:build)
+packages/native-bridge/native/
