@@ -101,6 +101,13 @@ jobs:
         shell: bash
         run: node scripts/native/build-native.mjs
 
+      - name: Install rpm packaging tools (rpmbuild)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm
+
       - name: Package ${{ matrix.label }} installers and green editions
         shell: bash
         env:

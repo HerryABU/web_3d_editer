@@ -79,6 +79,12 @@ linux:
       arch:
         - x64
 
+rpm:
+  packageName: web3d-studio
+
+deb:
+  packageName: web3d-studio
+
 mac:
   category: public.app-category.developer-tools
   icon: build/icon.png
