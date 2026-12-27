@@ -4,6 +4,8 @@ import {
   type DesktopBridge,
   type DesktopCompileResult,
   type DesktopGgbImport,
+  type DesktopNativeBundleResult,
+  type DesktopNativeCompileResult,
   type DesktopInfo,
   type DesktopNativeLayer,
   type DesktopPdfOptions,
@@ -19,13 +21,14 @@ const bridge: DesktopBridge = {
   toggleMaximize: () => ipcRenderer.send(DESKTOP_CHANNELS.toggleMaximize),
   close: () => ipcRenderer.send(DESKTOP_CHANNELS.close),
   openExternal: (url: string) => ipcRenderer.invoke(DESKTOP_CHANNELS.openExternal, url) as Promise<boolean>,
-  readVendorWasm: () => ipcRenderer.invoke(DESKTOP_CHANNELS.vendorWasm) as Promise<Uint8Array | null>,
   renderPdf: (html: string, options?: DesktopPdfOptions) => ipcRenderer.invoke(DESKTOP_CHANNELS.renderPdf, html, options) as Promise<Uint8Array | null>,
   readVendorAsset: (file: string) => ipcRenderer.invoke(DESKTOP_CHANNELS.vendorAsset, file) as Promise<Uint8Array | null>,
   renderThumbnail: (html: string, options?: DesktopThumbnailOptions) => ipcRenderer.invoke(DESKTOP_CHANNELS.renderThumbnail, html, options) as Promise<DesktopThumbnail | null>,
   nativeInfo: () => ipcRenderer.invoke(DESKTOP_CHANNELS.nativeInfo) as Promise<DesktopNativeLayer[]>,
   importGgb: (bytes: Uint8Array) => ipcRenderer.invoke(DESKTOP_CHANNELS.importGgb, bytes) as Promise<DesktopGgbImport | null>,
   compileProject: (files, framework) => ipcRenderer.invoke(DESKTOP_CHANNELS.compileProject, files, framework) as Promise<DesktopCompileResult | null>,
+  compileSource: (source) => ipcRenderer.invoke(DESKTOP_CHANNELS.compileSource, source) as Promise<DesktopNativeCompileResult | null>,
+  bundleVirtual: (files, entry) => ipcRenderer.invoke(DESKTOP_CHANNELS.bundleVirtual, files, entry) as Promise<DesktopNativeBundleResult | null>,
 };
 
 contextBridge.exposeInMainWorld('web3dDesktop', bridge);

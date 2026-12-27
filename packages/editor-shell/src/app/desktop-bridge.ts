@@ -73,6 +73,9 @@ export interface DesktopBridgeLike {
   nativeInfo?: () => Promise<DesktopNativeLayerLike[]>;
   /** 读取编辑器 vendor 目录白名单资源（导出 3D HTML 用） */
   readVendorAsset?: (file: string) => Promise<Uint8Array | null>;
+  /** Rust + C++ 辅助 + Node.js 原生 esbuild 编译（无 wasm） */
+  compileSource?: (source: string) => Promise<{ js: string; lineCount: number; diagnostics?: string[] } | null>;
+  bundleVirtual?: (files: Array<{ path: string; content: string }>, entry: string) => Promise<{ js: string; size: number; inputs: string[] } | null>;
   /** 原生加速 .ggb 加载 */
   importGgb?: (bytes: Uint8Array) => Promise<DesktopGgbImportLike | null>;
   /** 内嵌 Node.js + Vite 编译 AI 生成的 React / Vue 项目 */

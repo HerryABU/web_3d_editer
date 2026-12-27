@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron';
 import type { MenuItemConstructorOptions } from 'electron';
 // 桌面主进程由 esbuild 直接打包，走相对路径不依赖 node_modules workspace 链接
 import { createNativeRuntime } from '../../../native-bridge/src/index.ts';
+import { bundleVirtualNative, compileSourceNative } from './compiler.ts';
 import { createElectronPageRenderHost } from './electron-page-render-host.ts';
 import { importGgbWithRuntime } from './ggb-loader.ts';
 import { registerDesktopIpc } from './ipc.ts';
@@ -12,7 +13,7 @@ import { attachDesktopProbe } from './probe.ts';
 import { renderHtmlThumbnail, renderHtmlToPdf } from './page-render.ts';
 import { compileGeneratedProject } from './vite-runtime.ts';
 import { createMainWindow } from './window.ts';
-import { readVendorAsset, readVendorWasm } from './vendor-assets.ts';
+import { readVendorAsset } from './vendor-assets.ts';
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -78,13 +79,14 @@ if (!app.requestSingleInstanceLock()) {
     registerDesktopIpc({
       ipc: ipcMain,
       getWindow: () => mainWindow,
-      readVendorWasm: () => readVendorWasm(paths.editorDistDir),
       readVendorAsset: (file) => readVendorAsset(paths.editorDistDir, file),
       renderPdf: (html, pdfOptions) => renderHtmlToPdf(html, createElectronPageRenderHost(), pdfOptions),
       renderThumbnail: (html, thumbnailOptions) => renderHtmlThumbnail(html, createElectronPageRenderHost(), nativeRuntime, thumbnailOptions),
       nativeInfo: () => nativeRuntime.describe(),
       importGgb: (bytes) => importGgbWithRuntime(bytes, nativeRuntime),
       compileProject: (files, framework) => compileGeneratedProject(files, framework),
+      compileSource: (source) => compileSourceNative(source, nativeRuntime),
+      bundleVirtual: (files, entry) => bundleVirtualNative(files, entry, nativeRuntime),
       versions: {
         app: app.getVersion(),
         electron: process.versions.electron,

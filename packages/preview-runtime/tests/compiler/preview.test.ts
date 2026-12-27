@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compileGeneratedCode, initCompiler, mapRuntimeError, buildPreviewHtml, resolveCompilerWasmURL } from '../../src/index.ts';
+import { compileGeneratedCode, initCompiler, mapRuntimeError, buildPreviewHtml } from '../../src/index.ts';
 
-test('compiles generated TypeScript to ESM JavaScript via esbuild-wasm', async () => {
+test('compiles generated TypeScript to ESM JavaScript via native esbuild kernel', async () => {
   await initCompiler();
   const result = await compileGeneratedCode("import * as THREE from 'three';\nconst radius: number = 1;\nconst mesh = new THREE.Mesh();\n");
   assert.doesNotMatch(result.js, /: number/);
@@ -38,7 +38,8 @@ test('injects optional overlay markup after the render canvas and keeps error li
   assert.equal(doc.lineOffset, plain.lineOffset + 2);
 });
 
-test('resolves compiler wasm relative to the editor page for http and file bases', () => {
-  assert.equal(resolveCompilerWasmURL('http://127.0.0.1:5173/'), 'http://127.0.0.1:5173/vendor/esbuild.wasm');
-  assert.equal(resolveCompilerWasmURL('file:///C:/app/resources/editor/index.html'), 'file:///C:/app/resources/editor/vendor/esbuild.wasm');
+test('initCompiler needs no wasm initialization', async () => {
+  await initCompiler();
+  const result = await compileGeneratedCode('const x: number = 1;');
+  assert.match(result.js, /const x = 1/);
 });

@@ -129,14 +129,6 @@
       "license": "MIT",
       "path": "node_modules\\esbuild",
       "declaredVersion": "0.25.12",
-      "from": "packages\\desktop-shell\\package.json"
-    },
-    {
-      "name": "esbuild-wasm",
-      "version": "0.28.2",
-      "license": "MIT",
-      "path": "node_modules\\esbuild-wasm",
-      "declaredVersion": "0.28.2",
       "from": "package.json"
     },
     {

@@ -1,5 +1,4 @@
-import * as esbuild from 'esbuild-wasm';
-import { initCompiler } from './transpile.ts';
+import { nativeCompilerBridge } from './transpile.ts';
 
 export interface VirtualFile {
   path: string;
@@ -31,7 +30,9 @@ function dirname(path: string): string {
   return parts.join('/');
 }
 
-function loaderFor(path: string): esbuild.Loader {
+type Loader = 'ts' | 'tsx' | 'jsx' | 'js' | 'json' | 'css';
+
+function loaderFor(path: string): Loader {
   if (path.endsWith('.tsx')) return 'tsx';
   if (path.endsWith('.jsx')) return 'jsx';
   if (path.endsWith('.js') || path.endsWith('.mjs')) return 'js';
@@ -70,13 +71,22 @@ function deterministicInputs(files: Map<string, VirtualFile>, entry: string): st
 }
 
 /**
- * 用 esbuild-wasm 在浏览器/Node 中打包虚拟项目文件（不落盘）。
+ * 用 Rust/C++ 辅助 + Node.js 原生 esbuild 打包虚拟项目文件（不落盘，无 wasm）。
  * - 相对导入（省略扩展名、index.ts、../）在虚拟文件表内解析
  * - 裸模块（three / @babylonjs/core / react / vue 等）保持 external，由预览 importmap 或宿主提供
  * - 失败时抛出带缺失路径的错误，便于在控制台定位
  */
 export async function bundleVirtualFiles(files: VirtualFile[], entry: string): Promise<BundleResult> {
-  await initCompiler();
+  const bridge = nativeCompilerBridge();
+  if (bridge?.bundleVirtual) {
+    const bundled = await bridge.bundleVirtual(files, entry);
+    if (!bundled) throw new Error('桌面原生打包内核未返回结果');
+    return bundled;
+  }
+  if (typeof window !== 'undefined') {
+    throw new Error('浏览器端需通过桌面原生编译内核（web3dDesktop.bundleVirtual）打包代码');
+  }
+  const esbuild = await import('esbuild');
   const table = new Map<string, VirtualFile>();
   for (const file of files) table.set(normalizePath(file.path), { ...file, path: normalizePath(file.path) });
   const entryKey = normalizePath(entry);
@@ -114,7 +124,7 @@ export async function bundleVirtualFiles(files: VirtualFile[], entry: string): P
   });
 
   const output = result.outputFiles && result.outputFiles[0];
-  if (!output) throw new Error('esbuild-wasm produced no output');
+  if (!output) throw new Error('Native esbuild produced no output');
   const js = output.text;
   return {
     js,

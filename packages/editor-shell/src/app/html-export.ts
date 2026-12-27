@@ -82,7 +82,7 @@ export function planHtmlExport(
   }));
 }
 
-/** 3D 舞台准备的可注入适配器（默认实现：compileScene + esbuild-wasm + 编辑器 vendor 资源）。 */
+/** 3D 舞台准备的可注入适配器（默认实现：compileScene + Rust/C++/Node 原生编译内核 + 编辑器 vendor 资源）。 */
 export interface SceneStageAdapters {
   /** 场景 TS 源码 → 浏览器可执行 ESM */
   transpileScene?: (sceneCode: string) => Promise<string>;

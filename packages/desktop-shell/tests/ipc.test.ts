@@ -21,7 +21,8 @@ interface FakeWindow {
 }
 
 interface SetupInjections {
-  readVendorWasm?: () => Promise<Uint8Array>;
+  compileSource?: (source: string) => Promise<{ js: string; lineCount: number; imports: string[]; exports: string[]; symbols: string[]; diagnostics: string[]; nativeLayers: string[] }>;
+  bundleVirtual?: (files: Array<{ path: string; content: string }>, entry: string) => Promise<{ js: string; size: number; inputs: string[]; diagnostics: string[]; nativeLayers: string[] }>;
   renderPdf?: (html: string, options: HtmlPdfOptions) => Promise<Uint8Array>;
   readVendorAsset?: (file: string) => Promise<Uint8Array>;
   renderThumbnail?: (html: string, options: ThumbnailOptions) => Promise<RenderedThumbnail>;
@@ -85,12 +86,16 @@ test('desktop ipc window controls minimize, toggle maximize and close', () => {
   assert.equal(state.closed, 1);
 });
 
-test('desktop ipc exposes vendor wasm bytes only when a reader is injected', async () => {
+test('desktop ipc exposes native compiler channels only when injected', async () => {
   const plain = setup();
-  assert.equal(await plain.handlers.get(DESKTOP_CHANNELS.vendorWasm)?.({}), null);
-  const bytes = new Uint8Array([0, 97, 115, 109]);
-  const withReader = setup({ readVendorWasm: async () => bytes });
-  assert.equal(await withReader.handlers.get(DESKTOP_CHANNELS.vendorWasm)?.({}), bytes);
+  assert.equal(await plain.handlers.get(DESKTOP_CHANNELS.compileSource)?.({}, 'const x = 1'), null);
+  assert.equal(await plain.handlers.get(DESKTOP_CHANNELS.bundleVirtual)?.({}, [], 'main.ts'), null);
+  const injected = setup({
+    compileSource: async (source) => ({ js: source, lineCount: 1, imports: [], exports: [], symbols: [], diagnostics: [], nativeLayers: ['rust-core=0.3.0'] }),
+    bundleVirtual: async (_files, entry) => ({ js: '', size: 0, inputs: [entry], diagnostics: [], nativeLayers: ['rust-core=0.3.0'] }),
+  });
+  assert.equal(((await injected.handlers.get(DESKTOP_CHANNELS.compileSource)?.({}, 'const x = 1')) as { nativeLayers: string[] }).nativeLayers[0], 'rust-core=0.3.0');
+  assert.deepEqual(((await injected.handlers.get(DESKTOP_CHANNELS.bundleVirtual)?.({}, [], 'main.ts')) as { inputs: string[] }).inputs, ['main.ts']);
 });
 
 test('desktop ipc exposes renderPdf with sanitized options and rejects empty html', async () => {

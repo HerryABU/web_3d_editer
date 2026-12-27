@@ -5,13 +5,14 @@ export const DESKTOP_CHANNELS = {
   toggleMaximize: 'web3d:desktop:toggle-maximize',
   close: 'web3d:desktop:close',
   openExternal: 'web3d:desktop:open-external',
-  vendorWasm: 'web3d:desktop:vendor-wasm',
   vendorAsset: 'web3d:desktop:vendor-asset',
   renderPdf: 'web3d:desktop:render-pdf',
   renderThumbnail: 'web3d:desktop:render-thumbnail',
   nativeInfo: 'web3d:desktop:native-info',
   importGgb: 'web3d:desktop:import-ggb',
   compileProject: 'web3d:desktop:compile-project',
+  compileSource: 'web3d:desktop:compile-source',
+  bundleVirtual: 'web3d:desktop:bundle-virtual',
 } as const;
 
 export type DesktopChannel = (typeof DESKTOP_CHANNELS)[keyof typeof DESKTOP_CHANNELS];
@@ -70,8 +71,6 @@ export interface DesktopBridge {
   toggleMaximize: () => void;
   close: () => void;
   openExternal: (url: string) => Promise<boolean>;
-  /** 读取编辑器产物里的 esbuild.wasm（file:// 下 fetch 不可用，桌面壳直接读盘返回字节） */
-  readVendorWasm: () => Promise<Uint8Array | null>;
   /** 把成品 HTML 交给隐藏窗口经 Chromium/Skia 输出矢量 PDF；主进程未注入渲染服务时返回 null */
   renderPdf: (html: string, options?: DesktopPdfOptions) => Promise<Uint8Array | null>;
   /** 读取 vendor 白名单资源（three.mjs / babylon.mjs / rapier.mjs / havok.mjs / havok.wasm）字节 */
@@ -86,6 +85,29 @@ export interface DesktopBridge {
   compileProject?: (
     files: Array<{ path: string; content: string }>, framework: 'react' | 'vue',
   ) => Promise<DesktopCompileResult | null>;
+  /** Rust + C++ 辅助 + Node.js 原生 esbuild 转译（零 wasm） */
+  compileSource?: (source: string) => Promise<DesktopNativeCompileResult | null>;
+  bundleVirtual?: (
+    files: Array<{ path: string; content: string }>, entry: string,
+  ) => Promise<DesktopNativeBundleResult | null>;
+}
+
+export interface DesktopNativeCompileResult {
+  js: string;
+  lineCount: number;
+  imports: string[];
+  exports: string[];
+  symbols: string[];
+  diagnostics: string[];
+  nativeLayers: string[];
+}
+
+export interface DesktopNativeBundleResult {
+  js: string;
+  size: number;
+  inputs: string[];
+  diagnostics: string[];
+  nativeLayers: string[];
 }
 
 export interface DesktopCompileResult {

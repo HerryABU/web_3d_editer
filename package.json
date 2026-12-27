@@ -28,7 +28,7 @@
     "@babylonjs/havok": "1.3.14",
     "@dimforge/rapier3d-compat": "0.21.0",
     "algebrite": "1.4.0",
-    "esbuild-wasm": "0.28.2",
+    "esbuild": "0.25.12",
     "katex": "0.19.2",
     "playcanvas": "2.25.0",
     "prettier": "3.10.3",

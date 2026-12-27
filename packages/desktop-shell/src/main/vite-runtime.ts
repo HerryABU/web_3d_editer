@@ -3,12 +3,12 @@
  * 在 Electron 主进程（Node.js）中调用随安装包分发的 Vite / React / Vue 插件，
  * 把 AI 生成的 React / Vue 虚拟文件编译为可运行的 dist 产物。
  */
-import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import type { UiFramework } from '@web3d/project-model';
 import type { AiGeneratedFile } from '@web3d/ai-generation';
+import { loadEmbeddedModule } from './node-modules.ts';
 
 export interface CompiledProjectFile {
   path: string;
@@ -63,22 +63,8 @@ function collectDist(root: string, distDir: string): CompiledProjectFile[] {
   return out.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-function resolvePackageEntry(runtimeRoot: string, name: string): string {
-  const packageDir = join(runtimeRoot, 'modules', name);
-  const manifest = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf-8')) as {
-    main?: string;
-    exports?: Record<string, unknown> | string;
-  };
-  const dot = typeof manifest.exports === 'object' && manifest.exports ? manifest.exports['.'] : undefined;
-  const entry = typeof dot === 'string' ? dot
-    : (dot && typeof dot === 'object' ? ((dot as Record<string, unknown>).require || (dot as Record<string, unknown>).default) : undefined)
-    || manifest.main || 'index.js';
-  return join(packageDir, String(entry));
-}
-
 function pluginFactory(name: string, runtimeRoot: string): () => unknown {
-  const req = createRequire(join(runtimeRoot, 'package.json'));
-  const loaded = req(resolvePackageEntry(runtimeRoot, name)) as { default?: () => unknown } | (() => unknown);
+  const loaded = loadEmbeddedModule(runtimeRoot, name) as { default?: () => unknown } | (() => unknown);
   const factory = typeof loaded === 'function' ? loaded : loaded.default;
   if (typeof factory !== 'function') throw new Error(`内嵌插件不可用：${name}`);
   return factory as () => unknown;
@@ -92,8 +78,7 @@ export async function compileGeneratedProject(
 ): Promise<ViteCompileResult> {
   const started = Date.now();
   const runtimeRoot = options.runtimeRoot ?? resolveNodeRuntimeRoot();
-  const req = createRequire(join(runtimeRoot, 'package.json'));
-  const vite = req(resolvePackageEntry(runtimeRoot, 'vite')) as {
+  const vite = loadEmbeddedModule(runtimeRoot, 'vite') as {
     build: (config: Record<string, unknown>) => Promise<unknown>;
   };
   const pluginName = framework === 'vue' ? '@vitejs/plugin-vue' : '@vitejs/plugin-react';

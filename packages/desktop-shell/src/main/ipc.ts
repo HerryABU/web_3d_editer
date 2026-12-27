@@ -3,6 +3,8 @@ import {
   DESKTOP_CHANNELS,
   type DesktopCompileResult,
   type DesktopGgbImport,
+  type DesktopNativeBundleResult,
+  type DesktopNativeCompileResult,
   type DesktopInfo,
   type DesktopNativeLayer,
   type DesktopVersions,
@@ -18,8 +20,6 @@ export interface DesktopIpcOptions {
   getWindow: () => BrowserWindow | null;
   versions: DesktopVersions;
   openExternal: (url: string) => void;
-  /** 读取 vendor wasm 字节；未注入时返回 null，渲染进程回退到 URL 加载 */
-  readVendorWasm?: () => Promise<Uint8Array>;
   /** 把成品 HTML 输出为 PDF；未注入时 IPC 返回 null（无 Electron 单测环境） */
   renderPdf?: (html: string, options: HtmlPdfOptions) => Promise<Uint8Array>;
   /** 读取 vendor 白名单资源字节（导出 3D HTML 用）；未注入时 IPC 返回 null */
@@ -32,6 +32,9 @@ export interface DesktopIpcOptions {
   importGgb?: (bytes: Uint8Array) => Promise<DesktopGgbImport>;
   /** 内嵌 Node.js + Vite 编译 AI 生成项目；未注入时返回 null */
   compileProject?: (files: Array<{ path: string; content: string }>, framework: 'react' | 'vue') => Promise<DesktopCompileResult>;
+  /** 原生编译内核：Rust + C++ + Node.js 原生 esbuild */
+  compileSource?: (source: string) => Promise<DesktopNativeCompileResult>;
+  bundleVirtual?: (files: Array<{ path: string; content: string }>, entry: string) => Promise<DesktopNativeBundleResult>;
   /** 依赖注入，便于在无 Electron 运行时的单测里验证频道行为 */
   ipc: Pick<IpcMain, 'handle' | 'on'>;
 }
@@ -94,11 +97,6 @@ export function registerDesktopIpc(options: DesktopIpcOptions): void {
     return true;
   });
 
-  ipc.handle(DESKTOP_CHANNELS.vendorWasm, async (): Promise<Uint8Array | null> => {
-    if (!options.readVendorWasm) return null;
-    return options.readVendorWasm();
-  });
-
   const renderPdf = options.renderPdf;
   ipc.handle(DESKTOP_CHANNELS.renderPdf, async (_event: unknown, html: unknown, rawOptions: unknown): Promise<Uint8Array | null> => {
     if (!renderPdf) return null;
@@ -122,6 +120,20 @@ export function registerDesktopIpc(options: DesktopIpcOptions): void {
       throw new Error('renderThumbnail 返回无效位图');
     }
     return { width: shot.width, height: shot.height, bgra: shot.bitmap };
+  });
+
+  const compileSource = options.compileSource;
+  ipc.handle(DESKTOP_CHANNELS.compileSource, async (_event: unknown, source: unknown): Promise<DesktopNativeCompileResult | null> => {
+    if (!compileSource) return null;
+    if (typeof source !== 'string') throw new TypeError('compileSource 需要源码字符串');
+    return compileSource(source);
+  });
+
+  const bundleVirtual = options.bundleVirtual;
+  ipc.handle(DESKTOP_CHANNELS.bundleVirtual, async (_event: unknown, files: unknown, entry: unknown): Promise<DesktopNativeBundleResult | null> => {
+    if (!bundleVirtual) return null;
+    if (!Array.isArray(files) || typeof entry !== 'string') throw new TypeError('bundleVirtual 需要文件数组与入口路径');
+    return bundleVirtual(files as Array<{ path: string; content: string }>, entry);
   });
 
   const compileProject = options.compileProject;

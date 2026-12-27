@@ -30,7 +30,6 @@ for (const [name, contents] of Object.entries(entries)) {
 }
 
 const copies = [
-  [join(root, 'node_modules', 'esbuild-wasm', 'esbuild.wasm'), join(outDir, 'esbuild.wasm')],
   [join(root, 'node_modules', '@babylonjs', 'havok', 'lib', 'esm', 'HavokPhysics.wasm'), join(outDir, 'havok.wasm')],
 ];
 for (const [from, to] of copies) {
