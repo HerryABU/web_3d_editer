@@ -182,3 +182,28 @@ Electron 40.8.5 实测（`file://` 桌面运行时，主进程直接调用页面
 - 底部面板：Token 流直方图 22 根柱条、Token 表 240 行；三层交叉校验面板显示 Rust 17,935 tokens（词法 2.24ms）、C++ 351 tags、Node/V8 parse5 281 元素（原生层徽章全部命中）。
 - 生成代码双向联动：C++ `cpp-codegen` 生成 5.7ms、校验 15.2ms，徽标「✓ 往返一致（元素 281→281）」，873 个节点映射；在 `抽学号5.9.6.html` 的生成代码里点击 `style` 标签 token，检查器从 `<body>` 切换为 `n0.1.0.15 · <style>`，面包屑同步为 `<html> › <head> › <style>`。大纲侧边栏（Activity Bar `outline`）渲染 22 个标签符号节点。
 - 14.9MB `LICENSES.chromium.html` 真实文件导入：Rust 4,408 节点、C++ 4,408 标签、parse5 11,572 节点（1,781ms）三层一致；端到端界面可用约 8.6s；默认与开启「完整源码」后虚拟滚动均只渲染 37 行 DOM；画布块抽取自动限制在 240 个的护栏正常生效。测试前后再次对 9,185 个文件做 SHA-256 比对，仍为 0 修改/新增/删除。
+
+## dumps 语料库、全量文件夹导入与 HTML 错误诊断（2026-12-27）
+
+### 语料与需求范围
+- 第三语料库 `C:/Users/QBZ95/Desktop/tools/dumps`：3,783 个文件共 636.1MB（55 个 `.html`、1,247 CSS、939 PNG、241 个 `.下载`、611 个无扩展名文件），多为浏览器 DOM 快照与网页另存（`xxx.html` + `xxx_files/` 伴随目录，含中文与特殊符号文件名），最大 HTML `assets/index1.html` 约 40.17MB（内嵌 541 张 base64 图）。
+- 编辑器「第三方 HTML / AST 编辑器」支持三种文件夹导入方式：系统目录选择框（桌面 IPC `dialog.showOpenDialog`）、输入绝对路径按路径导入、网页 `webkitdirectory` 选择。默认全包含 `.git`、`node_modules` 及其他 `.` 开头目录/文件，界面提供 3 个独立勾选框控制剪枝。
+- 对畸形/错误 HTML 在保持 parse5 容错 AST 可用前提下明确指出错误：parse5 61 个 tokenizer 错误码全量中文词典 + Rust `tagPairs`/`unmatched` 补充树构建级错误（未闭合标签 `unclosed-tag`、多余闭合标签 `unexpected-closing-tag`），豁免 14 个 void 标签、HTML5 可选闭合标签（`p/li/td/...`）与 `/>` 自闭合，并跳过 `<script>` 内伪标签。行内错误波浪线、行底色、`title` 中文说明、状态栏 `✗ N / ⚠ M` 徽章、「问题」底部面板（过滤、中文原因、行列号、点击跳行选中）一应俱全。
+
+### 本轮压测发现并修复的两个关键底层 Bug
+1. **HTML 正文裸 `&` 导致原生与 TS 词法器死循环（严重）**：Rust `code_lexer.rs` 与 TS `fallback-lexer.ts` 的文本实体扫描在遇到非合法 `&...;` 的裸 `&`（如 `AT&T`、`版权 & 许可`）时，后续纯文本循环条件 `p != "&"` 立即为假，指针原地不动形成无限循环并持续发射空 token。在编辑器输入一个 `&` 或导入此类 HTML 会卡死主进程。最小复现仅 1 字节 `"&"`。修复：非实体 `&` 落入纯文本分支时强制先推进 1 个字符再合并后续连续非空白非 `&` 字符。修复后 Rust 4/4 单测（含新增 `html_bare_ampersand_never_loops_or_emits_empty_tokens`）与新增双侧逐元素一致性回归测试通过。
+2. **`<template>` 子内容在 AST 重发射时整块丢失**：`parse-html-ast.ts` 将 `<template>` 的子树存放在 `templateChildren`（HTMLTemplateElement.content 语义），而 `buildAstEmitDto` 只遍历 `children`，导致 C++/TS 发射出的 `<template></template>` 为空壳，往返元素指纹丢失模板内部全部节点。修复：`AstSourceNodeLike` 增加 `templateChildren` 字段，`buildAstEmitDto` 取 `node.templateChildren || node.children || []` 写入扁平 DTO（C++ 与 TS 发射器共用同一扁平 `parentId` 索引，同时生效）。`dumps` 的 55 个浏览器另存 HTML 此前有 51 个整齐丢失恰好 25 个模板内部元素，修复后往返一致率从 **4/55 提升至 55/55（100%）**。
+
+### 目录导入内核与性能护栏
+- 主进程 `directory-importer.ts`（纯 Node 只读）：显式栈 DFS 遍历，三开关分别剪枝 `.git` / `node_modules` / 其余 `.` 前缀项（关闭时不进入子树并累计 `prunedByFilter`）。二进制判定采用扩展名快筛 + 前 8KB NUL/控制字符占比探测（>5% 判二进制），因此能正确导入 `.git/config`/`HEAD`/hooks/`refs` 等文本与无扩展名文本（`LICENSE`）、文本型未知扩展名，跳过 `.git/objects` 压缩对象、`.pack`、图片字体和二进制下载物。单文件上限默认 64MB、总字节预算默认 192MB、文件数默认 15,000（超限计入统计并置 `truncated`）。
+- UI 层 `files` 状态保留全部导入文本文件供浏览；画布 AST 块抽取使用有界子集（20 HTML / 60 CSS / 60 JS，单个 ≤1.5MB）调用 `importThirdPartyHtml`，避免数千 JS/CSS 并发跑 PostCSS/Acorn 卡死界面。顶部文件 Tab 在文件数 >60 时收敛为「前 20 个 ∪ 已打开集合」，「文件资源管理器」侧边栏支持分类徽标、`.git`/`npm`/`.`/`H` 徽标、分类过滤 chip、路径搜索与分批加载（每次 500 条）。无 HTML 入口的纯代码/`.git` 目录正常进入全文件浏览模式。
+
+### 实测验证结果
+- `dumps` 内核压测（`check-code-kernels-corpus.ts`，前后全量 SHA-256 复核）：1,335 个文本源码中 1,335/1,335 原生与 TS 词法逐元素一致（40MB `index1.html` 原生词法 199ms / 14.66 万 tokens / 诊断 0.2ms）；55/55 `emitHtmlAst` pretty 与 TS 一致、54/54 minify 一致、往返元素指纹 **55/55**；前后 3,783 个文件 SHA-256 **0 修改 / 0 新增 / 0 删除**（再对照最初基线仍 0 修改/新增/删除）。前两个语料库回归压测同样 0 失败、往返 143/143、哈希零变更。
+- `readSourceDirectory` 实测 `dumps`：默认 192MB 预算导入 1,161 个文本文件（约 3.05s），命中 192MB 预算护栏并标记 `truncated`、跳过 1,314 个二进制与 1 个 >64MB 文件；放宽预算后导入 2,468 个文本文件（3.62s），跳过二进制 1,314 个。
+- 单元测试与静态门：`npx tsc --noEmit` 0 错误；`npm test` **364/364** 通过（新增 HTML 错误诊断 2、目录导入与 IPC 参数白名单 3、路径规范化与有界子集 2、裸 `&` 与 `<template>` 回归 2）；`check:licenses`、`check:dependencies` 通过；`cargo test --release code_lexer` 4/4 通过。
+- Electron 40.8.5 CDP 真机验证（16 项断言全部通过、0 未捕获异常，原生层 `rust-core=0.5.0` / `cpp-render=0.4.0` 确认加载）：
+  - 含 `.git`（含 `.pack` 二进制）、`node_modules`（92 文件）、`.github`/`.vscode`/`.env`/`.gitignore`、无扩展名 `LICENSE`、中文浏览器另存 HTML + `_files` 的综合工程导入：导入 113 个文本文件（git 9 / node_modules 92 / dot 5），跳过 2 个二进制，`.pack` 未出现；顶部 Tab 收敛为 23 个。
+  - Explorer `git`/`node_modules`/`.` 分类过滤准确（含子目录内嵌套 `.git`），点击 `.git/config` 在源码区正常显示内容；取消勾选 `.git`/`node_modules` 重新导入后对应文件数为 0 而 `.env` 保留；无 HTML 的纯代码目录导入 5 个文件正常浏览。
+  - 真实 `dumps/target` 按路径导入 834 个文本文件并正常打开入口 HTML。
+  - 多类畸形 `broken.html`（交叉嵌套 `<span>`/`<b><i>`、多余闭合 `</span>`/`</i>`/`</section>`、未闭合 `<section>`、重复 `id`、裸 `&`）：AST 正常生成，状态栏徽章 `✗ 5 ⚠ 1`，行内 18 处 `.wb-squiggle-error` 与 4 行错误行底色及中文 tooltip；问题面板展示 `unclosed-tag` / `unexpected-closing-tag` / `duplicate-attribute` 中文说明与 `line:col`，点击第 6 行第 3 列条目后源码区 `.wb-current-line` 精确定位到第 6 行。粘贴畸形 DOM（含 `</pasted>` 多余闭合与未闭合标签）同样给出 `✗ 2` 诊断。
