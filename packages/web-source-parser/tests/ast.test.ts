@@ -134,6 +134,17 @@ test('CSS AST 与 JS AST：可编辑规则/声明与 Acorn 符号调用', () => 
   assert.ok(broken.diagnostics.length > 0);
 });
 
+test('实体文本与原始字符串往返保真（含 HTML 实体转义的尖括号）', () => {
+  const source = '<pre>Copyright &lt;wes@softweyr.com&gt; &amp; others</pre>';
+  const doc = parseHtmlAst(source);
+  assert.ok(doc.source.includes('&lt;'));
+  const out = serializeHtmlAst(doc.root, doc.source);
+  assert.ok(out.includes('&lt;wes@softweyr.com&gt;'));
+  const again = parseHtmlAst(out);
+  assert.equal(find(again, 'pre')?.children[0]?.text, 'Copyright <wes@softweyr.com> & others');
+  assert.equal(again.index.size, doc.index.size);
+});
+
 test('第三方 HTML 整体导入：DOM 结构、块抽取、资源与容错统计', () => {
   const imported = importThirdPartyHtml([
     { path: 'index.html', content: '<!DOCTYPE html><html><head><title>工具箱</title><link rel="stylesheet" href="app.css"></head><body><div id="app"><h1>标题</h1><button @click="go">运行</button><script src="app.js"></script></div></body></html>' },

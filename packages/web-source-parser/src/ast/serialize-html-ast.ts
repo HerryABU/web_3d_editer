@@ -31,7 +31,7 @@ export function serializeHtmlAst(root: HtmlAstNode, source = ''): string {
 
   const emitNode = (node: HtmlAstNode) => {
     if (node.kind === 'text') {
-      out.push(node.text);
+      out.push(escapeText(node.text));
       return;
     }
     if (node.kind === 'comment') {
