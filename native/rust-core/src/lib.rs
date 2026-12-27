@@ -1,7 +1,8 @@
 use napi_derive::napi;
+mod code_lexer;
 mod html_ast;
 
-const ADDON_VERSION: &str = "0.4.0";
+const ADDON_VERSION: &str = "0.5.0";
 const PREVIEW_MAX_CHARS: usize = 120;
 
 #[napi(object)]
