@@ -30,7 +30,7 @@ export function renderPublishPage(page: PageDocument, index: number, total: numb
       const frame = block.frame || defaultBlockFrame(block.type, blockIndex, blockIndex + 1);
       return `<div class="pub-canvas-item" style="${frameToPercentStyle(frame)}" data-block-type="${escapeHtml(block.type)}">${renderBlockHtml(block, scope, { liveScene: options.liveScene })}</div>`;
     }).join('\n');
-    return `<section class="pub-page" data-publish-page data-page-id="${escapeHtml(page.id)}" data-index="${index}" data-title="${escapeHtml(page.title)}" data-canvas="free"${hidden}>
+    return `<section class="pub-page" data-publish-page data-page-id="${escapeHtml(page.id)}" data-index="${index}" data-title="${escapeHtml(page.title)}" data-canvas="free" data-spa-step="${index}"${hidden}>
   <article class="pub-sheet pub-canvas-sheet">
     <div class="pub-canvas-title"><p class="pub-eyebrow">SLIDE ${number}</p><h1 class="pub-title">${escapeHtml(page.title)}</h1>${subtitle}</div>
     <div class="pub-canvas-blocks">${items}</div>
