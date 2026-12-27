@@ -1,6 +1,6 @@
 /**
  * 桌面壳内嵌 Node.js + Vite 运行时：
- * 安装包自带独立 node.exe（resources/runtime/node/<platform>-<arch>/node[.exe]）与 Vite 工具链
+ * 安装包按目标系统/CPU 架构自带独立 Node 可执行程序（resources/runtime/node/<platform>-<arch>/node[.exe]）与 Vite 工具链
  * （resources/runtime/lib/node_modules 下含 vite、@vitejs/plugin-react、@vitejs/plugin-vue、esbuild、rollup 等）。
  * 「内嵌 Vite 编译」通过子进程启动内置 node.exe 执行 vite-worker.cjs，脱离 Electron 进程独立编译
  * React / Vue 项目为可运行的 dist 产物。
@@ -51,7 +51,7 @@ export function resolveNodeRuntimeRoot(
   return resolve(cwd, 'node_modules');
 }
 
-/** 定位安装包自带的独立 node.exe；缺失时才回退当前进程（Electron Node 或系统 node）。 */
+/** 定位安装包自带的独立 node / node.exe；缺失时才回退当前进程（Electron Node 或系统 node）。 */
 export function resolveNodeBinary(
   runtimeRoot: string,
   env: Record<string, string | undefined> = process.env,
@@ -59,8 +59,18 @@ export function resolveNodeBinary(
   const override = env.WEB3D_NODE_BINARY;
   if (override && existsSync(override)) return { binary: override, isElectronFallback: false };
   const name = process.platform === 'win32' ? 'node.exe' : 'node';
-  const bundled = join(runtimeRoot, 'node', `${process.platform}-${process.arch}`, name);
-  if (existsSync(bundled)) return { binary: bundled, isElectronFallback: false };
+  const nodeRoot = join(runtimeRoot, 'node');
+  const candidates = [join(nodeRoot, `${process.platform}-${process.arch}`, name)];
+  // 兜底：同 OS 下唯一目录（如 universal 包或跨架构回退场景），仍按平台隔离避免拿错系统二进制
+  try {
+    if (existsSync(nodeRoot)) {
+      for (const entry of readdirSync(nodeRoot).sort()) {
+        if (entry.startsWith(`${process.platform}-`)) candidates.push(join(nodeRoot, entry, name));
+      }
+    }
+  } catch { /* 目录不可读时继续回退 */ }
+  const bundled = candidates.find((p) => existsSync(p));
+  if (bundled) return { binary: bundled, isElectronFallback: false };
   return { binary: process.execPath, isElectronFallback: Boolean(process.versions.electron) };
 }
 
