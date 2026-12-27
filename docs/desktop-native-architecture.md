@@ -126,3 +126,22 @@ Electron 40.8.5 实测（`file://` 桌面运行时，主进程直接调用页面
 - **NSIS 安装包**：`Web3D-Studio-Setup-0.1.0.exe` **161,702,744 字节（154.2 MB）**，sha256 `9bd15eac840325fd8856e1c43aa545a9bc932ea4606557af8180297861146742`；`win-unpacked/resources` 含 `editor/`（`index.html` + `assets/` + `vendor/` 7 个文件：`three.mjs`、`rapier.mjs`、`babylon.mjs`、`havok.mjs`、`havok.wasm`、`playcanvas.mjs`、`esbuild.wasm`）与 `native/win32-x64/{rust-core.node 264,704 B, cpp-render.node 750,592 B}`；打包后 `Web3D Studio.exe` 在 `WEB3D_DESKTOP_SMOKE=1` 下启动并以退出码 0 结束（探针通过）。安装包无代码签名证书，SmartScreen 会提示未知发布者。
 - **环境注意**：本轮重建安装包时，WorkBuddy 宿主进程持有旧 `release/win-unpacked/resources/{app,default_app}.asar` 的文件句柄，electron-builder 清空旧 `win-unpacked` 时被宿主 safe-delete 拦截而失败；改用 `electron-builder ... -c.directories.output=release-next` 输出到新目录并把安装包移回 `release/`。`release/win-unpacked` 因此暂为旧的部分目录（`release/` 已被 gitignore），重启 WorkBuddy 释放句柄后重新运行 `npm run desktop:package` 即可刷新。
 - 质量门：`tsc --noEmit` 0；`npm test` 255/255 通过；`check:licenses` / `check:dependencies` 通过；`editor-shell` 与 `desktop-shell` 构建成功。
+
+## 代码词法 / 生成下沉三层内核与 VS Code 风格工作台（2026-12-28）
+
+参考 VS Code 的「词法扫描 → Token 流驱动着色 / 折叠 / 大纲 / Minimap」模型，把代码解析可视化与代码生成下沉到 Rust / C++ / Node.js 三层内核，TS/React 只负责渲染与交互：
+
+- **Rust 层（`rust-core` 0.5.0，`native/rust-core/src/code_lexer.rs`）**：显式语言状态机词法与结构扫描（HTML 数据态/标签态 + `<script>`/`<style>` 内嵌 JS/CSS、模板串/正则/块注释原子消费、UTF-8 字节到 UTF-16 偏移单调跟踪）。导出 `codeTokenize` 返回 TypedArray 紧凑载荷：`tokens`（stride=4，`kind | state<<16`）、`lineStarts`、`brackets`（含配对色深度）、`unmatched`、`tagPairs`、`folds`、`kindCounts`（22 类固定顺序）。Rust 输出与纯 TS 回退在全部样例上逐元素一致。
+- **C++ 层（`cpp-render` 0.4.0，`native/cpp-render/src/codegen.cc`）**：`emitHtmlAst` 迭代栈式从 AST 扁平 DTO 发射 HTML（pretty/minify、`<pre>` 空白保护、注释保留策略、`<` 与属性转义、doctype 原样）并输出每个 AST 节点在生成码中的 UTF-16 映射区间；`emitTokens` 从 Rust Token 流重生成代码（去注释压缩且保留换行避免破坏 JS ASI、留注释压缩、原文空白重排）。
+- **Node.js 层（`packages/desktop-shell/src/main/code-intel-kernel.ts`）**：编排 Rust 词法、C++ `htmlTagScan`/`emitHtmlAst`/`emitTokens` 与 V8 侧 parse5 / Acorn / PostCSS AST 校验，输出 Token 驱动符号大纲、交叉校验指标、耗时分解与诊断。IPC 频道：`codeTokenize`、`codeAstGenerate`、`codeTokenReemit`（preload 同名暴露，浏览器/无桥接自动回退纯 TS 实现）。
+- **页面设计重构（`packages/editor-shell/src/layout/workbench/`）**：
+  - `HtmlAstEditor` 与 `CodeWorkspace` 不再挤压在右侧 86vw / 72vw 抽屉，而是在 `App.tsx` 中以全幅 `workbench-fullstage` 工作台承载（关闭按钮一键返回画布）。
+  - VS Code 结构组件：`WorkbenchFrame`（Activity Bar 图标栏 + Primary Sidebar + 编辑器 Tab + Breadcrumb 面包屑 + 可拖拽高度 Bottom Panel 多 Tab + 右侧检查器 + 蓝色状态栏）、`CodeSurface`（基于 `lineStarts` 与 Token 的虚拟滚动高亮行渲染、行号槽、折叠展开、缩进参考线、当前行/括号/标签配对高亮、点选区间，支持一键切换覆盖式高亮编辑 textarea 与 `<canvas>` Minimap 点击/拖动跳转）、`SymbolOutlineView`、`TokenStreamView`（22 类直方图点击过滤 + Token 表格）、`KernelDiagnosticsView`（Rust/C++/V8 交叉校验卡、耗时条、诊断跳行）。
+  - 双向映射联动：AST 节点 ↔ C++ `mappings` 区间（选中 AST 节点高亮生成代码区间；点击生成代码经 `mappingAtOffset` 反查最深包含节点并联动检查器、面包屑与高亮）；支持 `应用到源码`、Token 重排对照预览与往返元素数一致性校验。
+
+### 本轮实测记录
+
+- Rust `cargo test --offline` 3/3；`npx tsc --noEmit` 0 错误；`npm test` 354/354 通过；`check:licenses` 与 `check:dependencies` 通过；`npm run desktop:build` 成功。
+- Electron 40.8.5（无 `ELECTRON_RUN_AS_NODE`）+ CDP 实测：`nativeInfo()` 显示 `rust-core=0.5.0`、`cpp-render=0.4.0` 均 `loaded: true`；渲染进程 IPC `codeTokenize` / `codeAstGenerate`（`engine=cpp-codegen`、往返一致）/ `codeTokenReemit` 全部走原生层返回。
+- AST 工作台全幅宽度 1426px（等于窗口宽度），高亮 Token span 按明暗主题正确着色（如 light 下 `tk-tag` `rgb(128,0,0)`、`tk-string` `rgb(163,21,21)`），Minimap canvas 正常绘制；多行 DOM 折叠点击后横幅显示「13 行已折叠」；底部 Token 面板渲染 22 根直方柱与 Token 表行。
+- 生成代码双向联动实测：在生成的代码上点击 `h1` 文本，AST 检查器选中节点从 `n0.0 · #documentType` 变为 `n0.1.2.1.1 · <h1>`，面包屑同步为 `html › body › div #app.box › h1`；往返校验徽标「✓ 往返一致」。
