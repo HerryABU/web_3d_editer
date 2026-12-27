@@ -3,7 +3,7 @@ import type {
 } from '@web3d/native-bridge/code';
 import {
   buildAstEmitDto, buildCssSymbolOutline, buildHtmlSymbolOutline, buildJsSymbolOutline,
-  codeTokenizeFallback, detectCodeLanguage, emitHtmlAstFallback, emitTokensFallback,
+  buildHtmlProblems, codeTokenizeFallback, detectCodeLanguage, emitHtmlAstFallback, emitTokensFallback,
   TOKEN_KIND, TOKEN_KIND_NAMES,
 } from '@web3d/native-bridge/code';
 import { parseHtmlAst } from '@web3d/web-source-parser';
@@ -15,6 +15,9 @@ export interface CodeDiagnosticItem {
   message: string;
   severity: 'error' | 'warning' | 'info';
   source: string;
+  code?: string;
+  start?: number;
+  end?: number;
 }
 
 export interface CodeIntelligence extends CodeTokenizeResult {
@@ -113,15 +116,27 @@ function localTokenize(source: string, languageOrPath: string, maxTokens?: numbe
       ? buildCssSymbolOutline(source, lex.tokens, lex.brackets)
       : language === 'json' ? [] : buildJsSymbolOutline(source, lex.tokens, lex.brackets);
   const tOutline = performance.now();
-  const diagnostics: CodeDiagnosticItem[] = [];
-  for (let i = 0; i < Math.min(30, lex.unmatched.length / 2); i += 1) {
-    const pos = lex.unmatched[i * 2];
-    const loc = lineColOf(lex.lineStarts, pos);
-    diagnostics.push({
-      line: loc.line, col: loc.col,
-      message: lex.unmatched[i * 2 + 1] === 3 ? '多余的闭合 HTML 标签' : '未配对的括号',
-      severity: 'warning', source: 'token-fallback',
-    });
+  let diagnostics: CodeDiagnosticItem[] = [];
+  if (language === 'html') {
+    const doc = parseHtmlAst(source, { fragment: !/<\s*(!doctype|html\b)/i.test(source) });
+    diagnostics = buildHtmlProblems({
+      source,
+      tagPairs: lex.tagPairs,
+      unmatched: lex.unmatched,
+      lineStarts: lex.lineStarts,
+      parse5Diagnostics: doc.diagnostics,
+      maxItems: 400,
+    }).items;
+  } else {
+    for (let i = 0; i < Math.min(30, lex.unmatched.length / 2); i += 1) {
+      const pos = lex.unmatched[i * 2];
+      const loc = lineColOf(lex.lineStarts, pos);
+      diagnostics.push({
+        line: loc.line, col: loc.col,
+        message: '未配对的括号',
+        severity: 'warning', source: 'token-fallback',
+      });
+    }
   }
   return {
     ...lex,

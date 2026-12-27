@@ -21,9 +21,19 @@ export interface CodeRevealRequest {
   tick: number;
 }
 
+export interface CodeSurfaceDiagnostic {
+  line: number;
+  col: number;
+  start?: number;
+  end?: number;
+  severity?: 'error' | 'warning' | 'info';
+  message: string;
+}
+
 export interface CodeSurfaceProps {
   source: string;
   intel: CodeTokenizeResult | null;
+  diagnostics?: CodeSurfaceDiagnostic[];
   editable?: boolean;
   onChangeSource?: (next: string) => void;
   /** 外部选区/映射高亮区间（AST 节点、符号、Token 或 C++ 映射区间） */
@@ -82,7 +92,7 @@ function offsetFromClientPoint(codeEl: HTMLElement, clientX: number, clientY: nu
 /** VS Code 风格高亮代码表面：虚拟滚动行渲染、行号槽、代码折叠、缩进参考线、括号/标签配对高亮与 Minimap。 */
 export function CodeSurface(props: CodeSurfaceProps) {
   const {
-    source, intel, editable = false, onChangeSource, selection, selectionClassName = 'wb-hl-range',
+    source, intel, diagnostics, editable = false, onChangeSource, selection, selectionClassName = 'wb-hl-range',
     reveal, cursorOffset = -1, onCursorOffsetChange, onOffsetClick,
     showMinimap = true, showFoldControls = true, inputDataAttr, surfaceDataAttr,
   } = props;
@@ -259,10 +269,37 @@ export function CodeSurface(props: CodeSurfaceProps) {
     return out;
   }, [activeHighlightRange, effSelectionClass, matchInfo, unmatchedPositions]);
 
+  // 诊断标错索引：按起始行归集波浪线区间与悬停说明（预切片到单行，避免跨行区间污染后续行）
+  const diagLineMap = useMemo(() => {
+    const map = new Map<number, { level: 1 | 2; ranges: ExtraHighlightRange[]; messages: string[] }>();
+    if (!diagnostics || diagnostics.length === 0) return map;
+    for (const item of diagnostics.slice(0, 2000)) {
+      const l0Guess = Math.max(0, Math.min(Math.max(0, lineStarts.length - 1), (item.line || 1) - 1));
+      const s = typeof item.start === 'number'
+        ? Math.max(0, Math.min(source.length, item.start))
+        : Math.max(0, Math.min(source.length, (lineStarts[l0Guess] || 0) + Math.max(0, (item.col || 1) - 1)));
+      const l0 = lineOfOffset(lineStarts, s);
+      const rawL = lineRangeOf(lineStarts, l0, source.length);
+      const lineEnd = Math.max(rawL.start, trimLineEnd(source, rawL.start, rawL.end));
+      const e = Math.min(Math.max(s + 1, typeof item.end === 'number' ? item.end : s + 1), lineEnd > s ? lineEnd : Math.min(source.length, s + 1));
+      const entry = map.get(l0) || { level: 1 as const, ranges: [], messages: [] };
+      const isErr = item.severity === 'error';
+      const nextLevel = Math.max(entry.level, isErr ? 2 : 1) as 1 | 2;
+      if (entry.ranges.length < 60) entry.ranges.push({ start: s, end: Math.max(s + (e <= s && s < source.length ? 1 : 0), e), className: isErr ? 'wb-squiggle-error' : 'wb-squiggle-warn' });
+      if (entry.messages.length < 8) entry.messages.push(`${isErr ? '✗ 错误' : '⚠ 警告'}：${item.message}（第 ${item.line} 行第 ${item.col} 列）`);
+      map.set(l0, { level: nextLevel, ranges: entry.ranges, messages: entry.messages });
+    }
+    return map;
+  }, [diagnostics, lineStarts, source]);
+
   const renderLineRow = (line0: number, rowIndex: number, positionMode: 'absolute' | 'flow', offsetTop?: number) => {
     const raw = lineRangeOf(lineStarts, line0, source.length);
     const end = trimLineEnd(source, raw.start, raw.end);
-    const segs = buildLineSegments(source, tokens, raw.start, raw.end, extraRangesForLine(raw.start, Math.max(raw.start, end)));
+    const lineDiag = diagLineMap.get(line0);
+    const lineExtras = lineDiag
+      ? [...extraRangesForLine(raw.start, Math.max(raw.start, end)), ...lineDiag.ranges]
+      : extraRangesForLine(raw.start, Math.max(raw.start, end));
+    const segs = buildLineSegments(source, tokens, raw.start, raw.end, lineExtras);
     const foldable = foldIndex.get(line0);
     const isFolded = !editable && effectiveCollapsed.has(line0);
     const isCurrent = activeCursor >= 0 && lineOfOffset(lineStarts, Math.min(source.length, activeCursor)) === line0;
@@ -274,9 +311,10 @@ export function CodeSurface(props: CodeSurfaceProps) {
     return (
       <div
         key={line0}
-        className={`wb-code-line${isCurrent ? ' wb-current-line' : ''}`}
+        className={`wb-code-line${isCurrent ? ' wb-current-line' : ''}${lineDiag ? (lineDiag.level === 2 ? ' wb-diag-line-error' : ' wb-diag-line-warn') : ''}`}
         style={style}
         data-line-number={line0 + 1}
+        {...(lineDiag ? { 'data-diag-severity': lineDiag.level === 2 ? 'error' : 'warning', title: lineDiag.messages.join('\n') } : {})}
       >
         <div className="wb-code-gutter" style={{ width: gutterWidth, minWidth: gutterWidth }}>
           {showFoldControls && foldable && foldable.length > 0 && !editable ? (

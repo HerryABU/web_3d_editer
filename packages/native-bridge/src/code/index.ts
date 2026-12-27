@@ -10,3 +10,8 @@ export {
   buildHtmlSymbolOutline, buildJsSymbolOutline, buildCssSymbolOutline, findBracketClose,
   lowerBoundTokenEnd, type CodeSymbolItem,
 } from './outline.ts';
+export {
+  buildHtmlProblems, describeHtmlParseError, severityForHtmlParseError, lineColFromLineStarts,
+  HTML_PARSE_ERROR_ZH, HTML_VOID_TAG_SET, HTML_OPTIONAL_END_TAG_SET,
+  type HtmlProblemItem, type HtmlProblemSeverity, type HtmlProblemsReport, type Parse5DiagnosticLike,
+} from './html-problems.ts';

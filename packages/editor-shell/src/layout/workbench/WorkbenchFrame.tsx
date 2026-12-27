@@ -41,6 +41,10 @@ export interface WorkbenchFrameProps {
   onBreadcrumbClick?: (item: BreadcrumbItem) => void;
   bottomTabs?: WorkbenchBottomTab[];
   defaultBottomOpen?: boolean;
+  bottomOpen?: boolean;
+  onBottomOpenChange?: (open: boolean) => void;
+  activeBottom?: string;
+  onBottomChange?: (id: string) => void;
   bottomPanels?: Record<string, ReactNode>;
   secondarySidebar?: ReactNode;
   secondaryTitle?: string;
@@ -60,6 +64,7 @@ export function WorkbenchFrame(props: WorkbenchFrameProps) {
     tabs = [], activeTab, onTabChange, tabDataAttrName,
     breadcrumbs = [], onBreadcrumbClick,
     bottomTabs = [], defaultBottomOpen = true, bottomPanels = {},
+    bottomOpen: propsBottomOpen, onBottomOpenChange, activeBottom: propsActiveBottom, onBottomChange,
     secondarySidebar, secondaryTitle = '检查器', defaultSecondaryOpen = true,
     statusLeft, statusRight, onClose, closeLabel = '返回画布', frameDataAttr, children,
   } = props;
@@ -67,9 +72,20 @@ export function WorkbenchFrame(props: WorkbenchFrameProps) {
   const [internalActivity, setInternalActivity] = useState<string | null>(
     props.defaultActivity !== undefined ? props.defaultActivity : activityItems[0]?.id ?? null,
   );
-  const [bottomOpen, setBottomOpen] = useState(defaultBottomOpen);
+  const [internalBottomOpen, setInternalBottomOpen] = useState(defaultBottomOpen);
   const [bottomHeight, setBottomHeight] = useState(205);
-  const [activeBottom, setActiveBottom] = useState<string>(bottomTabs[0]?.id || '');
+  const [internalActiveBottom, setInternalActiveBottom] = useState<string>(bottomTabs[0]?.id || '');
+  const bottomOpen = propsBottomOpen !== undefined ? propsBottomOpen : internalBottomOpen;
+  const setBottomOpen = (updater: boolean | ((prev: boolean) => boolean)) => {
+    const next = typeof updater === 'function' ? updater(bottomOpen) : updater;
+    setInternalBottomOpen(next);
+    onBottomOpenChange?.(next);
+  };
+  const activeBottom = propsActiveBottom !== undefined ? propsActiveBottom : internalActiveBottom;
+  const setActiveBottom = (id: string) => {
+    setInternalActiveBottom(id);
+    onBottomChange?.(id);
+  };
   const [secondaryOpen, setSecondaryOpen] = useState(defaultSecondaryOpen);
 
   const activeActivity = props.activeActivity !== undefined ? props.activeActivity : internalActivity;

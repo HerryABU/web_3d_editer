@@ -159,6 +159,7 @@ export function CodeWorkspace(props: CodeWorkspaceProps) {
     <CodeSurface
       source={rawContent}
       intel={intel}
+      diagnostics={intel?.diagnostics || []}
       editable={editSource}
       onChangeSource={updateRawContent}
       inputDataAttr="data-code-editor"

@@ -51,6 +51,10 @@ export interface AstDiagnostic {
   message: string;
   line: number;
   col: number;
+  /** UTF-16 源码偏移（可选，供错误波浪线与精确选中使用） */
+  start?: number;
+  end?: number;
+  severity?: 'error' | 'warning' | 'info';
 }
 
 export interface HtmlAstStats {

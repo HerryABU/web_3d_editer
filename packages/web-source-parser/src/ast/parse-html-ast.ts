@@ -147,31 +147,59 @@ export function parseHtmlAst(source: string, options: ParseHtmlAstOptions = {}):
   const input = source.replace(/^\uFEFF/, '');
   const maxDiagnostics = options.maxDiagnostics ?? MAX_DIAGNOSTICS;
   const diagnostics: AstDiagnostic[] = [];
-  const onParseError = (error: ParserError) => {
-    if (diagnostics.length < maxDiagnostics) {
-      diagnostics.push({
-        code: error.code,
-        message: `HTML 规范容错：${error.code}`,
-        line: error.startLine,
-        col: error.startCol,
-      });
-    }
-  };
+  const starts = lineStartIndex(input);
   const mode = options.fragment ? 'fragment' : 'html';
   const recovered = recoverBrokenAttributeQuotes(input);
   const map = createOffsetMapper(recovered.insertAt);
   if (recovered.insertAt.length > 0 && diagnostics.length < maxDiagnostics) {
+    // insertAt 是 recovered.html 中的插入点，映射前位置即原文对应偏移附近（减去此前已插入字符数）
+    const approxOrig = Math.max(0, Math.min(input.length, recovered.insertAt[0]));
+    let line0 = 0;
+    let lo = 0, hi = starts.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (starts[mid] <= approxOrig) lo = mid + 1; else hi = mid;
+    }
+    line0 = Math.max(0, lo - 1);
     diagnostics.push({
       code: 'attribute-quote-recovery',
-      message: `HTML 容错：修复 ${recovered.insertAt.length} 处未闭合属性引号`,
-      line: 1,
-      col: 1,
+      message: `HTML 容错：共修复 ${recovered.insertAt.length} 处未闭合属性引号（首处位于此附近）`,
+      line: line0 + 1,
+      col: approxOrig - starts[line0] + 1,
+      start: approxOrig,
+      end: Math.min(input.length, approxOrig + 24),
+      severity: 'warning',
     });
   }
+  const onParseError = (error: ParserError) => {
+    if (diagnostics.length < maxDiagnostics) {
+      const rawStart = Math.max(0, Math.min(input.length, map(error.startOffset)));
+      const rawEnd = Math.max(rawStart, Math.min(input.length, map(Math.max(error.startOffset + 1, error.endOffset || error.startOffset + 1))));
+      let line = error.startLine;
+      let col = error.startCol;
+      if (recovered.insertAt.length > 0) {
+        let lo = 0, hi = starts.length;
+        while (lo < hi) {
+          const mid = (lo + hi) >>> 1;
+          if (starts[mid] <= rawStart) lo = mid + 1; else hi = mid;
+        }
+        const l0 = Math.max(0, lo - 1);
+        line = l0 + 1;
+        col = rawStart - starts[l0] + 1;
+      }
+      diagnostics.push({
+        code: error.code,
+        message: `HTML 规范容错：${error.code}`,
+        line,
+        col,
+        start: rawStart,
+        end: rawEnd,
+      });
+    }
+  };
   const tree = options.fragment
     ? parse5Fragment(recovered.html, { sourceCodeLocationInfo: true, onParseError })
     : parse5(recovered.html, { sourceCodeLocationInfo: true, onParseError });
-  const starts = lineStartIndex(input);
   const make: RangeMaker = (start, end) => makeRangeFromStarts(starts, start, end);
   const root = convertTree(tree, input, mode, map, make);
   const index = reindexAst(root);

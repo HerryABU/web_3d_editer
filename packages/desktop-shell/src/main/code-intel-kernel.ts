@@ -1,7 +1,7 @@
 import { createNativeRuntime, type NativeRuntime } from '@web3d/native-bridge';
 import {
   buildAstEmitDto, buildCssSymbolOutline, buildHtmlSymbolOutline, buildJsSymbolOutline,
-  detectCodeLanguage, TOKEN_KIND,
+  buildHtmlProblems, detectCodeLanguage, TOKEN_KIND,
   type CodeLanguage, type CodeSymbolItem, type CodeTokenizeResult, type EmitHtmlOptions,
 } from '@web3d/native-bridge/code';
 import {
@@ -14,6 +14,9 @@ export interface CodeDiagnosticItem {
   message: string;
   severity: 'error' | 'warning' | 'info';
   source: string;
+  code?: string;
+  start?: number;
+  end?: number;
 }
 
 export interface KernelCodeIntelligencePayload extends CodeTokenizeResult {
@@ -138,9 +141,15 @@ export function createCodeIntelKernel(runtime: NativeRuntime = createNativeRunti
       astNodes = doc.stats.nodes;
       astElements = doc.stats.elements;
       astMaxDepth = doc.stats.maxDepth;
-      for (const d of doc.diagnostics.slice(0, 200)) {
-        diagnostics.push({ line: d.line, col: d.col, message: `${d.code}: ${d.message}`, severity: 'warning', source: 'parse5' });
-      }
+      const htmlProblems = buildHtmlProblems({
+        source,
+        tagPairs: lex.tagPairs,
+        unmatched: lex.unmatched,
+        lineStarts: lex.lineStarts,
+        parse5Diagnostics: doc.diagnostics,
+        maxItems: 400,
+      });
+      diagnostics.push(...htmlProblems.items);
     } else if (language === 'javascript' || language === 'typescript') {
       const js = parseJsAst(source);
       imports = js.imports;
@@ -178,6 +187,7 @@ export function createCodeIntelKernel(runtime: NativeRuntime = createNativeRunti
     for (let i = 0; i < uCount; i += 1) {
       const pos = lex.unmatched[i * 2];
       const kind = lex.unmatched[i * 2 + 1];
+      if (language === 'html' && kind === 3) continue; // HTML 多余闭合标签已在 buildHtmlProblems 中作为 error 输出
       const loc = lineColFromLineStarts(lex.lineStarts, pos, source.length);
       diagnostics.push({
         line: loc.line,
@@ -195,7 +205,7 @@ export function createCodeIntelKernel(runtime: NativeRuntime = createNativeRunti
       ...lex,
       language,
       outline,
-      diagnostics: diagnostics.slice(0, 250),
+      diagnostics: diagnostics.slice(0, 400),
       imports,
       exports: exportsList,
       crossCheck: {
