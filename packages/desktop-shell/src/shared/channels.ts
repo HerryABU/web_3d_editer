@@ -16,6 +16,9 @@ export const DESKTOP_CHANNELS = {
   fetchUrlHtml: 'web3d:desktop:fetch-url-html',
   parseHtmlAst: 'web3d:desktop:parse-html-ast',
   editHtmlAst: 'web3d:desktop:edit-html-ast',
+  codeTokenize: 'web3d:desktop:code-tokenize',
+  codeAstGenerate: 'web3d:desktop:code-ast-generate',
+  codeTokenReemit: 'web3d:desktop:code-token-reemit',
   checkGithubRelease: 'web3d:desktop:check-github-release',
   downloadGithubRelease: 'web3d:desktop:download-github-release',
   installGithubRelease: 'web3d:desktop:install-github-release',
@@ -102,6 +105,12 @@ export interface DesktopBridge {
   parseHtmlAst?: (source: string, fragment?: boolean) => Promise<unknown>;
   /** 三层 AST 内核编辑：C++ 应用精确源码补丁 */
   editHtmlAst?: (source: string, edit: unknown, fragment?: boolean) => Promise<unknown>;
+  /** Rust 词法 + C++ 交叉扫描 + Node/V8 AST 的代码智能（Token/折叠/括号/大纲/诊断） */
+  codeTokenize?: (source: string, languageOrPath?: string, maxTokens?: number) => Promise<unknown>;
+  /** C++ HTML AST 代码生成 + Node/V8 parse5 往返校验 + Rust 生成码词法高亮 */
+  codeAstGenerate?: (input: unknown) => Promise<unknown>;
+  /** Rust 词法 → C++ Token 流重排压缩代码 */
+  codeTokenReemit?: (source: string, languageOrPath?: string, mode?: number) => Promise<unknown>;
   /** 检查 GitHub Releases 最新版本与当前平台安装包 */
   checkGithubRelease?: () => Promise<{
     version: string; tag: string; name: string; notes: string; url: string; publishedAt: string;

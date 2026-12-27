@@ -14,6 +14,7 @@ import { renderHtmlThumbnail, renderHtmlToPdf } from './page-render.ts';
 import { compileGeneratedProject } from './vite-runtime.ts';
 import { createMainWindow } from './window.ts';
 import { createAstKernel } from './ast-kernel.ts';
+import { createCodeIntelKernel } from './code-intel-kernel.ts';
 import { checkGithubRelease, downloadGithubRelease, installGithubRelease, type GithubReleaseInfo } from './github-updater.ts';
 import { fetchUrlHtml } from './html-fetch.ts';
 import { readVendorAsset } from './vendor-assets.ts';
@@ -117,6 +118,10 @@ if (!app.requestSingleInstanceLock()) {
           parse: (source: string, fragment?: boolean) => kernel.parse(source, fragment),
           edit: (source: string, edit: unknown, fragment?: boolean) => kernel.edit(source, edit as Parameters<typeof kernel.edit>[1], fragment),
         };
+      })(),
+      codeIntel: (() => {
+        const kernel = createCodeIntelKernel(nativeRuntime);
+        return { tokenize: kernel.tokenize, generateHtml: kernel.generateHtml, reemit: kernel.reemit };
       })(),
       fetchUrlHtml: (url) => fetchUrlHtml(url),
       versions: {

@@ -30,6 +30,12 @@ export interface DesktopIpcOptions {
   fetchUrlHtml?: (url: string) => Promise<{ html: string; finalUrl: string; status: number; bytes: number }>;
   /** Rust + C++ + Node/V8 三层 AST 内核 */
   astKernel?: { parse: (source: string, fragment?: boolean) => unknown; edit: (source: string, edit: unknown, fragment?: boolean) => unknown };
+  /** Rust 词法 + C++ 代码生成 + Node/V8 语法校验的代码智能内核 */
+  codeIntel?: {
+    tokenize: (source: string, languageOrPath?: string, maxTokens?: number) => unknown;
+    generateHtml: (input: Record<string, unknown>) => unknown;
+    reemit: (source: string, languageOrPath?: string, mode?: number) => unknown;
+  };
   /** GitHub Releases 自动更新 */
   updater?: {
     check: () => Promise<unknown>;
@@ -179,6 +185,31 @@ export function registerDesktopIpc(options: DesktopIpcOptions): void {
     if (!astKernel) return null;
     if (typeof source !== 'string' || !editOp || typeof editOp !== 'object') throw new TypeError('editHtmlAst 需要源码与编辑描述');
     return astKernel.edit(source, editOp, fragment === true);
+  });
+
+  const codeIntel = options.codeIntel;
+  ipc.handle(DESKTOP_CHANNELS.codeTokenize, async (_event: unknown, source: unknown, languageOrPath: unknown, maxTokens: unknown) => {
+    if (!codeIntel) return null;
+    if (typeof source !== 'string') throw new TypeError('codeTokenize 需要源码字符串');
+    const lang = typeof languageOrPath === 'string' ? languageOrPath : 'auto';
+    const limit = typeof maxTokens === 'number' && Number.isFinite(maxTokens) && maxTokens > 0 ? Math.min(Math.floor(maxTokens), 2_000_000) : undefined;
+    return codeIntel.tokenize(source, lang, limit);
+  });
+  ipc.handle(DESKTOP_CHANNELS.codeAstGenerate, async (_event: unknown, raw: unknown) => {
+    if (!codeIntel) return null;
+    if (!raw || typeof raw !== 'object') throw new TypeError('codeAstGenerate 需要参数对象');
+    const input = raw as Record<string, unknown>;
+    if (typeof input.source !== 'string' && (!input.root || typeof input.root !== 'object')) {
+      throw new TypeError('codeAstGenerate 需要 source 或 AST root');
+    }
+    return codeIntel.generateHtml(input);
+  });
+  ipc.handle(DESKTOP_CHANNELS.codeTokenReemit, async (_event: unknown, source: unknown, languageOrPath: unknown, mode: unknown) => {
+    if (!codeIntel) return null;
+    if (typeof source !== 'string') throw new TypeError('codeTokenReemit 需要源码字符串');
+    const lang = typeof languageOrPath === 'string' ? languageOrPath : 'auto';
+    const m = mode === 1 || mode === 2 ? mode : 0;
+    return codeIntel.reemit(source, lang, m);
   });
 
   const updater = options.updater;
