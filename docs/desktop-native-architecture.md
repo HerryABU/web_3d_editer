@@ -145,3 +145,40 @@ Electron 40.8.5 实测（`file://` 桌面运行时，主进程直接调用页面
 - Electron 40.8.5（无 `ELECTRON_RUN_AS_NODE`）+ CDP 实测：`nativeInfo()` 显示 `rust-core=0.5.0`、`cpp-render=0.4.0` 均 `loaded: true`；渲染进程 IPC `codeTokenize` / `codeAstGenerate`（`engine=cpp-codegen`、往返一致）/ `codeTokenReemit` 全部走原生层返回。
 - AST 工作台全幅宽度 1426px（等于窗口宽度），高亮 Token span 按明暗主题正确着色（如 light 下 `tk-tag` `rgb(128,0,0)`、`tk-string` `rgb(163,21,21)`），Minimap canvas 正常绘制；多行 DOM 折叠点击后横幅显示「13 行已折叠」；底部 Token 面板渲染 22 根直方柱与 Token 表行。
 - 生成代码双向联动实测：在生成的代码上点击 `h1` 文本，AST 检查器选中节点从 `n0.0 · #documentType` 变为 `n0.1.2.1.1 · <h1>`，面包屑同步为 `html › body › div #app.box › h1`；往返校验徽标「✓ 往返一致」。
+
+## 两个真实语料库全量只读压测（2026-12-27）
+
+语料目录（全程严格只读，测试前后对全部文件含二进制与 `.git` 元数据做 SHA-256 快照比对）：
+- `C:/Users/QBZ95/Desktop/tools/codes/teacher-toolbox`：277 个文件（5.8MB），其中源码文本 56 个（37 HTML / 3 CSS / 8 JS / 8 JSON）。
+- `C:/Users/QBZ95/Desktop/tools/codes/student-number-picker`：8,908 个文件（1.56GB），其中源码文本 4,952 个（106 HTML / 103 CSS / 4,173 JS / 570 JSON）。
+
+可复用脚本：`node --import tsx scripts/checks/check-code-kernels-corpus.ts`（另有原 `scripts/checks/check-html-corpus.ts`）。
+
+### 压测发现并修复的两个底层 Bug
+
+1. **Rust `maxTokens` 下限不一致**：`code_lexer.rs` 原先 `max_tokens.max(1000)` 强制最小 1000，导致传 `maxTokens=500` 时原生输出 1000 个 token、TS 回退输出 500 个。已改为 `.max(1)`，并重编译部署 `rust-core.node`（0.5.0）。
+2. **TS 回退进制字面量前缀下标笔误**：`fallback-lexer.ts` 写成了 `'xXbBoO'.includes(this.source[j])`（此时 `j === i` 指向 `'0'`），导致进制分支从不执行，`0o777` 被切成数字 `0` + 变量 `o777`。已改为 `this.source[j + 1]`。两个 Bug 均由真实语料（`element-plus.index.full.js`、`fs-extra` 等）触发并验证修复。
+
+### 压测结果（修复后全部通过，0 失败）
+
+| 指标 | teacher-toolbox | student-number-picker |
+| --- | --- | --- |
+| 文本源码总数 / 总 Token 数 | 56 / 760,130 | 4,952 / 13,787,726 |
+| 原生 `codeTokenize` vs TS 回退逐元素一致 | 56 / 56（7 组 TypedArray 全等） | 4,951 / 4,951 一致（另 1 个 >2.5MB 非 HTML 打包 JS 单独校验原生区间合法性通过） |
+| `maxTokens=500` 最大 10 个文件截断一致性 | 10 / 10 | 10 / 10 |
+| C++ `emitHtmlAst` vs TS 回退（代码+映射） | 37 / 37 pretty、37 / 37 minify | 106 / 106 pretty、103 / 103 minify（3 个 >1.5MB HTML 未跑 minify 对比） |
+| C++ 生成码经 parse5 重解析元素指纹一致 | 37 / 37 | 106 / 106 |
+| C++ `emitTokens`（mode 0/2）vs TS 回退 | 54 / 54 | 4,870 / 4,870 |
+| 三层编排内核（Rust/C++ 原生层 + parse5/Acorn/PostCSS 交叉校验） | 56 个抽样全部原生层命中、大纲区间合法 | 303 个抽样全部原生层命中、大纲区间合法 |
+| 语料 SHA-256 前后比对 | 与另一语料合计 9,185 个文件：**0 修改 / 0 新增 / 0 删除** | 同左 |
+
+补充边界验证：0KB 空 HTML、纯空白、CRLF、emoji（UTF-16 代理对）输入的行首偏移与 Token 输出原生与 TS 完全一致。原 `check-html-corpus.ts`：143 个 HTML 共 50.4MB、68,042 AST 节点，往返 143/143、精确编辑 110 处全部成功。
+
+### Electron 40.8.5 真机语料导入与界面验证
+
+- 原生层加载：`rust-core=0.5.0`、`cpp-render=0.4.0` 均 `loaded: true`。
+- 渲染进程 IPC 对 2.2MB `element-plus.index.full.js`（448,153 tokens / 63,245 行 / 大纲 4,000 项）调用 `codeTokenize`：返回原生层列表 `['rust-core=0.5.0','cpp-render=0.4.0']`、TypedArray `Uint32Array`、Acorn `strictJsAst: true`，含跨进程传输总耗时约 955ms。
+- 通过真实 `<input data-ast-file-input>`（CDP `DOM.setFileInputFiles`）混合导入两个语料库的 4 个 HTML（含中文文件名 `抽学号5.9.6.html`、`add.html`）：全部正常高亮（`tk-tag` 计算色 `rgb(128,0,0)`）、AST 树渲染（175/203/54/56 行）、Minimap 画布存在、虚拟滚动固定只渲染 37 行可见 DOM；`smart_class_division/index.html`（162KB / 3,505 行）点击折叠箭头后显示「3501 行已折叠（共 654 个可折叠区域）」。
+- 底部面板：Token 流直方图 22 根柱条、Token 表 240 行；三层交叉校验面板显示 Rust 17,935 tokens（词法 2.24ms）、C++ 351 tags、Node/V8 parse5 281 元素（原生层徽章全部命中）。
+- 生成代码双向联动：C++ `cpp-codegen` 生成 5.7ms、校验 15.2ms，徽标「✓ 往返一致（元素 281→281）」，873 个节点映射；在 `抽学号5.9.6.html` 的生成代码里点击 `style` 标签 token，检查器从 `<body>` 切换为 `n0.1.0.15 · <style>`，面包屑同步为 `<html> › <head> › <style>`。大纲侧边栏（Activity Bar `outline`）渲染 22 个标签符号节点。
+- 14.9MB `LICENSES.chromium.html` 真实文件导入：Rust 4,408 节点、C++ 4,408 标签、parse5 11,572 节点（1,781ms）三层一致；端到端界面可用约 8.6s；默认与开启「完整源码」后虚拟滚动均只渲染 37 行 DOM；画布块抽取自动限制在 240 个的护栏正常生效。测试前后再次对 9,185 个文件做 SHA-256 比对，仍为 0 修改/新增/删除。
