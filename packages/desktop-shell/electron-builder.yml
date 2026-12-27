@@ -1,7 +1,6 @@
 appId: com.web3d.studio
 productName: Web3D Studio
 copyright: Copyright © 2026 Web3D Studio
-license: AGPL-3.0
 
 directories:
   output: release
