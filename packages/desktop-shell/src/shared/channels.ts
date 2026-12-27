@@ -19,6 +19,8 @@ export const DESKTOP_CHANNELS = {
   codeTokenize: 'web3d:desktop:code-tokenize',
   codeAstGenerate: 'web3d:desktop:code-ast-generate',
   codeTokenReemit: 'web3d:desktop:code-token-reemit',
+  readSourceDirectory: 'web3d:desktop:read-source-directory',
+  pickSourceDirectory: 'web3d:desktop:pick-source-directory',
   checkGithubRelease: 'web3d:desktop:check-github-release',
   downloadGithubRelease: 'web3d:desktop:download-github-release',
   installGithubRelease: 'web3d:desktop:install-github-release',
@@ -111,6 +113,10 @@ export interface DesktopBridge {
   codeAstGenerate?: (input: unknown) => Promise<unknown>;
   /** Rust 词法 → C++ Token 流重排压缩代码 */
   codeTokenReemit?: (source: string, languageOrPath?: string, mode?: number) => Promise<unknown>;
+  /** 只读扫描指定文件夹并返回文本文件（支持 .git / node_modules / 点目录开关），未在桌面环境时返回 null */
+  readSourceDirectory?: (dirPath: string, options?: Record<string, unknown>) => Promise<unknown>;
+  /** 弹出系统原生文件夹选择框并读取所选目录；用户取消时返回 null */
+  pickSourceDirectory?: (options?: Record<string, unknown>) => Promise<unknown>;
   /** 检查 GitHub Releases 最新版本与当前平台安装包 */
   checkGithubRelease?: () => Promise<{
     version: string; tag: string; name: string; notes: string; url: string; publishedAt: string;

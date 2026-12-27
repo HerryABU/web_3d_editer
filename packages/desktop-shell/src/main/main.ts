@@ -15,6 +15,7 @@ import { compileGeneratedProject } from './vite-runtime.ts';
 import { createMainWindow } from './window.ts';
 import { createAstKernel } from './ast-kernel.ts';
 import { createCodeIntelKernel } from './code-intel-kernel.ts';
+import { readSourceDirectory } from './directory-importer.ts';
 import { checkGithubRelease, downloadGithubRelease, installGithubRelease, type GithubReleaseInfo } from './github-updater.ts';
 import { fetchUrlHtml } from './html-fetch.ts';
 import { readVendorAsset } from './vendor-assets.ts';
@@ -123,6 +124,15 @@ if (!app.requestSingleInstanceLock()) {
         const kernel = createCodeIntelKernel(nativeRuntime);
         return { tokenize: kernel.tokenize, generateHtml: kernel.generateHtml, reemit: kernel.reemit };
       })(),
+      readSourceDirectory: (dirPath, opts) => readSourceDirectory(dirPath, opts),
+      pickSourceDirectory: async (opts) => {
+        const title = '选择要导入的源码文件夹（默认包含 .git / node_modules / 点目录）';
+        const picked = mainWindow
+          ? await dialog.showOpenDialog(mainWindow, { title, properties: ['openDirectory'] })
+          : await dialog.showOpenDialog({ title, properties: ['openDirectory'] });
+        if (picked.canceled || !picked.filePaths[0]) return null;
+        return readSourceDirectory(picked.filePaths[0], opts);
+      },
       fetchUrlHtml: (url) => fetchUrlHtml(url),
       versions: {
         app: app.getVersion(),

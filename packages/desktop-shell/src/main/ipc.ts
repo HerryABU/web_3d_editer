@@ -36,6 +36,10 @@ export interface DesktopIpcOptions {
     generateHtml: (input: Record<string, unknown>) => unknown;
     reemit: (source: string, languageOrPath?: string, mode?: number) => unknown;
   };
+  /** 只读目录导入内核（支持 .git / node_modules / 点开头条目） */
+  readSourceDirectory?: (dirPath: string, options?: Record<string, unknown>) => unknown;
+  /** 原生目录选择对话框 + 读取；未注入时返回 null */
+  pickSourceDirectory?: (options?: Record<string, unknown>) => Promise<unknown>;
   /** GitHub Releases 自动更新 */
   updater?: {
     check: () => Promise<unknown>;
@@ -210,6 +214,33 @@ export function registerDesktopIpc(options: DesktopIpcOptions): void {
     const lang = typeof languageOrPath === 'string' ? languageOrPath : 'auto';
     const m = mode === 1 || mode === 2 ? mode : 0;
     return codeIntel.reemit(source, lang, m);
+  });
+
+  const sanitizeDirOptions = (raw: unknown): Record<string, unknown> => {
+    if (!raw || typeof raw !== 'object') return {};
+    const input = raw as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    for (const k of ['includeGit', 'includeNodeModules', 'includeDotFiles', 'followSymlinks']) {
+      if (typeof input[k] === 'boolean') out[k] = input[k];
+    }
+    for (const k of ['maxFileBytes', 'maxTotalBytes', 'maxFiles']) {
+      const v = input[k];
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0) out[k] = v;
+    }
+    return out;
+  };
+
+  ipc.handle(DESKTOP_CHANNELS.readSourceDirectory, async (_event: unknown, dirPath: unknown, opts: unknown) => {
+    if (!options.readSourceDirectory) return null;
+    if (typeof dirPath !== 'string' || !dirPath.trim() || dirPath.length > 4096) {
+      throw new TypeError('readSourceDirectory 需要合法的文件夹路径字符串');
+    }
+    return options.readSourceDirectory(dirPath, sanitizeDirOptions(opts));
+  });
+
+  ipc.handle(DESKTOP_CHANNELS.pickSourceDirectory, async (_event: unknown, opts: unknown) => {
+    if (!options.pickSourceDirectory) return null;
+    return options.pickSourceDirectory(sanitizeDirOptions(opts));
   });
 
   const updater = options.updater;

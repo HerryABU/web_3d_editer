@@ -1,4 +1,12 @@
-export { CodeSurface, CODE_LINE_HEIGHT, type CodeRevealRequest, type CodeSurfaceProps } from './CodeSurface.tsx';
+export {
+  CodeSurface, CODE_LINE_HEIGHT,
+  type CodeRevealRequest, type CodeSurfaceProps, type CodeSurfaceDiagnostic,
+} from './CodeSurface.tsx';
+export { ProblemsView, type ProblemItem, type ProblemsViewProps } from './ProblemsView.tsx';
+export {
+  SourceFilesExplorer,
+  type ExplorerFileEntry, type ExplorerImportSummary, type SourceFilesExplorerProps,
+} from './SourceFilesExplorer.tsx';
 export { Minimap } from './Minimap.tsx';
 export { SymbolOutlineView } from './SymbolOutlineView.tsx';
 export { TokenStreamView } from './TokenStreamView.tsx';

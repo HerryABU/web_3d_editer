@@ -91,6 +91,8 @@ export interface DesktopBridgeLike {
   codeTokenize?: (source: string, languageOrPath?: string, maxTokens?: number) => Promise<unknown>;
   codeAstGenerate?: (input: unknown) => Promise<unknown>;
   codeTokenReemit?: (source: string, languageOrPath?: string, mode?: number) => Promise<unknown>;
+  readSourceDirectory?: (dirPath: string, options?: Record<string, unknown>) => Promise<unknown>;
+  pickSourceDirectory?: (options?: Record<string, unknown>) => Promise<unknown>;
   /** GitHub Releases 自动更新 */
   checkGithubRelease?: () => Promise<GithubReleaseInfoLike | null>;
   downloadGithubRelease?: () => Promise<{ filePath: string; size: number; sha256: string } | null>;
