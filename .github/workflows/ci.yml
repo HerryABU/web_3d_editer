@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Quality gate (Windows / Node 22 / Rust / C++)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build native kernel (Rust + C++)
+        run: node scripts/native/build-native.mjs
+
+      - name: Licenses & dependency direction
+        run: |
+          npm run check:licenses
+          npm run check:dependencies
+
+      - name: TypeScript strict check
+        run: npx tsc --noEmit
+
+      - name: Unit & integration tests
+        run: npm test
+
+      - name: Frontend + desktop shell build
+        run: npm run desktop:build
+
+      - name: Read-only third-party HTML corpus check (when local fixtures exist)
+        shell: bash
+        run: |
+          if [ -d "C:/Users/QBZ95/Desktop/tools/codes/teacher-toolbox" ]; then
+            node --import tsx scripts/checks/check-html-corpus.ts
+          else
+            echo "Local corpus directories not present on CI runner; skipped."
+          fi
