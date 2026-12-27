@@ -24,8 +24,12 @@ export interface SearchHit {
 }
 
 import type { CodeAnalysis, GgbScriptHit, ZipIndexEntry } from './ggb/types.ts';
+import type { CodeTokenizeResult } from './code/types.ts';
+import type { EmitHtmlAstResult } from './code/fallback-codegen.ts';
 
 export type { CodeAnalysis, GgbScriptHit, ZipIndexEntry };
+export type { CodeTokenizeResult } from './code/types.ts';
+export type { EmitHtmlAstResult, EmitHtmlOptions, AstCodeMapping } from './code/fallback-codegen.ts';
 
 /** Rust 原生 HTML 结构索引结果（UTF-16 偏移）。 */
 export interface NativeHtmlAstIndex {
@@ -67,6 +71,10 @@ export interface RustCoreNativeModule {
   analyzeCode?: (source: string) => CodeAnalysis;
   /** 0.4.0+：HTML AST 结构索引 */
   htmlAstIndex?: (source: string) => string;
+  /** 0.5.0+：VS Code 风格词法与代码结构扫描（TypedArray 输出） */
+  codeTokenize?: (source: string, language: string, maxTokens?: number) => CodeTokenizeResult;
+  /** 0.5.0+：规范 TokenKind 名称表 */
+  codeTokenKinds?: () => string[];
 }
 
 /** C++ 原生模块（native/cpp-render）导出的形状（纯 Node-API C ABI）。 */
@@ -91,6 +99,10 @@ export interface CppRenderNativeModule {
   applySourcePatches?: (source: string, patchesJson: string) => string;
   /** 0.3.0+：C++ 快速标签扫描交叉校验 */
   htmlTagScan?: (source: string) => string;
+  /** 0.4.0+：C++ HTML AST 代码生成（返回 JSON 字符串，含节点区间映射） */
+  emitHtmlAst?: (nodesJson: string, optionsJson: string) => string;
+  /** 0.4.0+：C++ 基于 Token 流的代码安全重排/压缩 */
+  emitTokens?: (source: string, tokens: Uint32Array, mode: number) => string;
 }
 
 export interface NativeLayerReport {
@@ -140,5 +152,11 @@ export interface NativeRuntime {
   applySourcePatches(source: string, patches: Array<{ start: number; end: number; text: string }>): string;
   /** C++：快速标签扫描交叉校验 */
   htmlTagScan(source: string): NativeHtmlTagScan;
+  /** Rust：代码词法与结构扫描（括号/标签配对、折叠区间、Token 直方图）；缺失时回退纯 TS */
+  codeTokenize(source: string, language: string, maxTokens?: number): CodeTokenizeResult;
+  /** C++：由扁平 AST DTO 生成格式化或压缩 HTML 代码与节点映射；缺失时回退纯 TS */
+  emitHtmlAst(dtoJson: string, optionsJson: string): EmitHtmlAstResult;
+  /** C++：从 Token 流重新生成代码（安全压缩/重排）；缺失时回退纯 TS */
+  emitTokens(source: string, tokens: Uint32Array, mode?: number): string;
   describe(): NativeLayerReport[];
 }

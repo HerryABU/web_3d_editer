@@ -33,3 +33,10 @@ export {
 export type { LoadNativeOptions, LoadedNativeLayer, NativeModule } from './loader.ts';
 export { createNativeRuntime } from './runtime.ts';
 export type { NativeRuntimeOptions } from './runtime.ts';
+export type {
+  CodeTokenizeResult, CodeLanguage, EmitHtmlAstResult, EmitHtmlOptions, AstCodeMapping, CodeSymbolItem,
+} from './code/index.ts';
+export { TOKEN_KIND, TOKEN_KIND_NAMES, TOKEN_KIND_COUNT, TOKEN_STATE_NAMES, FOLD_KIND_NAMES, normalizeCodeLanguage, detectCodeLanguage } from './code/types.ts';
+export { codeTokenizeFallback } from './code/fallback-lexer.ts';
+export { emitHtmlAstFallback, emitTokensFallback, buildAstEmitDto } from './code/fallback-codegen.ts';
+export { buildHtmlSymbolOutline, buildJsSymbolOutline, buildCssSymbolOutline, findBracketClose, lowerBoundTokenEnd } from './code/outline.ts';

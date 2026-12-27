@@ -15,6 +15,10 @@ import {
 import { analyzeCodeFallback, ggbScriptScanFallback, ggbZipIndexFallback, inflateRawFallback, sourceLineIndexFallback, utf8ValidFallback, zipCrc32Fallback } from './ggb/index.ts';
 import type { CodeAnalysis, GgbScriptHit, ZipIndexEntry } from './ggb/index.ts';
 import { applySourcePatchesFallback, htmlAstIndexFallback, htmlTagScanFallback } from './ast/fallback.ts';
+import { codeTokenizeFallback } from './code/fallback-lexer.ts';
+import { emitHtmlAstFallback, emitTokensFallback } from './code/fallback-codegen.ts';
+import type { CodeTokenizeResult } from './code/types.ts';
+import type { EmitHtmlAstResult } from './code/fallback-codegen.ts';
 import type {
   CppRenderNativeModule,
   NativeHtmlAstIndex,
@@ -260,6 +264,50 @@ export function createNativeRuntime(options: NativeRuntimeOptions = {}): NativeR
     return htmlTagScanFallback(source);
   }
 
+  function codeTokenize(source: string, language: string, maxTokens?: number): CodeTokenizeResult {
+    if (typeof source !== 'string') throw new TypeError('codeTokenize 输入必须是字符串');
+    const limit = maxTokens === undefined ? 600_000 : maxTokens;
+    if (!Number.isInteger(limit) || limit < 0) throw new RangeError('maxTokens 必须是非负整数');
+    const rust = layer('rust-core');
+    if (rust.loaded && rust.module && typeof (rust.module as RustCoreNativeModule).codeTokenize === 'function') {
+      try {
+        const result = (rust.module as RustCoreNativeModule).codeTokenize!(source, language, limit);
+        if (result && result.tokens instanceof Uint32Array && result.lineStarts instanceof Uint32Array) return result;
+      } catch (error) {
+        markUnavailable('rust-core', error);
+      }
+    }
+    return codeTokenizeFallback(source, language, limit);
+  }
+
+  function emitHtmlAst(dtoJson: string, optionsJson: string): EmitHtmlAstResult {
+    if (typeof dtoJson !== 'string' || typeof optionsJson !== 'string') throw new TypeError('emitHtmlAst 参数必须是字符串');
+    const cpp = layer('cpp-render');
+    if (cpp.loaded && cpp.module && typeof (cpp.module as CppRenderNativeModule).emitHtmlAst === 'function') {
+      try {
+        const parsed = JSON.parse((cpp.module as CppRenderNativeModule).emitHtmlAst!(dtoJson, optionsJson)) as EmitHtmlAstResult;
+        if (parsed && typeof parsed.code === 'string' && Array.isArray(parsed.mappings)) return parsed;
+      } catch {
+        // 输入非法或原生异常时交给同语义回退处理（非法 JSON 在回退中同样抛出）
+      }
+    }
+    return emitHtmlAstFallback(dtoJson, optionsJson);
+  }
+
+  function emitTokens(source: string, tokens: Uint32Array, mode = 0): string {
+    if (typeof source !== 'string' || !(tokens instanceof Uint32Array)) throw new TypeError('emitTokens 参数类型无效');
+    const m = mode === 1 || mode === 2 ? mode : 0;
+    const cpp = layer('cpp-render');
+    if (cpp.loaded && cpp.module && typeof (cpp.module as CppRenderNativeModule).emitTokens === 'function') {
+      try {
+        return (cpp.module as CppRenderNativeModule).emitTokens!(source, tokens, m);
+      } catch (error) {
+        markUnavailable('cpp-render', error);
+      }
+    }
+    return emitTokensFallback(source, tokens, m);
+  }
+
   return {
     get layers() {
       return describe();
@@ -277,6 +325,9 @@ export function createNativeRuntime(options: NativeRuntimeOptions = {}): NativeR
     htmlAstIndex,
     applySourcePatches,
     htmlTagScan,
+    codeTokenize,
+    emitHtmlAst,
+    emitTokens,
     describe,
   };
 }

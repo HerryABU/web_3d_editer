@@ -18,8 +18,8 @@ test('native layers 0.2.0 已加载且导出 GGB 新函数', () => {
   const cpp = loadNativeLayer('cpp-render');
   assert.equal(rust.loaded, true, rust.error ?? '');
   assert.equal(cpp.loaded, true, cpp.error ?? '');
-  assert.equal(rust.version, '0.4.0');
-  assert.equal(cpp.version, '0.3.0');
+  assert.equal(rust.version, '0.5.0');
+  assert.equal(cpp.version, '0.4.0');
   assert.equal(typeof (rust.module as any).ggbZipIndex, 'function');
   assert.equal(typeof (rust.module as any).ggbScriptScan, 'function');
   assert.equal(typeof (cpp.module as any).inflateRaw, 'function');

@@ -1,0 +1,12 @@
+/** 纯 TS 代码词法/生成/大纲模块：零 node 内置模块依赖，可同时用于 Node 回退与浏览器渲染进程。 */
+export * from './types.ts';
+export { codeTokenizeFallback } from './fallback-lexer.ts';
+export {
+  buildAstEmitDto, emitHtmlAstFallback, emitTokensFallback,
+  type AstCodeMapping, type AstEmitNodeDto, type AstSourceNodeLike,
+  type EmitHtmlAstResult, type EmitHtmlOptions,
+} from './fallback-codegen.ts';
+export {
+  buildHtmlSymbolOutline, buildJsSymbolOutline, buildCssSymbolOutline, findBracketClose,
+  lowerBoundTokenEnd, type CodeSymbolItem,
+} from './outline.ts';
