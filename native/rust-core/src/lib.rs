@@ -1,25 +1,29 @@
+#[cfg(not(target_arch = "wasm32"))]
 use napi_derive::napi;
-mod code_lexer;
-mod html_ast;
+pub mod code_lexer;
+pub mod html_ast;
+
+#[cfg(target_arch = "wasm32")]
+mod wasm_ffi;
 
 const ADDON_VERSION: &str = "0.5.0";
 const PREVIEW_MAX_CHARS: usize = 120;
 
-#[napi(object)]
+#[cfg_attr(not(target_arch = "wasm32"), napi(object))]
 pub struct SearchHit {
     pub line: u32,
     pub column: u32,
     pub preview: String,
 }
 
-#[napi(js_name = "addonVersion")]
+#[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "addonVersion"))]
 pub fn addon_version() -> String {
     ADDON_VERSION.to_string()
 }
 
 /// FNV-1a 64 位哈希（UTF-8 字节），返回 16 位小写十六进制。
 /// 与 packages/native-bridge/src/fallback.ts 的 fnv1a64HexFallback 保持一致。
-#[napi(js_name = "fnv1a64Hex")]
+#[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "fnv1a64Hex"))]
 pub fn fnv1a64_hex(input: String) -> String {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in input.as_bytes() {
@@ -35,7 +39,7 @@ fn build_preview(line: &str) -> String {
 
 /// 逐行检索文本，返回所有非重叠命中（行号 / 列号从 1 开始，列为 UTF-16 码元偏移）。
 /// 语义与 packages/native-bridge/src/fallback.ts 的 searchTextFallback 对齐。
-#[napi(js_name = "searchText")]
+#[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "searchText"))]
 pub fn search_text(text: String, query: String, case_sensitive: bool) -> Vec<SearchHit> {
     if query.is_empty() {
         return Vec::new();
@@ -71,10 +75,12 @@ pub fn search_text(text: String, query: String, case_sensitive: bool) -> Vec<Sea
     hits
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 use napi::bindgen_prelude::Uint8Array;
+#[cfg(not(target_arch = "wasm32"))]
 use napi::{Error, Result};
 
-#[napi(object)]
+#[cfg_attr(not(target_arch = "wasm32"), napi(object))]
 pub struct ZipIndexEntry {
     pub path: String,
     pub method: u16,
@@ -89,6 +95,7 @@ fn u16_le(bytes: &[u8], offset: usize) -> Option<u16> {
     Some(u16::from_le_bytes([slice[0], slice[1]]))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn u32_le(bytes: &[u8], offset: usize) -> Option<u32> {
     let slice = bytes.get(offset..offset + 4)?;
     Some(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
@@ -96,6 +103,7 @@ fn u32_le(bytes: &[u8], offset: usize) -> Option<u32> {
 
 /// 快速解析 .ggb（ZIP）中央目录，返回条目索引（不解压）。
 /// 与 packages/native-bridge/src/fallback.ts 的 ggbZipIndexFallback 语义一致。
+#[cfg(not(target_arch = "wasm32"))]
 #[napi(js_name = "ggbZipIndex")]
 pub fn ggb_zip_index(bytes: Uint8Array) -> Result<Vec<ZipIndexEntry>> {
     let data: &[u8] = &bytes;
@@ -156,7 +164,7 @@ pub fn ggb_zip_index(bytes: Uint8Array) -> Result<Vec<ZipIndexEntry>> {
     Ok(entries)
 }
 
-#[napi(object)]
+#[cfg_attr(not(target_arch = "wasm32"), napi(object))]
 pub struct GgbScriptHit {
     pub label: String,
     pub trigger: String,
@@ -220,7 +228,7 @@ fn attr_in_tag(tag: &str, name: &str) -> Option<String> {
 
 /// 快速扫描 geogebra.xml 中的 `<ggbscript>` / `<javascript>` 对象脚本（不构建完整 DOM）。
 /// 与 packages/native-bridge/src/fallback.ts 的 ggbScriptScanFallback 语义一致。
-#[napi(js_name = "ggbScriptScan")]
+#[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "ggbScriptScan"))]
 pub fn ggb_script_scan(xml: String) -> Vec<GgbScriptHit> {
     let mut hits = Vec::new();
     let bytes = xml.as_bytes();
@@ -272,7 +280,7 @@ pub fn ggb_script_scan(xml: String) -> Vec<GgbScriptHit> {
     hits
 }
 
-#[napi(object)]
+#[cfg_attr(not(target_arch = "wasm32"), napi(object))]
 pub struct CodeAnalysis {
     pub lines: u32,
     pub imports: Vec<String>,
@@ -287,7 +295,7 @@ fn is_ident_byte(b: u8) -> bool {
 
 /// 编辑器内核的 Rust 静态分析：快速提取 import / export / 声明符号，并做括号与字符串平衡校验。
 /// 全程按 UTF-8 字节安全边界扫描，中文注释与字符串不会引起切片越界。
-#[napi(js_name = "analyzeCode")]
+#[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "analyzeCode"))]
 pub fn analyze_code(source: String) -> CodeAnalysis {
     let mut imports: Vec<String> = Vec::new();
     let mut exports: Vec<String> = Vec::new();
@@ -486,7 +494,7 @@ pub fn analyze_code(source: String) -> CodeAnalysis {
 
 /// 底层 AST 索引：Rust 单遍字节扫描，产出带 UTF-16 源码区间的扁平节点 JSON。
 /// C++ 负责源码补丁应用，Node.js/V8 负责 WHATWG 规范树构建与编译，TS/JS 只做渲染与交互。
-#[napi(js_name = "htmlAstIndex")]
+#[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "htmlAstIndex"))]
 pub fn html_ast_index(source: String) -> String {
     html_ast::index(&source)
 }

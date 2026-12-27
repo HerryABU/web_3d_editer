@@ -26,7 +26,8 @@
     "check:dependencies": "node scripts/checks/check-dependencies.mjs",
     "check": "npm run check:licenses && npm run check:dependencies && npm test && npm run build",
     "licenses:refresh": "node scripts/checks/check-licenses.mjs --write",
-    "desktop:package": "node scripts/desktop/package-installer.mjs"
+    "desktop:package": "node scripts/desktop/package-installer.mjs",
+    "native:build:wasm": "node scripts/native/build-wasm.mjs"
   },
   "dependencies": {
     "@babylonjs/core": "9.40.0",

@@ -8,7 +8,8 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./code": "./src/code/index.ts"
+    "./code": "./src/code/index.ts",
+    "./wasm": "./src/wasm/runtime.ts"
   },
   "scripts": {
     "build:native": "node ../../scripts/native/build-native.mjs"

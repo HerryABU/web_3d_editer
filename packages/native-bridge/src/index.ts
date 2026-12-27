@@ -40,3 +40,5 @@ export { TOKEN_KIND, TOKEN_KIND_NAMES, TOKEN_KIND_COUNT, TOKEN_STATE_NAMES, FOLD
 export { codeTokenizeFallback } from './code/fallback-lexer.ts';
 export { emitHtmlAstFallback, emitTokensFallback, buildAstEmitDto } from './code/fallback-codegen.ts';
 export { buildHtmlSymbolOutline, buildJsSymbolOutline, buildCssSymbolOutline, findBracketClose, lowerBoundTokenEnd } from './code/outline.ts';
+export { createWasmRuntime, getBrowserWasmRuntime, decodeRustTokenizeFrame } from './wasm/runtime.ts';
+export type { WasmRuntime, WasmBinaryLoader, WasmLayerReport } from './wasm/runtime.ts';

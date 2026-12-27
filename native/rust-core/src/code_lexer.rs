@@ -4,8 +4,20 @@
 //! - 字符串、模板串、正则、注释按完整 token 原子消费，避免内部引号/括号干扰结构配对；
 //! - 输出紧凑 TypedArray（UTF-16 码元偏移，与 JS 字符串索引一致），渲染与着色交给上层 TS。
 
+#[cfg(not(target_arch = "wasm32"))]
 use napi::bindgen_prelude::Uint32Array;
+#[cfg(not(target_arch = "wasm32"))]
 use napi_derive::napi;
+
+/// WASM 目标下替代 napi Uint32Array 的同接口轻量封装，使扫描主循环零分叉。
+#[cfg(target_arch = "wasm32")]
+pub struct Uint32Array(pub Vec<u32>);
+#[cfg(target_arch = "wasm32")]
+impl Uint32Array {
+    pub fn new(values: Vec<u32>) -> Self {
+        Self(values)
+    }
+}
 
 // Token 类型 ID（与 packages/native-bridge/src/code/types.ts 的 TOKEN_KIND_NAMES 顺序严格一致）
 pub const KIND_PLAIN: u32 = 0;
@@ -46,35 +58,53 @@ pub const FLAG_UNCLOSED: u32 = 1;
 
 const DEFAULT_MAX_TOKENS: usize = 600_000;
 
-#[napi(object)]
+#[cfg(target_arch = "wasm32")]
+#[link(wasm_import_module = "web3d_env")]
+extern "C" {
+    fn web3d_now_ms() -> f64;
+}
+
+fn now_millis() -> f64 {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+        START.get_or_init(std::time::Instant::now).elapsed().as_secs_f64() * 1000.0
+    }
+    #[cfg(target_arch = "wasm32")]
+    unsafe {
+        web3d_now_ms()
+    }
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), napi(object))]
 pub struct NativeCodeTokenizeResult {
     /// 扁平 token 记录，stride=4：[startU16, endU16, kind | state<<16, flags]（跳过纯空白 token）。
     pub tokens: Uint32Array,
     /// 每行起始 UTF-16 偏移（长度 = lineCount，末尾不含总长哨兵，末行结尾即源码总长）。
-    #[napi(js_name = "lineStarts")]
+    #[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "lineStarts"))]
     pub line_starts: Uint32Array,
     /// 已配对括号，stride=4：[openStartU16, closeStartU16, bracketKind(0/1/2), colorDepth]。
     pub brackets: Uint32Array,
     /// 未配对括号，stride=2：[posU16, bracketKind(0/1/2/3=闭合标签)]。
     pub unmatched: Uint32Array,
     /// 已配对/叶子 HTML 标签区间，stride=4：[openStart, openEnd, closeStart, closeEnd]（无闭合标签则 close=0）。
-    #[napi(js_name = "tagPairs")]
+    #[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "tagPairs"))]
     pub tag_pairs: Uint32Array,
     /// 折叠区间，stride=3：[startLine0, endLine0(含), kind(0=缩进,1=注释,2=标签,3=region)]。
     pub folds: Uint32Array,
     /// 各 TokenKind 的数量直方图（长度 = TOKEN_KIND_COUNT）。
-    #[napi(js_name = "kindCounts")]
+    #[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "kindCounts"))]
     pub kind_counts: Uint32Array,
-    #[napi(js_name = "tokenCount")]
+    #[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "tokenCount"))]
     pub token_count: u32,
-    #[napi(js_name = "lineCount")]
+    #[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "lineCount"))]
     pub line_count: u32,
     pub truncated: bool,
-    #[napi(js_name = "elapsedMs")]
+    #[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "elapsedMs"))]
     pub elapsed_ms: f64,
 }
 
-#[napi(js_name = "codeTokenKinds")]
+#[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "codeTokenKinds"))]
 pub fn code_token_kinds() -> Vec<String> {
     [
         "plain", "tag", "tagPunctuation", "attributeName", "attributeValue", "string", "comment",
@@ -1067,7 +1097,7 @@ struct InternalScan {
 }
 
 fn run_scan(source: &str, language: &str, max_tokens: u32) -> InternalScan {
-    let started = std::time::Instant::now();
+    let started_ms = now_millis();
     let lang = normalize_language(language);
     let max = if max_tokens == 0 { DEFAULT_MAX_TOKENS } else { max_tokens as usize };
     let mut scanner = Scanner::new(source, max);
@@ -1083,7 +1113,7 @@ fn run_scan(source: &str, language: &str, max_tokens: u32) -> InternalScan {
     scanner.finish_brackets();
     let line_count = scanner.line_starts.len() as u32;
     let folds = scanner.build_folds();
-    let elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
+    let elapsed_ms = (now_millis() - started_ms).max(0.0);
     InternalScan {
         tokens: scanner.tokens,
         line_starts: scanner.line_starts,
@@ -1116,7 +1146,7 @@ pub fn tokenize(source: &str, language: &str, max_tokens: u32) -> NativeCodeToke
     }
 }
 
-#[napi(js_name = "codeTokenize")]
+#[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "codeTokenize"))]
 pub fn code_tokenize(source: String, language: String, max_tokens: Option<u32>) -> NativeCodeTokenizeResult {
     tokenize(&source, &language, max_tokens.unwrap_or(0))
 }
