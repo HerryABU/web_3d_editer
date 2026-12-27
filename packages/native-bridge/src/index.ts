@@ -1,6 +1,7 @@
 export type { GgbScriptHit, ZipIndexEntry } from './ggb/index.ts';
 export {
-  decodeGgbXmlEntities, ggbScriptScanFallback, ggbZipIndexFallback, inflateRawFallback, zipCrc32Fallback,
+  analyzeCodeFallback, decodeGgbXmlEntities, ggbScriptScanFallback, ggbZipIndexFallback,
+  inflateRawFallback, sourceLineIndexFallback, utf8ValidFallback, zipCrc32Fallback,
 } from './ggb/index.ts';
 export type {
   CppRenderNativeModule,

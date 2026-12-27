@@ -12,8 +12,8 @@ import {
   type LoadNativeOptions,
   type LoadedNativeLayer,
 } from './loader.ts';
-import { ggbScriptScanFallback, ggbZipIndexFallback, inflateRawFallback, zipCrc32Fallback } from './ggb/index.ts';
-import type { GgbScriptHit, ZipIndexEntry } from './ggb/index.ts';
+import { analyzeCodeFallback, ggbScriptScanFallback, ggbZipIndexFallback, inflateRawFallback, sourceLineIndexFallback, utf8ValidFallback, zipCrc32Fallback } from './ggb/index.ts';
+import type { CodeAnalysis, GgbScriptHit, ZipIndexEntry } from './ggb/index.ts';
 import type {
   CppRenderNativeModule,
   NativeLayerName,
@@ -176,6 +176,45 @@ export function createNativeRuntime(options: NativeRuntimeOptions = {}): NativeR
     return zipCrc32Fallback(bytes);
   }
 
+  function analyzeCode(source: string): CodeAnalysis {
+    if (typeof source !== 'string') throw new TypeError('analyzeCode 输入必须是字符串');
+    const rust = layer('rust-core');
+    if (rust.loaded && rust.module && typeof (rust.module as RustCoreNativeModule).analyzeCode === 'function') {
+      try {
+        return (rust.module as RustCoreNativeModule).analyzeCode!(source);
+      } catch (error) {
+        markUnavailable('rust-core', error);
+      }
+    }
+    return analyzeCodeFallback(source);
+  }
+
+  function sourceLineIndex(text: string): Uint32Array {
+    if (typeof text !== 'string') throw new TypeError('sourceLineIndex 输入必须是字符串');
+    const cpp = layer('cpp-render');
+    if (cpp.loaded && cpp.module && typeof (cpp.module as CppRenderNativeModule).sourceLineIndex === 'function') {
+      try {
+        return (cpp.module as CppRenderNativeModule).sourceLineIndex!(text);
+      } catch (error) {
+        markUnavailable('cpp-render', error);
+      }
+    }
+    return sourceLineIndexFallback(text);
+  }
+
+  function utf8Valid(text: string): boolean {
+    if (typeof text !== 'string') throw new TypeError('utf8Valid 输入必须是字符串');
+    const cpp = layer('cpp-render');
+    if (cpp.loaded && cpp.module && typeof (cpp.module as CppRenderNativeModule).utf8Valid === 'function') {
+      try {
+        return (cpp.module as CppRenderNativeModule).utf8Valid!(text);
+      } catch (error) {
+        markUnavailable('cpp-render', error);
+      }
+    }
+    return utf8ValidFallback(text);
+  }
+
   return {
     get layers() {
       return describe();
@@ -187,6 +226,9 @@ export function createNativeRuntime(options: NativeRuntimeOptions = {}): NativeR
     ggbScriptScan,
     inflateRaw,
     zipCrc32,
+    analyzeCode,
+    sourceLineIndex,
+    utf8Valid,
     describe,
   };
 }

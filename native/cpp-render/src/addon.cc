@@ -9,7 +9,7 @@
 
 namespace {
 
-constexpr const char* kAddonVersion = "0.2.1";
+constexpr const char* kAddonVersion = "0.2.2";
 
 bool get_int32(napi_env env, napi_value value, int32_t* out) {
   return napi_get_value_int32(env, value, out) == napi_ok;
@@ -174,12 +174,98 @@ napi_value zip_crc32(napi_env env, napi_callback_info info) {
   return result;
 }
 
+/** 高速源码行索引：返回每行起始的 UTF-16 码元偏移（末尾追加总长度），与 JS 字符串索引一致。 */
+napi_value source_line_index(napi_env env, napi_callback_info info) {
+  size_t argc = 1;
+  napi_value argv[1];
+  if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc < 1) {
+    return throw_error(env, "ERR_ARGS", "sourceLineIndex(text) expects 1 argument");
+  }
+  size_t length = 0;
+  if (napi_get_value_string_utf8(env, argv[0], nullptr, 0, &length) != napi_ok) return nullptr;
+  std::vector<char> utf8(length + 1);
+  size_t written = 0;
+  if (napi_get_value_string_utf8(env, argv[0], utf8.data(), utf8.size(), &written) != napi_ok) return nullptr;
+
+  // 与 JS 字符串索引保持一致：按 UTF-16 码元计数（中文 1 个码元，emoji 2 个码元）
+  std::vector<uint32_t> offsets;
+  uint32_t utf16 = 0;
+  offsets.push_back(0);
+  for (size_t i = 0; i < written;) {
+    uint8_t b = static_cast<uint8_t>(utf8[i]);
+    if (b == '\n') {
+      ++utf16;
+      offsets.push_back(utf16);
+      ++i;
+      continue;
+    }
+    if (b < 0x80) { ++utf16; ++i; continue; }
+    size_t extra = (b & 0xe0) == 0xc0 ? 1 : (b & 0xf0) == 0xe0 ? 2 : (b & 0xf8) == 0xf0 ? 3 : 0;
+    if (extra == 0 || i + extra >= written) { ++utf16; ++i; continue; }
+    uint32_t cp = b & (extra == 1 ? 0x1f : extra == 2 ? 0x0f : 0x07);
+    for (size_t k = 1; k <= extra; ++k) cp = (cp << 6) | (static_cast<uint8_t>(utf8[i + k]) & 0x3f);
+    utf16 += cp > 0xffff ? 2 : 1;
+    i += extra + 1;
+  }
+  offsets.push_back(utf16);
+
+  napi_value array_buffer;
+  void* out_data = nullptr;
+  const size_t byte_size = offsets.size() * sizeof(uint32_t);
+  if (napi_create_arraybuffer(env, byte_size, &out_data, &array_buffer) != napi_ok) return nullptr;
+  std::memcpy(out_data, offsets.data(), byte_size);
+  napi_value result;
+  if (napi_create_typedarray(env, napi_uint32_array, offsets.size(), array_buffer, 0, &result) != napi_ok) return nullptr;
+  return result;
+}
+
+/** 严格 UTF-8 合法性校验（供源码进入原生编译管线前快速拒绝损坏字节）。 */
+napi_value utf8_valid(napi_env env, napi_callback_info info) {
+  size_t argc = 1;
+  napi_value argv[1];
+  if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc < 1) {
+    return throw_error(env, "ERR_ARGS", "utf8Valid(text) expects 1 argument");
+  }
+  size_t length = 0;
+  if (napi_get_value_string_utf8(env, argv[0], nullptr, 0, &length) != napi_ok) return nullptr;
+  std::vector<uint8_t> bytes(length + 1);
+  size_t written = 0;
+  if (napi_get_value_string_utf8(env, argv[0], reinterpret_cast<char*>(bytes.data()), bytes.size(), &written) != napi_ok) return nullptr;
+
+  bool valid = true;
+  for (size_t i = 0; i < written;) {
+    uint8_t b = bytes[i];
+    if (b < 0x80) { ++i; continue; }
+    size_t extra = 0;
+    uint32_t cp = 0;
+    if ((b & 0xe0) == 0xc0) { extra = 1; cp = b & 0x1f; }
+    else if ((b & 0xf0) == 0xe0) { extra = 2; cp = b & 0x0f; }
+    else if ((b & 0xf8) == 0xf0) { extra = 3; cp = b & 0x07; }
+    else { valid = false; break; }
+    if (i + extra >= written) { valid = false; break; }
+    for (size_t k = 1; k <= extra; ++k) {
+      uint8_t next = bytes[i + k];
+      if ((next & 0xc0) != 0x80) { valid = false; break; }
+      cp = (cp << 6) | (next & 0x3f);
+    }
+    if (!valid) break;
+    if ((extra == 1 && cp < 0x80) || (extra == 2 && cp < 0x800) || (extra == 3 && cp < 0x10000)
+        || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) { valid = false; break; }
+    i += extra + 1;
+  }
+  napi_value result;
+  if (napi_get_boolean(env, valid, &result) != napi_ok) return nullptr;
+  return result;
+}
+
 napi_value init(napi_env env, napi_value exports) {
   napi_property_descriptor descriptors[] = {
     {"addonVersion", nullptr, addon_version, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"downsampleRgba", nullptr, downsample_rgba, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"inflateRaw", nullptr, inflate_raw, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"zipCrc32", nullptr, zip_crc32, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"sourceLineIndex", nullptr, source_line_index, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"utf8Valid", nullptr, utf8_valid, nullptr, nullptr, nullptr, napi_default, nullptr},
   };
   const size_t count = sizeof(descriptors) / sizeof(descriptors[0]);
   if (napi_define_properties(env, exports, count, descriptors) != napi_ok) return nullptr;

@@ -1,6 +1,6 @@
 use napi_derive::napi;
 
-const ADDON_VERSION: &str = "0.2.0";
+const ADDON_VERSION: &str = "0.3.0";
 const PREVIEW_MAX_CHARS: usize = 120;
 
 #[napi(object)]
@@ -268,4 +268,216 @@ pub fn ggb_script_scan(xml: String) -> Vec<GgbScriptHit> {
         pos = end;
     }
     hits
+}
+
+#[napi(object)]
+pub struct CodeAnalysis {
+    pub lines: u32,
+    pub imports: Vec<String>,
+    pub exports: Vec<String>,
+    pub symbols: Vec<String>,
+    pub diagnostics: Vec<String>,
+}
+
+fn is_ident_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_' || b == b'$'
+}
+
+/// 编辑器内核的 Rust 静态分析：快速提取 import / export / 声明符号，并做括号与字符串平衡校验。
+/// 全程按 UTF-8 字节安全边界扫描，中文注释与字符串不会引起切片越界。
+#[napi(js_name = "analyzeCode")]
+pub fn analyze_code(source: String) -> CodeAnalysis {
+    let mut imports: Vec<String> = Vec::new();
+    let mut exports: Vec<String> = Vec::new();
+    let mut symbols: Vec<String> = Vec::new();
+    let mut diagnostics: Vec<String> = Vec::new();
+    let mut stack: Vec<(char, u32)> = Vec::new();
+    let bytes = source.as_bytes();
+    let mut i = 0usize;
+    let mut line = 1u32;
+    let mut quote: Option<u8> = None;
+    let mut in_line_comment = false;
+    let mut in_block_comment = false;
+    let mut string_start_line = 1u32;
+
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b'\n' {
+            line += 1;
+            in_line_comment = false;
+            if quote == Some(b'`') {
+                // 模板字符串跨行合法
+            } else if quote.is_some() && string_start_line == line - 1 {
+                diagnostics.push(format!("第 {} 行：字符串未闭合", string_start_line));
+                quote = None;
+            }
+            i += 1;
+            continue;
+        }
+        if in_line_comment {
+            i += 1;
+            continue;
+        }
+        if in_block_comment {
+            if b == b'*' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+                in_block_comment = false;
+                i += 2;
+            } else {
+                i += 1;
+            }
+            continue;
+        }
+        if let Some(q) = quote {
+            if b == b'\\' {
+                i += 2;
+                continue;
+            }
+            if b == q {
+                quote = None;
+            }
+            i += 1;
+            continue;
+        }
+        if b == b'/' && i + 1 < bytes.len() {
+            if bytes[i + 1] == b'/' {
+                in_line_comment = true;
+                i += 2;
+                continue;
+            }
+            if bytes[i + 1] == b'*' {
+                in_block_comment = true;
+                i += 2;
+                continue;
+            }
+        }
+        if b == b'"' || b == b'\'' || b == b'`' {
+            quote = Some(b);
+            string_start_line = line;
+            i += 1;
+            continue;
+        }
+        if matches!(b, b'(' | b'[' | b'{') {
+            stack.push((b as char, line));
+            i += 1;
+            continue;
+        }
+        if matches!(b, b')' | b']' | b'}') {
+            let expected = match b {
+                b')' => b'(',
+                b']' => b'[',
+                _ => b'{',
+            };
+            match stack.pop() {
+                Some((open, _)) if open as u8 == expected => {}
+                Some((open, open_line)) => diagnostics.push(format!(
+                    "第 {} 行：{} 与第 {} 行的 {} 不匹配",
+                    line, b as char, open_line, open
+                )),
+                None => diagnostics.push(format!("第 {} 行：多余的 {}", line, b as char)),
+            }
+            i += 1;
+            continue;
+        }
+        if bytes[i..].starts_with(b"import") && (i == 0 || !is_ident_byte(bytes[i - 1])) {
+            let rest = &source[i..];
+            let direct = rest
+                .strip_prefix("import")
+                .and_then(|s| s.trim_start().strip_prefix('"').or_else(|| s.trim_start().strip_prefix('\'')))
+                .and_then(|s| s.find(['"', '\'']).map(|end| s[..end].to_string()));
+            if let Some(spec) = direct {
+                if !spec.is_empty() {
+                    imports.push(spec);
+                }
+            } else if let Some(idx) = rest.find("from") {
+                let trimmed = rest[idx + 4..].trim_start();
+                if let Some(spec) = trimmed
+                    .strip_prefix('"')
+                    .or_else(|| trimmed.strip_prefix('\''))
+                    .and_then(|s| s.find(['"', '\'']).map(|end| s[..end].to_string()))
+                {
+                    if !spec.is_empty() {
+                        imports.push(spec);
+                    }
+                }
+            }
+        }
+        if bytes[i..].starts_with(b"export") && (i == 0 || !is_ident_byte(bytes[i - 1])) {
+            let mut j = i + 6;
+            while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                j += 1;
+            }
+            if bytes[j..].starts_with(b"default") {
+                exports.push("default".to_string());
+                j += 7;
+                while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                    j += 1;
+                }
+            }
+            let keyword = ["const", "let", "var", "function", "class", "interface", "type", "async"]
+                .iter()
+                .find(|kw| bytes[j..].starts_with(kw.as_bytes()))
+                .copied();
+            if let Some(kw) = keyword {
+                j += kw.len();
+                while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                    j += 1;
+                }
+                let start = j;
+                while j < bytes.len() && is_ident_byte(bytes[j]) {
+                    j += 1;
+                }
+                if j > start {
+                    let name = std::str::from_utf8(&bytes[start..j]).unwrap_or("").to_string();
+                    if !name.is_empty() {
+                        exports.push(name.clone());
+                        symbols.push(name);
+                    }
+                }
+            }
+        }
+        // 全部声明符号（含函数内局部变量）
+        let decl = ["const", "let", "var", "function", "class", "interface", "type", "async"]
+            .iter()
+            .find(|kw| bytes[i..].starts_with(kw.as_bytes()) && (i == 0 || !is_ident_byte(bytes[i - 1])))
+            .copied();
+        if let Some(kw) = decl {
+            let mut j = i + kw.len();
+            while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                j += 1;
+            }
+            let start = j;
+            while j < bytes.len() && is_ident_byte(bytes[j]) {
+                j += 1;
+            }
+            if j > start {
+                let name = std::str::from_utf8(&bytes[start..j]).unwrap_or("").to_string();
+                if !name.is_empty() {
+                    symbols.push(name);
+                }
+            }
+        }
+        i += 1;
+    }
+    if let Some(q) = quote {
+        diagnostics.push(format!("第 {} 行：{} 未闭合", string_start_line, q as char));
+    }
+    if in_block_comment {
+        diagnostics.push("块注释未闭合".to_string());
+    }
+    for (open, open_line) in stack {
+        diagnostics.push(format!("第 {} 行：{} 未闭合", open_line, open));
+    }
+    imports.sort();
+    imports.dedup();
+    exports.sort();
+    exports.dedup();
+    symbols.sort();
+    symbols.dedup();
+    CodeAnalysis {
+        lines: source.lines().count() as u32,
+        imports,
+        exports,
+        symbols,
+        diagnostics,
+    }
 }

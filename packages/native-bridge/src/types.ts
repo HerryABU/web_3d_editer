@@ -23,9 +23,9 @@ export interface SearchHit {
   preview: string;
 }
 
-import type { GgbScriptHit, ZipIndexEntry } from './ggb/types.ts';
+import type { CodeAnalysis, GgbScriptHit, ZipIndexEntry } from './ggb/types.ts';
 
-export type { GgbScriptHit, ZipIndexEntry };
+export type { CodeAnalysis, GgbScriptHit, ZipIndexEntry };
 
 /** Rust 原生模块（native/rust-core）导出的形状（napi-rs snake_case → camelCase）。 */
 export interface RustCoreNativeModule {
@@ -36,6 +36,8 @@ export interface RustCoreNativeModule {
   ggbZipIndex?: (bytes: Uint8Array) => ZipIndexEntry[];
   /** 0.2.0+：扫描 geogebra.xml 对象脚本 */
   ggbScriptScan?: (xml: string) => GgbScriptHit[];
+  /** 0.3.0+：源码静态分析（编辑器内核） */
+  analyzeCode?: (source: string) => CodeAnalysis;
 }
 
 /** C++ 原生模块（native/cpp-render）导出的形状（纯 Node-API C ABI）。 */
@@ -52,6 +54,10 @@ export interface CppRenderNativeModule {
   inflateRaw?: (bytes: Uint8Array) => Uint8Array;
   /** 0.2.0+：CRC-32 校验 */
   zipCrc32?: (bytes: Uint8Array) => number;
+  /** 0.2.2+：源码行索引（UTF-8 字节偏移） */
+  sourceLineIndex?: (text: string) => Uint32Array;
+  /** 0.2.2+：严格 UTF-8 合法性校验 */
+  utf8Valid?: (text: string) => boolean;
 }
 
 export interface NativeLayerReport {
@@ -90,5 +96,10 @@ export interface NativeRuntime {
   inflateRaw(bytes: Uint8Array): Promise<Uint8Array>;
   /** C++：CRC-32 校验；原生层缺失时回退 TS */
   zipCrc32(bytes: Uint8Array): number;
+  /** Rust：编辑器内核源码静态分析 */
+  analyzeCode(source: string): CodeAnalysis;
+  /** C++：源码行索引与 UTF-8 校验 */
+  sourceLineIndex(text: string): Uint32Array;
+  utf8Valid(text: string): boolean;
   describe(): NativeLayerReport[];
 }
