@@ -55,8 +55,15 @@ const entries = [...deps.entries()]
   .map(([name, meta]) => ({ ...licenseOf(name, meta.fromDir), declaredVersion: meta.version, from: meta.from }));
 
 const blocked = entries.filter((e) => deny.some((d) => e.license.includes(d)) || !allow.includes(e.license));
+const rootLicense = readJson(join(root, 'package.json')).license;
+const licenseFile = join(root, 'LICENSE');
+if (rootLicense !== 'AGPL-3.0' || !existsSync(licenseFile) || !readFileSync(licenseFile, 'utf8').includes('GNU AFFERO GENERAL PUBLIC LICENSE')) {
+  console.error('Project license must be AGPL-3.0 with a valid LICENSE file');
+  process.exit(1);
+}
 const document = {
   schemaVersion: 1,
+  projectLicense: rootLicense,
   whitelist: allow,
   blacklist: deny,
   generatedFrom: 'package.json + packages/*/package.json',
@@ -76,11 +83,11 @@ if (write) {
   }
   const current = readJson(target);
   const normalize = (doc) => JSON.stringify(doc.dependencies, null, 2);
-  if (normalize(current) !== normalize(document)) {
+  if (current.projectLicense !== document.projectLicense || normalize(current) !== normalize(document)) {
     console.error('licenses.json does not match installed direct dependencies. Run npm run licenses:refresh');
     process.exit(1);
   }
-  console.log(`licenses.json verified: ${entries.length} direct dependencies, all whitelisted`);
+  console.log(`licenses.json verified: project ${rootLicense}, ${entries.length} direct dependencies, all whitelisted`);
 }
 
 if (blocked.length > 0) {

@@ -18,7 +18,7 @@ import { readVendorAsset } from './vendor-assets.ts';
 let mainWindow: BrowserWindow | null = null;
 
 function showAbout(): void {
-  const detail = `Electron ${process.versions.electron} · Chromium ${process.versions.chrome} · Node ${process.versions.node}`;
+  const detail = `Electron ${process.versions.electron} · Chromium ${process.versions.chrome} · Node ${process.versions.node}\nLicense: AGPL-3.0`;
   const options = { type: 'info' as const, title: '关于 Web3D Studio', message: 'Web3D Studio 桌面壳', detail };
   if (mainWindow) void dialog.showMessageBox(mainWindow, options);
   else void dialog.showMessageBox(options);
