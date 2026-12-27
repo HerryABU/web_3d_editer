@@ -1,6 +1,6 @@
 import { parse as parse5, parseFragment as parse5Fragment, type DefaultTreeAdapterTypes as T, type ParserError } from 'parse5';
-import type { AstAttribute, AstDiagnostic, HtmlAstDocument, HtmlAstNode } from './types.ts';
-import { HTML_VOID_TAGS, makeRange, reindexAst } from './ids.ts';
+import type { AstAttribute, AstDiagnostic, AstRange, HtmlAstDocument, HtmlAstNode } from './types.ts';
+import { HTML_VOID_TAGS, lineStartIndex, makeRangeFromStarts, reindexAst } from './ids.ts';
 import { recoverBrokenAttributeQuotes } from '../html/quote-recovery.ts';
 
 export interface ParseHtmlAstOptions {
@@ -14,6 +14,7 @@ const MAX_DIAGNOSTICS = 200;
 
 type Loc = { startOffset: number; endOffset: number };
 type OffsetMapper = (offset: number) => number;
+type RangeMaker = (start: number, end: number) => AstRange;
 
 /** 把语法修复后源码的偏移映射回用户原始源码，保证每个 AST 节点定位准确。 */
 function createOffsetMapper(insertAt: number[]): OffsetMapper {
@@ -35,12 +36,12 @@ function createOffsetMapper(insertAt: number[]): OffsetMapper {
   };
 }
 
-function locationRange(source: string, loc: Loc | null | undefined, map: OffsetMapper) {
-  return loc ? makeRange(source, map(loc.startOffset), map(loc.endOffset)) : makeRange(source, 0, 0);
+function locationRange(loc: Loc | null | undefined, map: OffsetMapper, make: RangeMaker): AstRange {
+  return loc ? make(map(loc.startOffset), map(loc.endOffset)) : make(0, 0);
 }
 
 /** 把 parse5 WHATWG 树迭代转换为带源码区间与稳定 ID 的可编辑 AST。 */
-function convertTree(docNode: T.Document | T.DocumentFragment, source: string, mode: 'html' | 'fragment', map: OffsetMapper): HtmlAstNode {
+function convertTree(docNode: T.Document | T.DocumentFragment, source: string, mode: 'html' | 'fragment', map: OffsetMapper, make: RangeMaker): HtmlAstNode {
   const root: HtmlAstNode = {
     id: 'n0',
     kind: 'document',
@@ -50,7 +51,7 @@ function convertTree(docNode: T.Document | T.DocumentFragment, source: string, m
     children: [],
     parentId: null,
     depth: 0,
-    range: makeRange(source, 0, source.length),
+    range: make(0, source.length),
   };
   type Frame = { ast: HtmlAstNode; children: T.ChildNode[]; index: number; isTemplateContent?: boolean };
   const stack: Frame[] = [{ ast: root, children: docNode.childNodes as T.ChildNode[], index: 0 }];
@@ -70,7 +71,7 @@ function convertTree(docNode: T.Document | T.DocumentFragment, source: string, m
       children: [],
       parentId: frame.ast.id,
       depth: 0,
-      range: locationRange(source, loc, map),
+      range: locationRange(loc, map, make),
     };
 
     if ('tagName' in child) {
@@ -80,19 +81,19 @@ function convertTree(docNode: T.Document | T.DocumentFragment, source: string, m
       const attrs: AstAttribute[] = element.attrs.map((attr) => ({
         name: attr.name,
         value: attr.value,
-        range: locationRange(source, element.sourceCodeLocation?.attrs?.[attr.name], map),
+        range: locationRange(element.sourceCodeLocation?.attrs?.[attr.name], map, make),
       }));
       node.name = element.tagName;
       node.namespace = element.namespaceURI;
       node.attrs = attrs;
-      node.startTag = startTag ? locationRange(source, startTag, map) : undefined;
-      node.endTag = endTag ? locationRange(source, endTag, map) : undefined;
+      node.startTag = startTag ? locationRange(startTag, map, make) : undefined;
+      node.endTag = endTag ? locationRange(endTag, map, make) : undefined;
       node.voidElement = HTML_VOID_TAGS.has(element.tagName);
       node.selfClosing = Boolean(startTag && !endTag && source.slice(startTag.endOffset - 2, startTag.endOffset) === '/>');
       node.synthetic = !startTag;
-      if (startTag && endTag) node.range = makeRange(source, startTag.startOffset, endTag.endOffset);
-      else if (startTag) node.range = makeRange(source, startTag.startOffset, startTag.endOffset);
-      else if (endTag) node.range = makeRange(source, endTag.startOffset, endTag.endOffset);
+      if (startTag && endTag) node.range = make(map(startTag.startOffset), map(endTag.endOffset));
+      else if (startTag) node.range = make(map(startTag.startOffset), map(startTag.endOffset));
+      else if (endTag) node.range = make(map(endTag.startOffset), map(endTag.endOffset));
 
       if (element.tagName === 'template') {
         const tpl = element as T.Template;
@@ -113,7 +114,7 @@ function convertTree(docNode: T.Document | T.DocumentFragment, source: string, m
       node.kind = 'text';
       node.name = '#text';
       node.text = text.value;
-      node.range = locationRange(source, loc, map);
+      node.range = locationRange(loc, map, make);
       targetList.push(node);
       continue;
     }
@@ -122,7 +123,7 @@ function convertTree(docNode: T.Document | T.DocumentFragment, source: string, m
       node.kind = 'comment';
       node.name = '#comment';
       node.text = comment.data;
-      node.range = locationRange(source, loc, map);
+      node.range = locationRange(loc, map, make);
       targetList.push(node);
       continue;
     }
@@ -132,7 +133,7 @@ function convertTree(docNode: T.Document | T.DocumentFragment, source: string, m
       node.name = '#documentType';
       node.text = `<!DOCTYPE ${dt.name}>`;
       node.doctype = { name: dt.name, publicId: dt.publicId || '', systemId: dt.systemId || '' };
-      node.range = locationRange(source, loc, map);
+      node.range = locationRange(loc, map, make);
       targetList.push(node);
       continue;
     }
@@ -170,7 +171,9 @@ export function parseHtmlAst(source: string, options: ParseHtmlAstOptions = {}):
   const tree = options.fragment
     ? parse5Fragment(recovered.html, { sourceCodeLocationInfo: true, onParseError })
     : parse5(recovered.html, { sourceCodeLocationInfo: true, onParseError });
-  const root = convertTree(tree, input, mode, map);
+  const starts = lineStartIndex(input);
+  const make: RangeMaker = (start, end) => makeRangeFromStarts(starts, start, end);
+  const root = convertTree(tree, input, mode, map, make);
   const index = reindexAst(root);
   let elements = 0;
   let maxDepth = 0;

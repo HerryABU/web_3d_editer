@@ -83,24 +83,35 @@ export function shiftAstRanges(ast: HtmlAstDocument, patchStart: number, patchEn
 }
 
 /** 用一次源码扫描重建所有区间的行列号，避免逐节点 O(n²) 统计换行。 */
-export function refreshAstLines(ast: HtmlAstDocument): void {
+/** 预建行首偏移表后，用二分查找构造区间（O(log lines)，避免逐节点 O(n²)）。 */
+export function lineStartIndex(source: string): number[] {
   const starts: number[] = [0];
-  for (let i = 0; i < ast.source.length; i += 1) {
-    if (ast.source[i] === '\n') starts.push(i + 1);
+  for (let i = 0; i < source.length; i += 1) if (source[i] === '\n') starts.push(i + 1);
+  return starts;
+}
+
+function locateInStarts(starts: number[], offset: number): [number, number] {
+  let lo = 0;
+  let hi = starts.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (starts[mid] <= offset) lo = mid; else hi = mid - 1;
   }
-  const locate = (offset: number): [number, number] => {
-    let lo = 0;
-    let hi = starts.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi + 1) >> 1;
-      if (starts[mid] <= offset) lo = mid; else hi = mid - 1;
-    }
-    return [lo + 1, offset - starts[lo] + 1];
-  };
+  return [lo + 1, offset - starts[lo] + 1];
+}
+
+export function makeRangeFromStarts(starts: number[], start: number, end: number): AstRange {
+  const [startLine, startCol] = locateInStarts(starts, start);
+  const [endLine, endCol] = locateInStarts(starts, end);
+  return { start, end, startLine, startCol, endLine, endCol };
+}
+
+export function refreshAstLines(ast: HtmlAstDocument): void {
+  const starts = lineStartIndex(ast.source);
   const fix = (range: AstRange | undefined): AstRange | undefined => {
     if (!range) return undefined;
-    const [sl, sc] = locate(range.start);
-    const [el, ec] = locate(range.end);
+    const [sl, sc] = locateInStarts(starts, range.start);
+    const [el, ec] = locateInStarts(starts, range.end);
     range.startLine = sl; range.startCol = sc; range.endLine = el; range.endCol = ec;
     return range;
   };

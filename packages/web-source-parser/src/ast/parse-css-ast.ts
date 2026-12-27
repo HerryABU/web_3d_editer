@@ -1,6 +1,6 @@
 import postcss, { type AtRule, type Declaration, type Root, type Rule } from 'postcss';
 import type { AstRange, CssAstDocument, CssAstEdit, CssAstRule } from './types.ts';
-import { makeRange } from './ids.ts';
+import { makeRangeFromStarts } from './ids.ts';
 
 function lineStarts(source: string): number[] {
   const starts = [0];
@@ -17,7 +17,7 @@ function rangeOf(source: string, starts: number[], start?: { line: number; colum
   if (!start) return undefined;
   const s = offsetOf(starts, start.line, start.column, source.length);
   const e = end ? offsetOf(starts, end.line, end.column, source.length) : s;
-  return makeRange(source, s, e);
+  return makeRangeFromStarts(starts, s, e);
 }
 
 function extractUrls(value: string): string[] {

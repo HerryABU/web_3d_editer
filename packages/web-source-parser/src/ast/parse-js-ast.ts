@@ -1,16 +1,16 @@
 import { parse as acornParse, type Node as AcornNode } from 'acorn';
 import type { AstRange, JsAstDocument, JsAstSymbol } from './types.ts';
-import { makeRange } from './ids.ts';
+import { lineStartIndex, makeRangeFromStarts } from './ids.ts';
 import { scanJs } from '../js/scan-js.ts';
 
 const SKIP_KEYS = new Set(['loc', 'start', 'end', 'type', 'range', 'raw', 'sourceType', 'leadingComments', 'trailingComments']);
 
-function toRange(source: string, start: number | undefined, end: number | undefined): AstRange | undefined {
-  return typeof start === 'number' && typeof end === 'number' ? makeRange(source, start, end) : undefined;
+function toRange(starts: number[], start: number | undefined, end: number | undefined): AstRange | undefined {
+  return typeof start === 'number' && typeof end === 'number' ? makeRangeFromStarts(starts, start, end) : undefined;
 }
 
 /** 迭代遍历 acorn AST（无递归，适配超大内联脚本）。 */
-function walkAst(root: AcornNode, visit: (node: Record<string, unknown>) => void): void {
+function walkAst(root: AcornNode, starts: number[], visit: (node: Record<string, unknown>, starts: number[]) => void): void {
   const stack: unknown[] = [root];
   while (stack.length > 0) {
     const item = stack.pop();
@@ -20,7 +20,7 @@ function walkAst(root: AcornNode, visit: (node: Record<string, unknown>) => void
       continue;
     }
     const node = item as Record<string, unknown>;
-    if (typeof node.type === 'string') visit(node);
+    if (typeof node.type === 'string') visit(node, starts);
     for (const [key, value] of Object.entries(node)) {
       if (SKIP_KEYS.has(key) || !value || typeof value !== 'object') continue;
       stack.push(value);
@@ -88,8 +88,8 @@ export function parseJsAst(source: string): JsAstDocument {
   const importsSeen = new Set<string>();
   const exportsSeen = new Set<string>();
   const callsSeen = new Set<string>();
-  walkAst(tree as unknown as AcornNode, (node) => {
-    const range = toRange(input, node.start as number | undefined, node.end as number | undefined);
+  walkAst(tree as unknown as AcornNode, lineStartIndex(input), (node, starts) => {
+    const range = toRange(starts, node.start as number | undefined, node.end as number | undefined);
     switch (node.type) {
       case 'ImportDeclaration': {
         const spec = identifierName(node.source);
