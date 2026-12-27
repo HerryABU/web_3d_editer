@@ -2,7 +2,7 @@
   "targets": [
     {
       "target_name": "cpp_render",
-      "sources": ["src/addon.cc", "src/ast_patch.cc"],
+      "sources": ["src/addon.cc", "src/ast_patch.cc", "src/codegen.cc"],
       "defines": ["NAPI_VERSION=8"],
       "conditions": [
         ["OS=='win'", {

@@ -2,6 +2,7 @@
 
 #include "inflate.h"
 #include "ast_patch.h"
+#include "codegen.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -11,7 +12,7 @@
 
 namespace {
 
-constexpr const char* kAddonVersion = "0.3.0";
+constexpr const char* kAddonVersion = "0.4.0";
 
 bool get_int32(napi_env env, napi_value value, int32_t* out) {
   return napi_get_value_int32(env, value, out) == napi_ok;
@@ -303,6 +304,57 @@ napi_value html_tag_scan(napi_env env, napi_callback_info info) {
   return result;
 }
 
+/** C++ HTML AST 代码生成：emitHtmlAst(nodesJson, optionsJson) → JSON {code, mappings, ...} */
+napi_value emit_html_ast(napi_env env, napi_callback_info info) {
+  size_t argc = 2;
+  napi_value argv[2];
+  if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc < 2) {
+    return throw_error(env, "ERR_ARGS", "emitHtmlAst(nodesJson, optionsJson) expects 2 arguments");
+  }
+  std::string nodes_json, options_json;
+  if (!get_utf8(env, argv[0], nodes_json) || !get_utf8(env, argv[1], options_json)) {
+    return throw_error(env, "ERR_ARGS", "emitHtmlAst expects string arguments");
+  }
+  std::string error;
+  std::string result_json = web3d_codegen::emitHtmlAstJson(nodes_json, options_json, error);
+  if (!error.empty()) return throw_error(env, "ERR_CODEGEN", error.c_str());
+  napi_value result;
+  if (napi_create_string_utf8(env, result_json.data(), result_json.size(), &result) != napi_ok) return nullptr;
+  return result;
+}
+
+/** C++ Token 流代码重生成：emitTokens(source, tokensUint32Array, mode) → code 字符串 */
+napi_value emit_tokens(napi_env env, napi_callback_info info) {
+  size_t argc = 3;
+  napi_value argv[3];
+  if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc < 3) {
+    return throw_error(env, "ERR_ARGS", "emitTokens(source, tokens, mode) expects 3 arguments");
+  }
+  std::string source;
+  if (!get_utf8(env, argv[0], source)) return throw_error(env, "ERR_ARGS", "source must be string");
+  int32_t mode = 0;
+  if (!get_int32(env, argv[2], &mode)) return throw_error(env, "ERR_ARGS", "mode must be int32");
+
+  bool is_typed = false;
+  napi_typedarray_type type;
+  size_t length = 0;
+  void* data = nullptr;
+  napi_value ab;
+  size_t byte_offset = 0;
+  if (napi_is_typedarray(env, argv[1], &is_typed) != napi_ok || !is_typed
+      || napi_get_typedarray_info(env, argv[1], &type, &length, &data, &ab, &byte_offset) != napi_ok
+      || type != napi_uint32_array) {
+    return throw_error(env, "ERR_TYPE", "tokens must be a Uint32Array");
+  }
+  std::string error;
+  std::string code = web3d_codegen::emitTokensString(
+      source, static_cast<const uint32_t*>(data), length, mode, error);
+  if (!error.empty()) return throw_error(env, "ERR_CODEGEN", error.c_str());
+  napi_value result;
+  if (napi_create_string_utf8(env, code.data(), code.size(), &result) != napi_ok) return nullptr;
+  return result;
+}
+
 napi_value init(napi_env env, napi_value exports) {
   napi_property_descriptor descriptors[] = {
     {"addonVersion", nullptr, addon_version, nullptr, nullptr, nullptr, napi_default, nullptr},
@@ -313,6 +365,8 @@ napi_value init(napi_env env, napi_value exports) {
     {"utf8Valid", nullptr, utf8_valid, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"applySourcePatches", nullptr, apply_source_patches, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"htmlTagScan", nullptr, html_tag_scan, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"emitHtmlAst", nullptr, emit_html_ast, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"emitTokens", nullptr, emit_tokens, nullptr, nullptr, nullptr, napi_default, nullptr},
   };
   const size_t count = sizeof(descriptors) / sizeof(descriptors[0]);
   if (napi_define_properties(env, exports, count, descriptors) != napi_ok) return nullptr;
