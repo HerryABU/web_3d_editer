@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { buildAiPromptBundle, DEFAULT_SYSTEM_PROMPT, generateOfflineProject } from '@web3d/ai-generation';
 import { buildZip } from '@web3d/project-codegen';
 import { parseWebSourceBundle } from '@web3d/web-source-parser';
@@ -7,6 +7,8 @@ import { TOKEN_KIND_NAMES } from '@web3d/native-bridge/code';
 import { currentDesktopBridge, type DesktopCompileResultLike } from '../../app/desktop-bridge.ts';
 import { downloadBytes } from '../../app/download.ts';
 import { tokenizeCodeClient, type CodeIntelligence } from '../../app/code-intel-client.ts';
+import { KernelModeBar } from '../../app/KernelModeBar.tsx';
+import { getKernelModeState, subscribeKernelMode } from '../../app/kernel-mode.ts';
 import { inlineCompiledHtml } from './compiled-preview.ts';
 import {
   CodeSurface, KernelDiagnosticsView, offsetAtLineCol, outlineBreadcrumbsAt, SymbolOutlineView,
@@ -58,15 +60,23 @@ export function CodeWorkspace(props: CodeWorkspaceProps) {
   const previewHtml = useMemo(() => inlineCompiledHtml(compiledFiles), [compiledFiles]);
   const rawContent = activeRaw?.content || '';
 
+  const execMode = useSyncExternalStore(subscribeKernelMode, () => getKernelModeState().mode, () => getKernelModeState().mode);
+
+  const [intelCtx, setIntelCtx] = useState<{ mode: string; source: string } | null>(null);
   useEffect(() => {
     let cancelled = false;
     const timer = setTimeout(() => {
       void tokenizeCodeClient(rawContent, activeRawPath || 'auto').then((res) => {
-        if (!cancelled) setIntel(res);
+        if (!cancelled) {
+          setIntel(res);
+          setIntelCtx({ mode: execMode, source: rawContent });
+        }
       });
     }, 90);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [rawContent, activeRawPath]);
+  }, [rawContent, activeRawPath, execMode]);
+
+  const intelReady = Boolean(intel && intelCtx && intelCtx.mode === execMode && intelCtx.source === rawContent);
 
   const parsed = useMemo(() => {
     const htmlFile = rawFiles.find((file) => file.path === 'index.html')?.content || '';
@@ -181,8 +191,8 @@ export function CodeWorkspace(props: CodeWorkspaceProps) {
           </button>
         </div>
       </div>
-      <div className="code-status" data-code-compile-status>
-        {compiled ? (compiled.ok ? `✓ 编译成功 · ${compiled.files.length} 文件 · ${compiled.durationMs} ms` : `✗ ${compiled.logs.join('\n')}`) : '尚未编译；点击「内嵌 Vite 编译」生成产物'}
+      <div className="code-status" data-code-compile-status data-node-standalone={compiled?.nodeRuntime ? (compiled.nodeRuntime.standalone ? 'true' : 'false') : undefined}>
+        {compiled ? (compiled.ok ? `✓ 编译成功 · ${compiled.files.length} 文件 · ${compiled.durationMs} ms${compiled.nodeRuntime ? ` · 内置 Node ${compiled.nodeRuntime.version}${compiled.nodeRuntime.standalone ? '（独立运行时）' : ''}` : ''}` : `✗ ${compiled.logs.join('\n')}`) : '尚未编译；点击「内嵌 Vite 编译」生成产物'}
       </div>
       {compiledView === 'preview' && previewHtml ? (
         <iframe className="wb-preview-frame" data-code-preview title="Vite 编译产物预览" srcDoc={previewHtml} />
@@ -258,6 +268,7 @@ export function CodeWorkspace(props: CodeWorkspaceProps) {
         onClose={props.onClose}
         toolbar={(
           <div className="wb-toolbar-stack">
+            <KernelModeBar compact />
             <div className="code-toolbar">
               <label>框架
                 <select data-code-framework value={framework} onChange={(e) => setFramework(e.target.value as UiFramework)}>
@@ -355,8 +366,8 @@ export function CodeWorkspace(props: CodeWorkspaceProps) {
         defaultSecondaryOpen={false}
         statusLeft={(
           <>
-            <span className="wb-status-item">{intel?.kernel.nativeLayers.filter((s) => s.startsWith('rust') || s.startsWith('cpp')).join(' · ') || 'TS 词法回退'}</span>
-            {compiled && <span className="wb-status-item">{compiled.ok ? `Vite ✓ ${compiled.durationMs}ms` : 'Vite 编译失败'}</span>}
+            <span className="wb-status-item" data-code-exec-mode data-exec-mode={intelReady ? execMode : 'pending'} data-exec-ready={intelReady ? 'true' : 'false'} data-token-count={intelReady && intel ? intel.tokenCount : ''} title={intelReady ? intel?.kernel.nativeLayers.join(' + ') : '正在按当前模式重算'}>{execMode === 'desktop-native' ? '桌面模式 · 非 WASM' : execMode === 'server-client-wasm' ? '服务器 · 用户处理 WASM' : '服务器 · 服务器处理非 WASM'} · {intelReady && intel ? (intel.kernel.nativeLayers.filter((s) => s.startsWith('rust') || s.startsWith('cpp') || s.startsWith('server') || s.startsWith('ts-fallback')).join(' · ') + ` · ${intel.tokenCount} tokens`) : '正在重算…'}</span>
+            {compiled && <span className="wb-status-item" data-code-node-runtime={compiled.nodeRuntime ? `${compiled.nodeRuntime.version}|${compiled.nodeRuntime.standalone}` : ''}>{compiled.ok ? `Vite ✓ ${compiled.durationMs}ms${compiled.nodeRuntime?.version ? ` · Node ${compiled.nodeRuntime.version}` : ''}` : 'Vite 编译失败'}</span>}
           </>
         )}
         statusRight={(

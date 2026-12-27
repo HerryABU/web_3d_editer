@@ -1,14 +1,16 @@
 /**
  * 桌面壳内嵌 Node.js + Vite 运行时：
- * 在 Electron 主进程（Node.js）中调用随安装包分发的 Vite / React / Vue 插件，
- * 把 AI 生成的 React / Vue 虚拟文件编译为可运行的 dist 产物。
+ * 安装包自带独立 node.exe（resources/runtime/node/<platform>-<arch>/node[.exe]）与 Vite 工具链
+ * （resources/runtime/lib/node_modules 下含 vite、@vitejs/plugin-react、@vitejs/plugin-vue、esbuild、rollup 等）。
+ * 「内嵌 Vite 编译」通过子进程启动内置 node.exe 执行 vite-worker.cjs，脱离 Electron 进程独立编译
+ * React / Vue 项目为可运行的 dist 产物。
  */
+import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import type { UiFramework } from '@web3d/project-model';
 import type { AiGeneratedFile } from '@web3d/ai-generation';
-import { loadEmbeddedModule } from './node-modules.ts';
 
 export interface CompiledProjectFile {
   path: string;
@@ -17,11 +19,24 @@ export interface CompiledProjectFile {
   base64?: boolean;
 }
 
+export interface NodeRuntimeInfo {
+  /** 启动编译子进程的 Node 可执行文件路径 */
+  binary: string;
+  /** 子进程内部报告的真实 process.execPath */
+  execPath: string;
+  version: string;
+  /** 是否为独立 Node.js（非 Electron 内嵌 Node） */
+  standalone: boolean;
+  viteVersion?: string;
+  pid?: number;
+}
+
 export interface ViteCompileResult {
   ok: boolean;
   files: CompiledProjectFile[];
   logs: string[];
   durationMs: number;
+  nodeRuntime?: NodeRuntimeInfo;
 }
 
 /** 打包后取 resources/runtime，开发时取 staged runtime 或仓库 node_modules。 */
@@ -34,6 +49,30 @@ export function resolveNodeRuntimeRoot(
   const staged = resolve(cwd, 'packages/desktop-shell/runtime');
   if (existsSync(join(staged, 'package.json'))) return staged;
   return resolve(cwd, 'node_modules');
+}
+
+/** 定位安装包自带的独立 node.exe；缺失时才回退当前进程（Electron Node 或系统 node）。 */
+export function resolveNodeBinary(
+  runtimeRoot: string,
+  env: Record<string, string | undefined> = process.env,
+): { binary: string; isElectronFallback: boolean } {
+  const override = env.WEB3D_NODE_BINARY;
+  if (override && existsSync(override)) return { binary: override, isElectronFallback: false };
+  const name = process.platform === 'win32' ? 'node.exe' : 'node';
+  const bundled = join(runtimeRoot, 'node', `${process.platform}-${process.arch}`, name);
+  if (existsSync(bundled)) return { binary: bundled, isElectronFallback: false };
+  return { binary: process.execPath, isElectronFallback: Boolean(process.versions.electron) };
+}
+
+function resolveWorkerScript(runtimeRoot: string): string {
+  const candidates = [
+    join(runtimeRoot, 'vite-worker.cjs'),
+    resolve(process.cwd(), 'packages/desktop-shell/runtime/vite-worker.cjs'),
+    resolve(process.cwd(), 'packages/desktop-shell/src/main/vite-worker.cjs'),
+  ];
+  const hit = candidates.find((p) => existsSync(p));
+  if (!hit) throw new Error('未找到内嵌 Vite 构建脚本 vite-worker.cjs');
+  return hit;
 }
 
 function safeWrite(root: string, relativePath: string, content: string): void {
@@ -63,14 +102,72 @@ function collectDist(root: string, distDir: string): CompiledProjectFile[] {
   return out.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-function pluginFactory(name: string, runtimeRoot: string): () => unknown {
-  const loaded = loadEmbeddedModule(runtimeRoot, name) as { default?: () => unknown } | (() => unknown);
-  const factory = typeof loaded === 'function' ? loaded : loaded.default;
-  if (typeof factory !== 'function') throw new Error(`内嵌插件不可用：${name}`);
-  return factory as () => unknown;
+interface WorkerRunResult {
+  ok: boolean;
+  error?: string;
+  exitCode: number;
+  nodeInfo?: { execPath?: string; version?: string; standalone?: boolean; viteVersion?: string; pid?: number };
+  outputTail?: string;
 }
 
-/** 在临时目录落盘生成文件，调用内嵌 Vite 构建，返回 dist 文件与日志；失败时保留错误日志。 */
+function runViteWorker(
+  nodeBinary: string,
+  isElectronFallback: boolean,
+  workerPath: string,
+  payloadPath: string,
+  cwd: string,
+): Promise<WorkerRunResult> {
+  return new Promise((resolvePromise) => {
+    const env: Record<string, string | undefined> = { ...process.env, NODE_ENV: 'production' };
+    if (isElectronFallback) env.ELECTRON_RUN_AS_NODE = '1';
+    else delete env.ELECTRON_RUN_AS_NODE;
+
+    const child = spawn(nodeBinary, [workerPath, payloadPath], {
+      cwd,
+      env,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let output = '';
+    const onData = (chunk: Buffer) => {
+      output = (output + chunk.toString('utf-8')).slice(-12000);
+    };
+    child.stdout?.on('data', onData);
+    child.stderr?.on('data', onData);
+
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      try { child.kill(); } catch { /* ignore */ }
+      settled = true;
+      resolvePromise({ ok: false, error: '内置 node.exe Vite 编译超时（180s）', exitCode: -1, outputTail: output });
+    }, 180000);
+
+    child.on('error', (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolvePromise({ ok: false, error: `启动内置 Node 失败：${err.message}`, exitCode: -1, outputTail: output });
+    });
+
+    child.on('close', (code) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      const resultFile = join(dirname(payloadPath), 'worker-result.json');
+      if (existsSync(resultFile)) {
+        try {
+          const parsed = JSON.parse(readFileSync(resultFile, 'utf-8')) as Omit<WorkerRunResult, 'exitCode'>;
+          resolvePromise({ ...parsed, exitCode: code ?? (parsed.ok ? 0 : 1), outputTail: output });
+          return;
+        } catch { /* 落入失败返回 */ }
+      }
+      resolvePromise({ ok: false, error: `内置 Node 子进程异常退出（code=${code}）`, exitCode: code ?? -1, outputTail: output });
+    });
+  });
+}
+
+/** 在临时目录落盘生成文件，启动内置 node.exe 子进程调用 Vite 构建，返回 dist 文件与运行环境信息。 */
 export async function compileGeneratedProject(
   files: readonly AiGeneratedFile[],
   framework: UiFramework,
@@ -78,11 +175,8 @@ export async function compileGeneratedProject(
 ): Promise<ViteCompileResult> {
   const started = Date.now();
   const runtimeRoot = options.runtimeRoot ?? resolveNodeRuntimeRoot();
-  const vite = loadEmbeddedModule(runtimeRoot, 'vite') as {
-    build: (config: Record<string, unknown>) => Promise<unknown>;
-  };
-  const pluginName = framework === 'vue' ? '@vitejs/plugin-vue' : '@vitejs/plugin-react';
-  const root = mkdtempSync(join(tmpdir(), 'web3d-vite-'));
+  const tempRoot = mkdtempSync(join(tmpdir(), 'web3d-vite-'));
+  const root = join(tempRoot, 'project');
   const distDir = join(root, 'dist');
   const logs: string[] = [];
   try {
@@ -92,7 +186,7 @@ export async function compileGeneratedProject(
 
     const alias: Record<string, string> = {};
     const addAlias = (name: string, target: string) => {
-      const full = join(runtimeRoot, 'modules', target);
+      const full = join(runtimeRoot, 'lib', 'node_modules', target);
       if (existsSync(full)) alias[name] = full;
     };
     if (framework === 'vue') {
@@ -104,26 +198,44 @@ export async function compileGeneratedProject(
       addAlias('react', 'react/index.js');
     }
 
-    await vite.build({
+    const pluginName = framework === 'vue' ? '@vitejs/plugin-vue' : '@vitejs/plugin-react';
+    const resultPath = join(tempRoot, 'worker-result.json');
+    const payloadPath = join(tempRoot, 'payload.json');
+    writeFileSync(payloadPath, JSON.stringify({
+      runtimeRoot,
       root,
-      configFile: false,
-      logLevel: 'error',
-      plugins: [pluginFactory(pluginName, runtimeRoot)()],
-      resolve: { alias },
-      build: {
-        outDir: distDir,
-        emptyOutDir: true,
-        minify: false,
-        // 内嵌运行时目录名为 modules（避开 .gitignore 的 node_modules 规则），需显式纳入 CJS 转换
-        commonjsOptions: { include: [/modules/, /node_modules/] },
-        rollupOptions: { input: join(root, 'index.html') },
-      },
-    });
-    return { ok: true, files: collectDist(root, distDir), logs, durationMs: Date.now() - started };
+      distDir,
+      framework,
+      pluginName,
+      alias,
+      resultPath,
+    }), 'utf-8');
+
+    const workerPath = resolveWorkerScript(runtimeRoot);
+    const { binary, isElectronFallback } = resolveNodeBinary(runtimeRoot);
+    const run = await runViteWorker(binary, isElectronFallback, workerPath, payloadPath, root);
+    const info = run.nodeInfo || {};
+    const nodeRuntime: NodeRuntimeInfo = {
+      binary,
+      execPath: info.execPath || binary,
+      version: info.version || '',
+      standalone: Boolean(info.standalone),
+      viteVersion: info.viteVersion,
+      pid: info.pid,
+    };
+
+    if (run.ok) {
+      return { ok: true, files: collectDist(root, distDir), logs, durationMs: Date.now() - started, nodeRuntime };
+    }
+    logs.push(run.error || 'Vite 构建失败');
+    if (run.outputTail && run.outputTail.trim() && !logs.some((l) => l.includes(run.outputTail!.trim()))) {
+      logs.push(run.outputTail.trim());
+    }
+    return { ok: false, files: [], logs, durationMs: Date.now() - started, nodeRuntime };
   } catch (error) {
     logs.push(error instanceof Error ? error.message : String(error));
     return { ok: false, files: [], logs, durationMs: Date.now() - started };
   } finally {
-    try { rmSync(root, { recursive: true, force: true }); } catch { /* 临时目录清理失败不阻塞返回 */ }
+    try { rmSync(tempRoot, { recursive: true, force: true }); } catch { /* 临时目录清理失败不阻塞返回 */ }
   }
 }

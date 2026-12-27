@@ -35,6 +35,30 @@ function run(label, command, args, options = {}) {
   }
 }
 
+// ensure wasm kernel binaries（安装包内置浏览器用户处理模式 WASM 内核）
+const wasmDir = resolve(root, 'packages/native-bridge/native/wasm');
+if (!existsSync(resolve(wasmDir, 'rust-core.wasm')) || !existsSync(resolve(wasmDir, 'cpp-render.wasm'))) {
+  run('build wasm kernel binaries', process.execPath, [resolve(root, 'scripts/native/build-wasm.mjs')]);
+} else {
+  console.log('[package] wasm kernel binaries ready (reusing native/wasm/*.wasm)');
+}
+
+// 确保安装包自带独立 Node.js 运行时（node.exe）与 Vite 构建链
+const runtimeDir = resolve(desktopDir, 'runtime');
+const stagedNodeExe = resolve(runtimeDir, `node/${process.platform}-${process.arch}/${process.platform === 'win32' ? 'node.exe' : 'node'}`);
+const runtimeReady = existsSync(stagedNodeExe)
+  && existsSync(resolve(runtimeDir, 'lib/node_modules/vite/package.json'))
+  && existsSync(resolve(runtimeDir, 'lib/node_modules/esbuild/package.json'))
+  && existsSync(resolve(runtimeDir, 'vite-worker.cjs'));
+if (!runtimeReady) {
+  run('build embedded Node.js + Vite runtime', process.execPath, [resolve(root, 'scripts/build/build-node-runtime.mjs')]);
+}
+if (!existsSync(stagedNodeExe)) {
+  console.error(`[package] embedded node binary missing: ${stagedNodeExe}`);
+  process.exit(1);
+}
+console.log(`[package] embedded standalone Node.js runtime ready: ${stagedNodeExe}`);
+
 if (!existsSync(resolve(editorDir, 'public/vendor/three.mjs'))) {
   run('build offline vendor', npmCmd, ['run', 'build:vendor']);
 }
@@ -57,13 +81,17 @@ if (!binRelative) {
   process.exit(1);
 }
 const cliPath = resolve(dirname(builderPkgPath), binRelative);
-run('electron-builder (nsis x64)', process.execPath, [cliPath, '--win', 'nsis', '--x64', '--config', 'electron-builder.yml'], {
+// 可通过 WEB3D_PACKAGE_OUTPUT_DIR 指定全新输出目录（避免旧 win-unpacked 被句柄/权限锁定无法清空）
+const outputDir = (process.env.WEB3D_PACKAGE_OUTPUT_DIR || 'release').trim() || 'release';
+const builderArgs = [cliPath, '--win', 'nsis', '--x64', '--config', 'electron-builder.yml'];
+if (outputDir !== 'release') builderArgs.push('--config.directories.output=' + outputDir);
+run('electron-builder (nsis x64)', process.execPath, builderArgs, {
   cwd: desktopDir,
   env: mirrors,
 });
 
 const desktopPkg = JSON.parse(readFileSync(resolve(desktopDir, 'package.json'), 'utf8'));
-const artifact = resolve(desktopDir, 'release', `Web3D-Studio-Setup-${desktopPkg.version}.exe`);
+const artifact = resolve(desktopDir, outputDir, `Web3D-Studio-Setup-${desktopPkg.version}.exe`);
 if (!existsSync(artifact)) {
   console.error(`[package] expected installer not found: ${artifact}`);
   process.exit(1);

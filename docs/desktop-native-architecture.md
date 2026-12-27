@@ -207,3 +207,44 @@ Electron 40.8.5 实测（`file://` 桌面运行时，主进程直接调用页面
   - Explorer `git`/`node_modules`/`.` 分类过滤准确（含子目录内嵌套 `.git`），点击 `.git/config` 在源码区正常显示内容；取消勾选 `.git`/`node_modules` 重新导入后对应文件数为 0 而 `.env` 保留；无 HTML 的纯代码目录导入 5 个文件正常浏览。
   - 真实 `dumps/target` 按路径导入 834 个文本文件并正常打开入口 HTML。
   - 多类畸形 `broken.html`（交叉嵌套 `<span>`/`<b><i>`、多余闭合 `</span>`/`</i>`/`</section>`、未闭合 `<section>`、重复 `id`、裸 `&`）：AST 正常生成，状态栏徽章 `✗ 5 ⚠ 1`，行内 18 处 `.wb-squiggle-error` 与 4 行错误行底色及中文 tooltip；问题面板展示 `unclosed-tag` / `unexpected-closing-tag` / `duplicate-attribute` 中文说明与 `line:col`，点击第 6 行第 3 列条目后源码区 `.wb-current-line` 精确定位到第 6 行。粘贴畸形 DOM（含 `</pasted>` 多余闭合与未闭合标签）同样给出 `✗ 2` 诊断。
+
+## 三内核执行模式与安装包自带 Node.js / Vite 运行时（2026-12-27）
+
+### 三种内核执行模式（同一安装包全部支持）
+统一枚举 `KernelExecutionMode`（`packages/native-bridge/src/code/execution-mode.ts`）：
+
+| 模式 ID | 名称 | 计算位置 | 内核形态 | 引擎标识 |
+| --- | --- | --- | --- | --- |
+| `desktop-native` | 桌面模式 | 桌面主进程（本机 IPC） | 非 WASM | `rust-core=0.5.0 · cpp-render=0.4.0` |
+| `server-client-wasm` | 服务器模式 · 用户处理模式 | 客户端浏览器本地 | WASM | `rust-wasm=0.5.0-wasm · cpp-wasm=0.4.0-wasm` |
+| `server-server-native` | 服务器模式 · 服务器处理模式 | 服务器进程 | 非 WASM（原生 `.node`） | `rust-core=0.5.0 · cpp-render=0.4.0 · server-native-non-wasm` |
+
+- **WASM 内核零第三方绑定开销**：Rust `wasm32-unknown-unknown` 通过手写 `extern "C"` 导出 `rust_code_tokenize` / `rust_html_ast_index` 与线性内存分配函数（`native/rust-core/src/wasm_ffi.rs`），不使用 wasm-bindgen/serde；词法输出为 128 字节头 + 7 个 u32 数组的小端二进制帧。裸 `wasm32` 下 `Instant::now()` 会 panic，改由 JS 注入 `web3d_env.web3d_now_ms` 计时。C++ 侧（`native/cpp-render/src/wasm_exports.cc`）用 Emscripten `-s STANDALONE_WASM` 编译，导出 `cpp_emit_html_ast` / `cpp_emit_tokens` / `cpp_apply_patches` / `cpp_html_tag_scan`。构建命令 `npm run native:build:wasm`（`scripts/native/build-wasm.mjs`）。
+- **WASM 运行时与浏览器入口**：`packages/native-bridge/src/wasm/runtime.ts` 提供平台无关 `createWasmRuntime` 与浏览器 `getBrowserWasmRuntime`，经包导出子路径 `@web3d/native-bridge/wasm` 暴露（避免浏览器打包根入口的 `node:fs`）。WASM 文件随安装包进入 `resources/native/wasm/`（同时 `git add -f` 提交二进制供不开工具链环境直接测试）。
+- **非 WASM 服务器内核 HTTP 服务**：`packages/desktop-shell/src/server/kernel-http-server.ts` 用纯 `node:http` 实现：
+  - `POST /api/kernel/tokenize|generate|reemit`：调用服务器进程的非 WASM `.node` 原生内核计算；`Uint32Array` 必须显式 `Array.from` 转成普通数组再 JSON 序列化（否则 JSON 变成对象导致客户端空数组）；响应头 `X-Web3D-Compute-Target: server-native-non-wasm`。
+  - `GET /api/kernel/health`、`GET /wasm/*.wasm`（供 WASM 拉取）与前端静态资源托管（SPA fallback、`application/wasm` MIME、`safeJoinInside` 路径穿越防护、CORS `*`）。
+- **同一安装包内嵌与独立服务器**：
+  - 普通桌面启动自动内嵌 `127.0.0.1:0` 非 WASM 内核 HTTP 服务器，URL 经 `bridge.kernelServerUrl` 暴露给前端。
+  - 打包后的同一个 `Web3D Studio.exe` 加 `--server [--port=...] [--host=...]`（或 `WEB3D_SERVER_MODE=1`）即为独立服务器进程：跳过单实例锁、不创建窗口，托管前端与内核 API 供外部浏览器访问。
+- **前端调度与状态严谨性**：`code-intel-client.ts` 按 `getKernelModeState().mode` 分流，上层 AST/parse5 诊断与高亮组装三端共用，WASM/服务器失败回退 TS 并在 `nativeLayers` 注明原因；`KernelModeBar.tsx` 提供模式选择器、WASM/原生徽章、服务器地址输入与「测试连接」按钮，浏览器下禁用桌面原生选项。`HtmlAstEditor` / `CodeWorkspace` 记录每次 `intel` 计算对应的 `{ mode, source }`（`intelReady`），只有结果确由当前模式与当前源码算出后才把 `data-exec-mode` 置为目标模式并展示 token 计数，消除切换过渡态旧结果冒充新模式的误导。
+- **纯浏览器默认模式**：浏览器访问服务器时默认 `server-client-wasm`（用户处理 WASM，源码不发送服务器），可切换 `server-server-native`（服务器处理非 WASM）；`desktop-native` 在纯浏览器下禁用。
+
+### 安装包自带独立 Node.js 运行时与 Vite 工具链
+- **目录布局与 electron-builder 陷阱**：`scripts/build/build-node-runtime.mjs` 把 `vite`、`@vitejs/plugin-react`、`@vitejs/plugin-vue`、`esbuild`、`rollup`、`postcss`、`typescript`、`react`、`react-dom`、`vue` 等 81 个依赖闭包包放到 `packages/desktop-shell/runtime/lib/node_modules`，同时把官方 Node v22.14.0 `node.exe`（约 79.5MB，来自 npmmirror 官方镜像 zip，附同版本 `LICENSE`）放到 `runtime/node/win32-x64/node.exe`。
+  - **关键原因**：electron-builder 的 `util/filter.js` 硬编码排除 `from` 根目录下的 `node_modules`（`if (relative === "node_modules") return false`），嵌套目录 `lib/node_modules` 不受影响；而独立 `node.exe` 的原生 ESM/CJS 解析器要求父级目录名恰好是 `node_modules`（此前用 `runtime/modules` 导致 `import 'rollup'` 报 `ERR_MODULE_NOT_FOUND`）。
+- **独立 node.exe 子进程执行 Vite**：`vite-runtime.ts` 的 `compileGeneratedProject` 通过 `resolveNodeBinary` 定位内置 `node.exe`（缺失时回退当前进程并处理 `ELECTRON_RUN_AS_NODE`），以子进程运行 `runtime/vite-worker.cjs`（源码 `src/main/vite-worker.cjs`），Worker 内 `import()` 加载 `lib/node_modules` 下的 Vite 与框架插件执行 `vite.build`。结果返回 `nodeRuntime: { binary, execPath, version, standalone, viteVersion, pid }`；`CodeWorkspace` 编译状态与底部状态栏显示「内置 Node v22.14.0（独立运行时）」并带 `data-node-standalone` 属性。
+- **打包保障**：`scripts/desktop/package-installer.mjs` 在打包前校验 `node.exe` / Vite / `vite-worker.cjs` 存在（缺失自动执行 `build-node-runtime.mjs`）；支持 `WEB3D_PACKAGE_OUTPUT_DIR` 指定全新输出目录避开 safe-delete 拦截。
+
+### 验证记录
+- 质量门：`npx tsc --noEmit` 0 错误；`npm test` **368/368** 通过（含新增 `wasm-runtime.test.ts` 原生 vs WASM 逐元素一致、`kernel-http-server.test.ts` HTTP 原生非 WASM 接口、`kernel-modes.test.ts` 三模式客户端路由）；`check:licenses`、`check:dependencies` 通过。
+- NSIS 安装包 `Web3D-Studio-Setup-0.1.0.exe`（144.1 MB）完整 E2E **9/9 通过、0 失败、0 未捕获异常**：
+  1. 安装包产物同时含 `.node`、`.wasm`、独立 `node.exe`、Node LICENSE 与完整 Vite 工具链；
+  2. 包内 `node.exe -v` 独立运行输出 `v22.14.0`；
+  3. win-unpacked 内「内嵌 Vite 编译」由独立 `node.exe` 完成（`standalone=true`，约 2.0s）；
+  4. 桌面安装包三种模式切换实时生效，token 计数一致（35），引擎标识分别为 `rust-core/cpp-render`、`rust-wasm/cpp-wasm`、`server-native-non-wasm`，内嵌服务器测试连接成功；
+  5. 打包 exe `--server` 独立服务器健康检查通过；
+  6. Chrome 纯浏览器访问服务器时无桌面 bridge、禁用桌面模式，默认 WASM 模式与服务器非 WASM 模式正确切换；
+  7. NSIS `Setup.exe` 以静默参数 `/S /D=...` 真实安装成功，安装目录文件齐全；
+  8. 已安装 NSIS 实例 Vite 编译由内置独立 `node.exe` 完成（`standalone=true`）；
+  9. 已安装 NSIS 实例三种内核模式切换同样全部通过。

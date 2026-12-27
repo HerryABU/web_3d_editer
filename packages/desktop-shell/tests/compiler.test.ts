@@ -7,7 +7,7 @@ import { bundleVirtualNative, compileSourceNative } from '../src/main/compiler.t
 import { resolveNodeRuntimeRoot } from '../src/main/vite-runtime.ts';
 
 const runtimeRoot = resolveNodeRuntimeRoot();
-const hasEsbuild = existsSync(join(runtimeRoot, 'modules', 'esbuild', 'package.json'));
+const hasEsbuild = existsSync(join(runtimeRoot, 'lib', 'node_modules', 'esbuild', 'package.json'));
 
 test(
   '原生编译内核：Rust 分析 + C++ 行索引 + Node 原生 esbuild（零 wasm）',
