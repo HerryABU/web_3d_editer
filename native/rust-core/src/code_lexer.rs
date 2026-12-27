@@ -192,7 +192,7 @@ impl<'a> Scanner<'a> {
             line_byte_starts,
             track_byte: 0,
             track_u16: 0,
-            max_tokens: max_tokens.max(1000),
+            max_tokens: max_tokens.max(1),
             truncated: false,
             tokens: Vec::new(),
             kind_counts: vec![0u32; TOKEN_KIND_COUNT],
