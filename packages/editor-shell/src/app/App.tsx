@@ -356,7 +356,7 @@ export function App() {
   const systemDocs = catalogToDocsLines(buildOfficeCommandCatalog());
   const drawerLabels: Record<OfficeDrawerId, string> = {
     inspector: '对象检查器', blueprints: '蓝图编辑器', scene: '场景树与资源',
-    console: '代码 / 控制台 / 数据表', ai: 'AI 生成（三段式提示词 + 内嵌 Vite）', code: '原始代码 ↔ Vite 编译产物', properties: '页面与属性',
+    console: '生成代码 / 控制台 / 数据表', ai: 'AI 生成（三段式提示词 + 内嵌 Vite）', code: '原始代码 ↔ Vite 编译产物', properties: '页面与属性',
   };
 
   return (
@@ -431,29 +431,31 @@ export function App() {
               hideRibbon
             />
           )}
-          {officeDrawer === 'console' && (
-            <BottomPanel
-              tab={state.bottomTab}
-              result={result}
-              error={generationError}
-              console={state.console}
-              dataTables={scene.dataTables}
-              projectResult={projectResult}
-              projectError={projectError}
-              projectBlocked={projectBlocked}
-              projectCompiling={projectCompiling}
-              onSetTab={(tab) => dispatch({ type: 'set-bottom-tab', tab })}
-              onExportProject={handleExport}
-              onImportDataTable={(name, values) => commit({ ...scene, dataTables: { ...scene.dataTables, [name]: values } }, '导入数据表')}
-            />
-          )}
         </div>
-        {officeDrawer && officeDrawer !== 'console' && (
+        {officeDrawer && (
           <aside className="office-drawer" data-office-drawer={officeDrawer}>
             <div className="office-drawer-head">
               <strong>{drawerLabels[officeDrawer]}</strong>
               <button type="button" data-close-drawer onClick={() => setOfficeDrawer(null)} title="关闭抽屉">×</button>
             </div>
+            {officeDrawer === 'console' && (
+              <div className="office-drawer-content">
+                <BottomPanel
+                  tab={state.bottomTab}
+                  result={result}
+                  error={generationError}
+                  console={state.console}
+                  dataTables={scene.dataTables}
+                  projectResult={projectResult}
+                  projectError={projectError}
+                  projectBlocked={projectBlocked}
+                  projectCompiling={projectCompiling}
+                  onSetTab={(tab) => dispatch({ type: 'set-bottom-tab', tab })}
+                  onExportProject={handleExport}
+                  onImportDataTable={(name, values) => commit({ ...scene, dataTables: { ...scene.dataTables, [name]: values } }, '导入数据表')}
+                />
+              </div>
+            )}
             {officeDrawer === 'inspector' && selectedEntity && (
               <InspectorPanel
                 scene={scene}

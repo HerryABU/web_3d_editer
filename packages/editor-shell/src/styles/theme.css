@@ -604,3 +604,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .pe-control-row label { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--muted); }
 .pe-control-row input, .pe-control-row select, .pe-control-editor textarea { border: 1px solid #d5deee; border-radius: 5px; padding: 4px 6px; font: inherit; color: #12203a; background: #fff; }
 .pe-control-row input[type="number"] { width: 62px; }
+
+/* 生成代码 / 蓝图归入选项卡页面（不再常驻底部） */
+.office-drawer[data-office-drawer="console"],
+.office-drawer[data-office-drawer="blueprints"] { width: min(920px, 72vw); flex-basis: min(920px, 72vw); }
+.office-drawer-content { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.office-drawer-content .bottom-panel { height: auto; flex: 1; min-height: 0; flex-basis: auto; border-top: none; }
