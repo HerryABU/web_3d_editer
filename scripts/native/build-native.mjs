@@ -140,20 +140,20 @@ function buildCpp(debug) {
     return { status: 'skipped', detail: `未找到 node-gyp：${nodeGyp}（先在该平台执行 npm install）` };
   }
   const cachedHeaders = findNodeHeaders();
-  if (!cachedHeaders) {
-    return { status: 'skipped', detail: '未找到 Node 头文件缓存（可设置 npm_config_nodedir 指向含 include/node/node_api.h 的目录）' };
-  }
-  const headers = stageNodeHeaders(cachedHeaders);
-  if (!headers) {
-    return { status: 'skipped', detail: `Node 头文件缓存缺少 ${targetArch}/node.lib：${cachedHeaders}` };
-  }
+  const headers = cachedHeaders ? stageNodeHeaders(cachedHeaders) : null;
   const python = findPython();
   if (!python) {
     return { status: 'skipped', detail: '未找到 Python（node-gyp 需要 Python 3）' };
   }
   const projectDir = join(nativeRoot, 'cpp-render');
-  const args = [nodeGyp, 'rebuild', debug ? '--debug' : '--release', `--nodedir=${headers}`];
-  console.log(`[native] node-gyp rebuild (${debug ? 'debug' : 'release'}, headers: ${headers})`);
+  const args = [nodeGyp, 'rebuild', debug ? '--debug' : '--release'];
+  if (headers) {
+    args.push(`--nodedir=${headers}`);
+    console.log(`[native] node-gyp rebuild (${debug ? 'debug' : 'release'}, local headers: ${headers})`);
+  } else {
+    // 干净 CI runner 或新机器没有本地 node-gyp 头文件缓存时，交给 node-gyp 自动下载匹配当前 Node 版本的头文件与 node.lib
+    console.log(`[native] node-gyp rebuild (${debug ? 'debug' : 'release'}, auto-download Node ${process.versions.node} headers)`);
+  }
   const result = run(process.execPath, args, {
     cwd: projectDir,
     env: { ...process.env, PYTHON: python },
@@ -184,9 +184,11 @@ if (only === 'all' || only === 'rust') jobs.push(['rust', buildRust]);
 if (only === 'all' || only === 'cpp') jobs.push(['cpp', buildCpp]);
 
 const results = jobs.map(([name, fn]) => [name, fn(debug)]);
+const isCI = Boolean(process.env.CI && process.env.CI !== 'false' && process.env.CI !== '0');
 let failed = false;
 for (const [name, result] of results) {
-  if (result.status === 'failed') failed = true;
+  // CI 环境下单元测试强依赖原生内核，任何一层被 skipped 都必须在构建阶段立即报错，不能拖到测试阶段才失败
+  if (result.status === 'failed' || (isCI && result.status === 'skipped')) failed = true;
   console.log(`[native] ${name}: ${result.status} — ${result.detail}`);
 }
 process.exit(failed ? 1 : 0);

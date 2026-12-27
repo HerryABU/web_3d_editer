@@ -76,35 +76,54 @@ fn now_millis() -> f64 {
     }
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), napi(object))]
+// 注意：Rust 的 cfg_attr 不支持过程宏属性（会报 expected non-macro attribute），
+// 因此非 WASM 目标直接用 #[cfg] + #[napi] 叠加；WASM 目标保留纯 Rust 结构供 wasm_ffi 复用。
+#[cfg(not(target_arch = "wasm32"))]
+#[napi(object)]
 pub struct NativeCodeTokenizeResult {
     /// 扁平 token 记录，stride=4：[startU16, endU16, kind | state<<16, flags]（跳过纯空白 token）。
     pub tokens: Uint32Array,
     /// 每行起始 UTF-16 偏移（长度 = lineCount，末尾不含总长哨兵，末行结尾即源码总长）。
-    #[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "lineStarts"))]
+    #[napi(js_name = "lineStarts")]
     pub line_starts: Uint32Array,
     /// 已配对括号，stride=4：[openStartU16, closeStartU16, bracketKind(0/1/2), colorDepth]。
     pub brackets: Uint32Array,
     /// 未配对括号，stride=2：[posU16, bracketKind(0/1/2/3=闭合标签)]。
     pub unmatched: Uint32Array,
     /// 已配对/叶子 HTML 标签区间，stride=4：[openStart, openEnd, closeStart, closeEnd]（无闭合标签则 close=0）。
-    #[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "tagPairs"))]
+    #[napi(js_name = "tagPairs")]
     pub tag_pairs: Uint32Array,
     /// 折叠区间，stride=3：[startLine0, endLine0(含), kind(0=缩进,1=注释,2=标签,3=region)]。
     pub folds: Uint32Array,
     /// 各 TokenKind 的数量直方图（长度 = TOKEN_KIND_COUNT）。
-    #[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "kindCounts"))]
+    #[napi(js_name = "kindCounts")]
     pub kind_counts: Uint32Array,
-    #[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "tokenCount"))]
+    #[napi(js_name = "tokenCount")]
     pub token_count: u32,
-    #[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "lineCount"))]
+    #[napi(js_name = "lineCount")]
     pub line_count: u32,
     pub truncated: bool,
-    #[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "elapsedMs"))]
+    #[napi(js_name = "elapsedMs")]
     pub elapsed_ms: f64,
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "codeTokenKinds"))]
+#[cfg(target_arch = "wasm32")]
+pub struct NativeCodeTokenizeResult {
+    pub tokens: Uint32Array,
+    pub line_starts: Uint32Array,
+    pub brackets: Uint32Array,
+    pub unmatched: Uint32Array,
+    pub tag_pairs: Uint32Array,
+    pub folds: Uint32Array,
+    pub kind_counts: Uint32Array,
+    pub token_count: u32,
+    pub line_count: u32,
+    pub truncated: bool,
+    pub elapsed_ms: f64,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[napi(js_name = "codeTokenKinds")]
 pub fn code_token_kinds() -> Vec<String> {
     [
         "plain", "tag", "tagPunctuation", "attributeName", "attributeValue", "string", "comment",
@@ -1146,7 +1165,8 @@ pub fn tokenize(source: &str, language: &str, max_tokens: u32) -> NativeCodeToke
     }
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "codeTokenize"))]
+#[cfg(not(target_arch = "wasm32"))]
+#[napi(js_name = "codeTokenize")]
 pub fn code_tokenize(source: String, language: String, max_tokens: Option<u32>) -> NativeCodeTokenizeResult {
     tokenize(&source, &language, max_tokens.unwrap_or(0))
 }

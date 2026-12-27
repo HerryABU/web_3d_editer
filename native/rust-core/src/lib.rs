@@ -6,24 +6,29 @@ pub mod html_ast;
 #[cfg(target_arch = "wasm32")]
 mod wasm_ffi;
 
+#[cfg(not(target_arch = "wasm32"))]
 const ADDON_VERSION: &str = "0.5.0";
+#[cfg(not(target_arch = "wasm32"))]
 const PREVIEW_MAX_CHARS: usize = 120;
 
-#[cfg_attr(not(target_arch = "wasm32"), napi(object))]
+#[cfg(not(target_arch = "wasm32"))]
+#[napi(object)]
 pub struct SearchHit {
     pub line: u32,
     pub column: u32,
     pub preview: String,
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "addonVersion"))]
+#[cfg(not(target_arch = "wasm32"))]
+#[napi(js_name = "addonVersion")]
 pub fn addon_version() -> String {
     ADDON_VERSION.to_string()
 }
 
 /// FNV-1a 64 位哈希（UTF-8 字节），返回 16 位小写十六进制。
 /// 与 packages/native-bridge/src/fallback.ts 的 fnv1a64HexFallback 保持一致。
-#[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "fnv1a64Hex"))]
+#[cfg(not(target_arch = "wasm32"))]
+#[napi(js_name = "fnv1a64Hex")]
 pub fn fnv1a64_hex(input: String) -> String {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in input.as_bytes() {
@@ -33,13 +38,15 @@ pub fn fnv1a64_hex(input: String) -> String {
     format!("{hash:016x}")
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn build_preview(line: &str) -> String {
     line.trim().chars().take(PREVIEW_MAX_CHARS).collect()
 }
 
 /// 逐行检索文本，返回所有非重叠命中（行号 / 列号从 1 开始，列为 UTF-16 码元偏移）。
 /// 语义与 packages/native-bridge/src/fallback.ts 的 searchTextFallback 对齐。
-#[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "searchText"))]
+#[cfg(not(target_arch = "wasm32"))]
+#[napi(js_name = "searchText")]
 pub fn search_text(text: String, query: String, case_sensitive: bool) -> Vec<SearchHit> {
     if query.is_empty() {
         return Vec::new();
@@ -80,7 +87,8 @@ use napi::bindgen_prelude::Uint8Array;
 #[cfg(not(target_arch = "wasm32"))]
 use napi::{Error, Result};
 
-#[cfg_attr(not(target_arch = "wasm32"), napi(object))]
+#[cfg(not(target_arch = "wasm32"))]
+#[napi(object)]
 pub struct ZipIndexEntry {
     pub path: String,
     pub method: u16,
@@ -90,6 +98,7 @@ pub struct ZipIndexEntry {
     pub local_header_offset: u32,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn u16_le(bytes: &[u8], offset: usize) -> Option<u16> {
     let slice = bytes.get(offset..offset + 2)?;
     Some(u16::from_le_bytes([slice[0], slice[1]]))
@@ -164,7 +173,8 @@ pub fn ggb_zip_index(bytes: Uint8Array) -> Result<Vec<ZipIndexEntry>> {
     Ok(entries)
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), napi(object))]
+#[cfg(not(target_arch = "wasm32"))]
+#[napi(object)]
 pub struct GgbScriptHit {
     pub label: String,
     pub trigger: String,
@@ -172,6 +182,7 @@ pub struct GgbScriptHit {
     pub code: String,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn decode_xml_entities(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     let mut chars = input.chars().peekable();
@@ -218,6 +229,7 @@ fn decode_xml_entities(input: &str) -> String {
     out
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn attr_in_tag(tag: &str, name: &str) -> Option<String> {
     let pattern = format!("{}=\"", name);
     let start = tag.find(&pattern)? + pattern.len();
@@ -228,7 +240,8 @@ fn attr_in_tag(tag: &str, name: &str) -> Option<String> {
 
 /// 快速扫描 geogebra.xml 中的 `<ggbscript>` / `<javascript>` 对象脚本（不构建完整 DOM）。
 /// 与 packages/native-bridge/src/fallback.ts 的 ggbScriptScanFallback 语义一致。
-#[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "ggbScriptScan"))]
+#[cfg(not(target_arch = "wasm32"))]
+#[napi(js_name = "ggbScriptScan")]
 pub fn ggb_script_scan(xml: String) -> Vec<GgbScriptHit> {
     let mut hits = Vec::new();
     let bytes = xml.as_bytes();
@@ -280,7 +293,8 @@ pub fn ggb_script_scan(xml: String) -> Vec<GgbScriptHit> {
     hits
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), napi(object))]
+#[cfg(not(target_arch = "wasm32"))]
+#[napi(object)]
 pub struct CodeAnalysis {
     pub lines: u32,
     pub imports: Vec<String>,
@@ -289,13 +303,15 @@ pub struct CodeAnalysis {
     pub diagnostics: Vec<String>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn is_ident_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_' || b == b'$'
 }
 
 /// 编辑器内核的 Rust 静态分析：快速提取 import / export / 声明符号，并做括号与字符串平衡校验。
 /// 全程按 UTF-8 字节安全边界扫描，中文注释与字符串不会引起切片越界。
-#[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "analyzeCode"))]
+#[cfg(not(target_arch = "wasm32"))]
+#[napi(js_name = "analyzeCode")]
 pub fn analyze_code(source: String) -> CodeAnalysis {
     let mut imports: Vec<String> = Vec::new();
     let mut exports: Vec<String> = Vec::new();
@@ -494,7 +510,8 @@ pub fn analyze_code(source: String) -> CodeAnalysis {
 
 /// 底层 AST 索引：Rust 单遍字节扫描，产出带 UTF-16 源码区间的扁平节点 JSON。
 /// C++ 负责源码补丁应用，Node.js/V8 负责 WHATWG 规范树构建与编译，TS/JS 只做渲染与交互。
-#[cfg_attr(not(target_arch = "wasm32"), napi(js_name = "htmlAstIndex"))]
+#[cfg(not(target_arch = "wasm32"))]
+#[napi(js_name = "htmlAstIndex")]
 pub fn html_ast_index(source: String) -> String {
     html_ast::index(&source)
 }
