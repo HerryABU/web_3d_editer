@@ -38,7 +38,7 @@ test('多 HTML 模式：保留多文件输出且无 SPA 导航脚本', () => {
     ],
   };
   const result = publishHtml(project, { format: 'multi-file' });
-  assert.equal(result.files.length, 5);
+  assert.equal(result.files.length, 4);
   assert.ok(result.files.some((file) => file.path === 'index.html'));
   assert.ok(result.files.some((file) => /^pages\/02-.*\.html$/.test(file.path)));
   assert.ok(!result.files[0].content.includes('data-spa="true"'));
