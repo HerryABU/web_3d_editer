@@ -59,6 +59,7 @@ nsis:
 
 linux:
   category: Development
+  maintainer: HerryABU <herryabu@users.noreply.github.com>
   synopsis: Web3D Studio visual HTML / 3D editor
   description: Web3D Studio desktop editor with native kernels and embedded Node.js + Vite runtime.
   executableName: web3d-studio

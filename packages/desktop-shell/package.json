@@ -18,5 +18,11 @@
     "electron": "40.8.5",
     "electron-builder": "26.18.0",
     "esbuild": "0.25.12"
-  }
+  },
+  "homepage": "https://github.com/HerryABU/web_3d_editer",
+  "author": {
+    "name": "HerryABU",
+    "email": "herryabu@users.noreply.github.com"
+  },
+  "license": "AGPL-3.0"
 }

@@ -156,6 +156,7 @@ const builderArgs = [
   electronPlatformFlag,
   ...options.targets,
   archFlag,
+  '--publish', 'never',
   '--config', resolve(desktopDir, 'electron-builder.yml'),
   `--config.afterPack=${afterPackPath}`,
 ];
