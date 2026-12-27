@@ -17,7 +17,7 @@ test('Node 代码智能内核：三层协同产出 Token、大纲、交叉校验
   assert.ok(r.tokenCount > 20);
   assert.ok(r.crossCheck.cppTags && r.crossCheck.cppTags >= 6);
   assert.ok(r.crossCheck.astNodes && r.crossCheck.astNodes > 6);
-  assert.ok(r.crossCheck.astElements >= 5);
+  assert.ok((r.crossCheck.astElements ?? 0) >= 5);
   assert.ok(r.outline.length >= 1 && r.outline[0].name === 'html');
   assert.ok(r.kernel.nativeLayers.some((l) => l.startsWith('rust-core=')));
   assert.ok(r.kernel.nativeLayers.some((l) => l.startsWith('cpp-render=')));
@@ -73,7 +73,7 @@ test('代码智能 IPC 通道：校验参数并调用注入内核', async () => 
   const fakeIpc = { handle: (ch: string, fn: (...args: unknown[]) => unknown) => handlers.set(ch, fn as never), on: () => undefined };
   const kernel = createCodeIntelKernel(createNativeRuntime({ forceFallback: true }));
   registerDesktopIpc({
-    ipc: fakeIpc,
+    ipc: fakeIpc as never,
     getWindow: () => null,
     versions: { app: '0', electron: '0', chrome: '0', node: '0' },
     openExternal: () => undefined,
