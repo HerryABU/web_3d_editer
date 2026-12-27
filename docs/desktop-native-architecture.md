@@ -127,7 +127,7 @@ Electron 40.8.5 实测（`file://` 桌面运行时，主进程直接调用页面
 - **环境注意**：本轮重建安装包时，WorkBuddy 宿主进程持有旧 `release/win-unpacked/resources/{app,default_app}.asar` 的文件句柄，electron-builder 清空旧 `win-unpacked` 时被宿主 safe-delete 拦截而失败；改用 `electron-builder ... -c.directories.output=release-next` 输出到新目录并把安装包移回 `release/`。`release/win-unpacked` 因此暂为旧的部分目录（`release/` 已被 gitignore），重启 WorkBuddy 释放句柄后重新运行 `npm run desktop:package` 即可刷新。
 - 质量门：`tsc --noEmit` 0；`npm test` 255/255 通过；`check:licenses` / `check:dependencies` 通过；`editor-shell` 与 `desktop-shell` 构建成功。
 
-## 代码词法 / 生成下沉三层内核与 VS Code 风格工作台（2026-12-28）
+## 代码词法 / 生成下沉三层内核与 VS Code 风格工作台（2026-12-27）
 
 参考 VS Code 的「词法扫描 → Token 流驱动着色 / 折叠 / 大纲 / Minimap」模型，把代码解析可视化与代码生成下沉到 Rust / C++ / Node.js 三层内核，TS/React 只负责渲染与交互：
 
