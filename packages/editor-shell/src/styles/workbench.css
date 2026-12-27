@@ -711,3 +711,13 @@
 .workbench-fullstage { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .office-workspace.fullstage-mode > .office-thumbnails,
 .office-workspace.fullstage-mode > .center-column { display: none; }
+
+.wb-kernel-mode-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 4px 8px; font-size: 12px; background: var(--panel-soft, var(--panel)); border-radius: 4px; }
+.wb-kernel-mode-bar.compact { padding: 3px 8px; }
+.wb-kernel-mode-label { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+.wb-kernel-mode-label select { padding: 2px 6px; font-size: 12px; }
+.wb-kernel-engine-pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; background: var(--accent-soft, rgba(80,140,255,0.14)); color: var(--accent, #2f6fed); }
+.wb-kernel-engine-pill[data-mode-engine="wasm"] { background: rgba(34, 160, 110, 0.16); color: #1b9e6c; }
+.wb-kernel-server-row { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.wb-kernel-server-row input { min-width: 220px; padding: 2px 6px; font-size: 12px; }
+.wb-kernel-server-status { font-size: 11px; opacity: 0.88; }

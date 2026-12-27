@@ -59,10 +59,20 @@ export interface DesktopCompileResultLike {
   files: Array<{ path: string; content: string; base64?: boolean }>;
   logs: string[];
   durationMs: number;
+  nodeRuntime?: {
+    binary: string;
+    execPath: string;
+    version: string;
+    standalone: boolean;
+    viteVersion?: string;
+    pid?: number;
+  };
 }
 
 export interface DesktopBridgeLike {
   isDesktop: true;
+  /** 桌面内嵌的非 WASM 内核 HTTP 服务器地址 */
+  kernelServerUrl?: string;
   info: () => Promise<DesktopInfoLike>;
   openExternal?: (url: string) => Promise<boolean>;
   /** 把成品 HTML 交给桌面壳主进程经 Chromium/Skia 输出矢量 PDF；浏览器版没有该能力 */

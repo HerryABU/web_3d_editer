@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ProjectDocument, SourceFile } from '@web3d/project-model';
 import {
   importThirdPartyHtml, type HtmlAstDocument, type HtmlAstEdit, type HtmlAstNode, type ThirdPartyHtmlAsset, type ThirdPartyHtmlImport,
@@ -7,6 +7,8 @@ import { TOKEN_KIND_NAMES, type EmitHtmlOptions } from '@web3d/native-bridge/cod
 import { astKernelBadge, editHtmlAstKernel, fetchExternalHtml, parseHtmlAstKernel } from '../../app/ast-kernel-client.ts';
 import { downloadFile } from '../../app/download.ts';
 import { currentDesktopBridge } from '../../app/desktop-bridge.ts';
+import { KernelModeBar } from '../../app/KernelModeBar.tsx';
+import { getKernelModeState, subscribeKernelMode } from '../../app/kernel-mode.ts';
 import {
   generateHtmlCodeClient, reemitCodeClient, tokenizeCodeClient,
   type CodeIntelligence, type GenerateCodeResult,
@@ -141,16 +143,26 @@ export function HtmlAstEditor(props: HtmlAstEditorProps) {
     void rebuild(activeContent, isFragmentHtml(activeContent));
   }, [activePath, activeContent, isHtml, rebuild]);
 
+  // 三执行模式（桌面原生 / 服务器·用户处理 WASM / 服务器·服务器处理原生）：切换模式自动按新内核重算
+  const execMode = useSyncExternalStore(subscribeKernelMode, () => getKernelModeState().mode, () => getKernelModeState().mode);
+
   // Rust/C++/Node 三层词法与结构分析（防抖合并连续输入）
+  const [intelCtx, setIntelCtx] = useState<{ mode: string; source: string } | null>(null);
   useEffect(() => {
     let cancelled = false;
     const timer = setTimeout(() => {
       void tokenizeCodeClient(activeContent, activePath || 'auto').then((res) => {
-        if (!cancelled) setIntel(res);
+        if (!cancelled) {
+          setIntel(res);
+          setIntelCtx({ mode: execMode, source: activeContent });
+        }
       });
     }, 90);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [activeContent, activePath]);
+  }, [activeContent, activePath, execMode]);
+
+  // 只有 intel 确由「当前执行模式 + 当前源码」算出后才对外暴露模式与计数，杜绝过渡态旧结果冒充新模式
+  const intelReady = Boolean(intel && intelCtx && intelCtx.mode === execMode && intelCtx.source === activeContent);
 
   useEffect(() => {
     setOpenPaths((prev) => (prev.includes(activePath) ? prev : [...prev, activePath].slice(-80)));
@@ -643,6 +655,7 @@ export function HtmlAstEditor(props: HtmlAstEditorProps) {
                 <button type="button" onClick={() => setFullSource((v) => !v)}>{fullSource ? '仅显示前 400 KB' : '编辑完整源码'}</button>
               )}
             </div>
+            <KernelModeBar compact />
             <div className="wb-folder-opts" data-ast-folder-opts>
               <span>文件夹导入选项：</span>
               <label><input type="checkbox" data-ast-include-git checked={includeGit} onChange={(e) => setIncludeGit(e.target.checked)} /> 包含 .git</label>
@@ -785,14 +798,14 @@ export function HtmlAstEditor(props: HtmlAstEditorProps) {
               <span className="warn-pill">⚠ {warningCount}</span>
             </button>
             <span className="wb-status-item">{doc ? astKernelBadge(doc) : 'Token 模式'}</span>
-            <span className="wb-status-item">{intel?.kernel.nativeLayers.filter((s) => s.startsWith('rust') || s.startsWith('cpp')).join(' · ') || 'TS 词法'}</span>
+            <span className="wb-status-item" data-ast-exec-mode data-exec-mode={intelReady ? execMode : 'pending'} data-exec-ready={intelReady ? 'true' : 'false'} data-token-count={intelReady && intel ? intel.tokenCount : ''} title={intelReady ? intel?.kernel.nativeLayers.join(' + ') : '正在按当前模式重算'}>{execMode === 'desktop-native' ? '桌面模式 · 非 WASM' : execMode === 'server-client-wasm' ? '服务器 · 用户处理 WASM' : '服务器 · 服务器处理非 WASM'} · {intelReady && intel ? (intel.kernel.nativeLayers.filter((s) => s.startsWith('rust') || s.startsWith('cpp') || s.startsWith('server') || s.startsWith('ts-fallback')).join(' · ') + ` · ${intel.tokenCount} tokens`) : '正在重算…'}</span>
           </>
         )}
         statusRight={(
           <>
             <span className="wb-status-item">{offsetToLineCol(intel?.lineStarts || new Uint32Array([0]), Math.max(0, cursorOffset)).line}:{offsetToLineCol(intel?.lineStarts || new Uint32Array([0]), Math.max(0, cursorOffset)).col}</span>
             {cursorToken && <span className="wb-status-item">Token: {TOKEN_KIND_NAMES[cursorToken.kind] || cursorToken.kind}</span>}
-            <span className="wb-status-item">{intel ? `${intel.tokenCount} tokens · ${intel.lineCount} 行` : '解析中…'}</span>
+            <span className="wb-status-item">{intel && intelReady ? `${intel.tokenCount} tokens · ${intel.lineCount} 行` : '解析中…'}</span>
             <span className="wb-status-item">UTF-8 · {intel?.language.toUpperCase() || 'HTML'}</span>
           </>
         )}

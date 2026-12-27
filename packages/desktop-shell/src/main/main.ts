@@ -19,8 +19,29 @@ import { readSourceDirectory } from './directory-importer.ts';
 import { checkGithubRelease, downloadGithubRelease, installGithubRelease, type GithubReleaseInfo } from './github-updater.ts';
 import { fetchUrlHtml } from './html-fetch.ts';
 import { readVendorAsset } from './vendor-assets.ts';
+import { startKernelHttpServer, type RunningKernelHttpServer } from '../server/kernel-http-server.ts';
 
 let mainWindow: BrowserWindow | null = null;
+let embeddedKernelServer: RunningKernelHttpServer | null = null;
+
+/** 解析独立服务器命令行参数：--server [--port=8787] [--host=0.0.0.0]（或 WEB3D_SERVER_MODE=1）。 */
+function parseServerCliOptions(argv: string[], env: Record<string, string | undefined>): { enabled: boolean; port: number; host: string } {
+  const enabled = argv.includes('--server') || env.WEB3D_SERVER_MODE === '1';
+  let port = Number(env.WEB3D_SERVER_PORT || 8787);
+  let host = env.WEB3D_SERVER_HOST || '0.0.0.0';
+  for (const arg of argv) {
+    if (arg.startsWith('--port=')) {
+      const n = Number(arg.slice('--port='.length));
+      if (Number.isInteger(n) && n >= 0 && n <= 65535) port = n;
+    } else if (arg.startsWith('--host=')) {
+      const h = arg.slice('--host='.length).trim();
+      if (h) host = h;
+    }
+  }
+  return { enabled, port, host };
+}
+
+const cliServer = parseServerCliOptions(process.argv, process.env);
 let cachedRelease: GithubReleaseInfo | null = null;
 
 function createUpdater() {
@@ -85,7 +106,8 @@ function openMainWindow(): void {
   }
 }
 
-if (!app.requestSingleInstanceLock()) {
+const hasSingleInstanceLock = cliServer.enabled ? true : app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
   app.quit();
 } else {
   app.on('second-instance', () => {
@@ -94,7 +116,44 @@ if (!app.requestSingleInstanceLock()) {
     mainWindow.focus();
   });
 
-  void app.whenReady().then(() => {
+  void app.whenReady().then(async () => {
+    const pathsForServer = resolvePaths();
+    const serverRuntime = createNativeRuntime({ loader: { nativeRoot: pathsForServer.nativeRoot } });
+    const sharedServerKernel = createCodeIntelKernel(serverRuntime);
+    if (cliServer.enabled) {
+      // 独立服务器模式（非 WASM 服务器处理模式）：直接托管编辑器前端与原生内核 API，不打开桌面窗口
+      embeddedKernelServer = await startKernelHttpServer({
+        editorDistDir: pathsForServer.editorDistDir,
+        nativeRoot: pathsForServer.nativeRoot,
+        wasmDir: pathsForServer.wasmDir,
+        host: cliServer.host,
+        port: cliServer.port,
+        kernel: sharedServerKernel,
+      });
+      console.log(`[web3d-server] 非 WASM 原生计算服务器已启动: ${embeddedKernelServer.url}（绑定 ${cliServer.host}:${embeddedKernelServer.port}）`);
+      console.log(`[web3d-server] 局域网/浏览器访问编辑器首页: ${embeddedKernelServer.url}/`);
+      process.env.WEB3D_DISABLE_AUTO_UPDATE = '1';
+      app.on('before-quit', () => {
+        if (embeddedKernelServer) void embeddedKernelServer.close();
+      });
+      return;
+    }
+
+    // 桌面模式：内嵌本地回环非 WASM 内核服务器，支持安装包内一键切换「服务器·用户处理(WASM)」与「服务器·服务器处理(原生)」
+    try {
+      embeddedKernelServer = await startKernelHttpServer({
+        editorDistDir: pathsForServer.editorDistDir,
+        nativeRoot: pathsForServer.nativeRoot,
+        wasmDir: pathsForServer.wasmDir,
+        host: '127.0.0.1',
+        port: Number(process.env.WEB3D_KERNEL_SERVER_PORT || 0),
+        kernel: sharedServerKernel,
+      });
+      process.env.WEB3D_KERNEL_SERVER_URL = embeddedKernelServer.url;
+      console.log(`[web3d-desktop] embedded kernel http server ready: ${embeddedKernelServer.url}`);
+    } catch (err) {
+      console.error('[web3d-desktop] failed to start embedded kernel http server', err);
+    }
     const paths = resolvePaths();
     const nativeRuntime = createNativeRuntime({ loader: { nativeRoot: paths.nativeRoot } });
     const layers = nativeRuntime.describe();
@@ -163,6 +222,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('window-all-closed', () => {
+    if (cliServer.enabled) return;
     if (process.platform !== 'darwin') app.quit();
   });
 }

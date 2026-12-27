@@ -17,6 +17,8 @@ export interface DesktopPaths {
   preloadPath: string;
   /** 原生扩展（Rust / C++ Node-API addon）根目录，内含 <platform>-<arch>/<layer>.node */
   nativeRoot: string;
+  /** WASM 内核二进制目录（用户处理模式使用，内含 rust-core.wasm 与 cpp-render.wasm） */
+  wasmDir: string;
 }
 
 function cleanEnv(value: string | undefined): string | null {
@@ -43,10 +45,14 @@ export function resolveDesktopPaths(options: DesktopPathOptions): DesktopPaths {
     : options.isPackaged && options.resourcesPath
       ? join(options.resourcesPath, 'native')
       : resolve(options.moduleDir, '..', '..', 'native-bridge', 'native');
+  const wasmDir = cleanEnv(env.WEB3D_WASM_DIR)
+    ? resolve(cleanEnv(env.WEB3D_WASM_DIR) as string)
+    : join(nativeRoot, 'wasm');
   return {
     editorDistDir,
     devServerUrl: cleanEnv(env.WEB3D_DEV_SERVER_URL),
     preloadPath: join(options.moduleDir, 'preload.cjs'),
     nativeRoot,
+    wasmDir,
   };
 }

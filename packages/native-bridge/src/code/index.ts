@@ -15,3 +15,7 @@ export {
   HTML_PARSE_ERROR_ZH, HTML_VOID_TAG_SET, HTML_OPTIONAL_END_TAG_SET,
   type HtmlProblemItem, type HtmlProblemSeverity, type HtmlProblemsReport, type Parse5DiagnosticLike,
 } from './html-problems.ts';
+export {
+  KERNEL_EXECUTION_MODES, KERNEL_MODE_DESCRIPTORS, isKernelExecutionMode, normalizeKernelExecutionMode,
+  type KernelExecutionMode, type KernelModeDescriptor,
+} from './execution-mode.ts';

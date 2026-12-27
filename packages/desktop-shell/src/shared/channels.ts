@@ -77,6 +77,8 @@ export interface DesktopNativeLayer {
 /** 渲染进程里 `window.web3dDesktop` 的形状（由 preload 通过 contextBridge 注入）。 */
 export interface DesktopBridge {
   isDesktop: true;
+  /** 桌面内嵌的非 WASM 内核 HTTP 服务器地址（供服务器处理模式或用户处理 WASM 拉取 .wasm 使用） */
+  kernelServerUrl?: string;
   info: () => Promise<DesktopInfo>;
   minimize: () => void;
   toggleMaximize: () => void;
@@ -152,6 +154,15 @@ export interface DesktopCompileResult {
   files: Array<{ path: string; content: string; base64?: boolean }>;
   logs: string[];
   durationMs: number;
+  /** 内置独立 Node.js + Vite 运行时信息（用于界面确认当前编译环境） */
+  nodeRuntime?: {
+    binary: string;
+    execPath: string;
+    version: string;
+    standalone: boolean;
+    viteVersion?: string;
+    pid?: number;
+  };
 }
 
 export interface DesktopGgbImport {
