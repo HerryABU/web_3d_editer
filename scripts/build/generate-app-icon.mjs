@@ -50,15 +50,17 @@ function distanceToSegment(x, y, a, b) {
   return Math.hypot(x - (ax + t * (bx - ax)), y - (ay + t * (by - ay)));
 }
 
-function renderIcon() {
-  const pixels = Buffer.alloc(SIZE * SIZE * 4);
-  const T = [128, 60];
-  const L = [62, 97];
-  const R = [194, 97];
-  const C = [128, 134];
-  const LL = [62, 171];
-  const LR = [194, 171];
-  const B = [128, 208];
+function renderIcon(size = SIZE) {
+  const k = size / 256;
+  const pt = ([x, y]) => [x * k, y * k];
+  const pixels = Buffer.alloc(size * size * 4);
+  const T = pt([128, 60]);
+  const L = pt([62, 97]);
+  const R = pt([194, 97]);
+  const C = pt([128, 134]);
+  const LL = pt([62, 171]);
+  const LR = pt([194, 171]);
+  const B = pt([128, 208]);
   const faces = [
     { points: [T, L, C, R], color: [255, 255, 255], alpha: 0.3 },
     { points: [L, LL, B, C], color: [255, 255, 255], alpha: 0.14 },
@@ -68,17 +70,17 @@ function renderIcon() {
     [T, L], [L, LL], [LL, B], [B, LR], [LR, R], [R, T],
     [C, L], [C, R], [C, B],
   ];
-  for (let y = 0; y < SIZE; y += 1) {
-    for (let x = 0; x < SIZE; x += 1) {
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
       const px = x + 0.5;
       const py = y + 0.5;
-      const coverage = clamp01(0.5 - roundedRectDistance(px - 128, py - 128, 114, 114, 50));
-      const index = (y * SIZE + x) * 4;
+      const coverage = clamp01(0.5 - roundedRectDistance(px - 128 * k, py - 128 * k, 114 * k, 114 * k, 50 * k));
+      const index = (y * size + x) * 4;
       if (coverage <= 0) continue;
 
-      const t = (px + py) / (2 * SIZE);
+      const t = (px + py) / (2 * size);
       let rgb = [Math.round(79 - (79 - 29) * t), Math.round(141 - (141 - 78) * t), Math.round(255 - (255 - 216) * t)];
-      const gloss = clamp01(1 - py / 120) * 0.12;
+      const gloss = clamp01(1 - py / (120 * k)) * 0.12;
       rgb = blend(rgb, [255, 255, 255], gloss);
 
       for (const face of faces) {
@@ -160,8 +162,10 @@ function encodeIcoFromPng(png) {
   return Buffer.concat([header, entry, png]);
 }
 
-const png = encodePng(SIZE, SIZE, renderIcon());
+const png256 = encodePng(SIZE, SIZE, renderIcon(256));
+const png512 = encodePng(512, 512, renderIcon(512));
 mkdirSync(outDir, { recursive: true });
-writeFileSync(resolve(outDir, 'icon.png'), png);
-writeFileSync(resolve(outDir, 'icon.ico'), encodeIcoFromPng(png));
-console.log(`app icon generated: ${resolve(outDir, 'icon.ico')}`);
+writeFileSync(resolve(outDir, 'icon.png'), png512);
+writeFileSync(resolve(outDir, 'icon-256.png'), png256);
+writeFileSync(resolve(outDir, 'icon.ico'), encodeIcoFromPng(png256));
+console.log(`app icon generated (512x512 png + 256x256 ico): ${resolve(outDir, 'icon.ico')}`);

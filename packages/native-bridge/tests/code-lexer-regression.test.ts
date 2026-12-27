@@ -8,10 +8,11 @@ import { parseHtmlAst } from '../../web-source-parser/src/index.ts';
 import type { CodeTokenizeResult } from '../src/code/types.ts';
 
 const require = createRequire(import.meta.url);
-const rust = require(resolve('packages/native-bridge/native/win32-x64/rust-core.node')) as {
+const nativePlatformDir = `${process.platform}-${process.arch}`;
+const rust = require(resolve(`packages/native-bridge/native/${nativePlatformDir}/rust-core.node`)) as {
   codeTokenize: (source: string, language: string, maxTokens?: number) => CodeTokenizeResult;
 };
-const cpp = require(resolve('packages/native-bridge/native/win32-x64/cpp-render.node')) as {
+const cpp = require(resolve(`packages/native-bridge/native/${nativePlatformDir}/cpp-render.node`)) as {
   emitHtmlAst: (dtoJson: string, optionsJson: string) => string;
 };
 
