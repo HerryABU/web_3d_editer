@@ -385,7 +385,28 @@ export function App() {
         onToggleTheme={toggleTheme}
       />
       <OfficeRibbon actions={ribbonActions} />
-      <main className="workspace office-workspace">
+      <main className={`workspace office-workspace${officeDrawer === 'code' || officeDrawer === 'ast' ? ' fullstage-mode' : ''}`}>
+        {officeDrawer === 'code' && (
+          <section className="workbench-fullstage" data-workbench-stage="code" data-office-drawer="code">
+            <CodeWorkspace
+              project={project}
+              onChangeSourceFiles={(files) => dispatch({ type: 'set-source-files', files })}
+              onLog={log}
+              onClose={() => setOfficeDrawer(null)}
+            />
+          </section>
+        )}
+        {officeDrawer === 'ast' && (
+          <section className="workbench-fullstage" data-workbench-stage="ast" data-office-drawer="ast">
+            <HtmlAstEditor
+              project={project}
+              onChangeSourceFiles={(files) => dispatch({ type: 'set-source-files', files })}
+              onLoadProject={(loaded) => dispatch({ type: 'load-project', project: loaded })}
+              onLog={log}
+              onClose={() => setOfficeDrawer(null)}
+            />
+          </section>
+        )}
         <aside className="office-thumbnails" data-office-thumbnails>
           {project.outputMode === 'spa' ? (
             <SpaStepExplorer
@@ -454,7 +475,7 @@ export function App() {
             />
           )}
         </div>
-        {officeDrawer && (
+        {officeDrawer && officeDrawer !== 'code' && officeDrawer !== 'ast' && (
           <aside className="office-drawer" data-office-drawer={officeDrawer}>
             <div className="office-drawer-head">
               <strong>{drawerLabels[officeDrawer]}</strong>
@@ -526,21 +547,6 @@ export function App() {
                 framework={project.framework}
                 onLog={log}
                 onInsertSummary={(text) => pageActions.onAddBlock('paragraph', { text })}
-              />
-            )}
-            {officeDrawer === 'code' && (
-              <CodeWorkspace
-                project={project}
-                onChangeSourceFiles={(files) => dispatch({ type: 'set-source-files', files })}
-                onLog={log}
-              />
-            )}
-            {officeDrawer === 'ast' && (
-              <HtmlAstEditor
-                project={project}
-                onChangeSourceFiles={(files) => dispatch({ type: 'set-source-files', files })}
-                onLoadProject={(loaded) => dispatch({ type: 'load-project', project: loaded })}
-                onLog={log}
               />
             )}
             {officeDrawer === 'update' && <UpdatePanel onLog={log} />}

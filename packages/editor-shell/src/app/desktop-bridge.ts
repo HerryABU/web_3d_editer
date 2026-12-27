@@ -87,6 +87,10 @@ export interface DesktopBridgeLike {
   /** Rust + C++ + Node/V8 三层 AST 内核 */
   parseHtmlAst?: (source: string, fragment?: boolean) => Promise<unknown>;
   editHtmlAst?: (source: string, edit: unknown, fragment?: boolean) => Promise<unknown>;
+  /** 代码智能内核：Rust 词法 + C++ 生成 + Node/V8 校验 */
+  codeTokenize?: (source: string, languageOrPath?: string, maxTokens?: number) => Promise<unknown>;
+  codeAstGenerate?: (input: unknown) => Promise<unknown>;
+  codeTokenReemit?: (source: string, languageOrPath?: string, mode?: number) => Promise<unknown>;
   /** GitHub Releases 自动更新 */
   checkGithubRelease?: () => Promise<GithubReleaseInfoLike | null>;
   downloadGithubRelease?: () => Promise<{ filePath: string; size: number; sha256: string } | null>;

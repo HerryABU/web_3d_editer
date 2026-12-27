@@ -1,19 +1,31 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectDocument, SourceFile } from '@web3d/project-model';
 import {
-  importThirdPartyHtml, type HtmlAstDocument, type HtmlAstEdit, type ThirdPartyHtmlAsset, type ThirdPartyHtmlImport,
+  importThirdPartyHtml, type HtmlAstDocument, type HtmlAstEdit, type HtmlAstNode, type ThirdPartyHtmlAsset, type ThirdPartyHtmlImport,
 } from '@web3d/web-source-parser';
+import { TOKEN_KIND_NAMES, type EmitHtmlOptions } from '@web3d/native-bridge/code';
 import { astKernelBadge, editHtmlAstKernel, fetchExternalHtml, parseHtmlAstKernel } from '../../app/ast-kernel-client.ts';
 import { downloadFile } from '../../app/download.ts';
+import {
+  generateHtmlCodeClient, reemitCodeClient, tokenizeCodeClient,
+  type CodeIntelligence, type GenerateCodeResult,
+} from '../../app/code-intel-client.ts';
 import { projectFromThirdPartyHtml } from '../../app/third-party-import.ts';
 import { AstTree } from './ast-tree.tsx';
 import { NodeInspector } from './node-inspector.tsx';
+import {
+  buildAstBreadcrumbs, CodeSurface, KernelDiagnosticsView, mappingAtOffset,
+  mappingForNodeId, offsetToLineCol, outlineBreadcrumbsAt, SymbolOutlineView, TokenStreamView, WorkbenchFrame,
+  type BreadcrumbItem, type CodeRevealRequest, type WorkbenchTab,
+} from '../workbench/index.ts';
+import { offsetAtLineCol, tokenAtOffset } from '../workbench/token-helpers.ts';
 
 export interface HtmlAstEditorProps {
   project: ProjectDocument;
   onChangeSourceFiles: (files: SourceFile[]) => void;
   onLoadProject: (project: ProjectDocument) => void;
   onLog: (text: string, level?: 'info' | 'error') => void;
+  onClose?: () => void;
 }
 
 const PREVIEW_LIMIT = 1_500_000;
@@ -27,7 +39,27 @@ function pathLabel(path: string): string {
   return path.split('/').pop() || path;
 }
 
-/** 第三方 HTML / DOM 抓取 → Rust/C++/Node AST 内核 → 可编辑节点 → 画布与源码。 */
+/** 在 HTML AST 索引中查找包含 offset 的最深节点（点击源码反选 AST 节点）。 */
+export function findAstNodeAtOffset(doc: HtmlAstDocument, offset: number): HtmlAstNode | null {
+  let best: HtmlAstNode | null = null;
+  let bestSize = Infinity;
+  for (const node of doc.index.values()) {
+    if (node.kind !== 'element' && node.kind !== 'text' && node.kind !== 'comment' && node.kind !== 'doctype') continue;
+    if (node.range.end < node.range.start) continue;
+    if (node.range.start <= offset && offset <= node.range.end) {
+      const size = node.range.end - node.range.start;
+      if (size < bestSize || (size === bestSize && node.depth > (best?.depth ?? -1))) {
+        best = node;
+        bestSize = size;
+      }
+    }
+  }
+  return best;
+}
+
+type CenterMode = 'source' | 'generated' | 'reemit' | 'preview';
+
+/** 第三方 HTML / DOM 工作台：Rust 词法 + C++ AST 生成 + Node/V8 AST 校验 + VS Code 风格高亮与可视化。 */
 export function HtmlAstEditor(props: HtmlAstEditorProps) {
   const [files, setFiles] = useState<SourceFile[]>(() => props.project.sourceFiles?.length
     ? props.project.sourceFiles
@@ -41,6 +73,27 @@ export function HtmlAstEditor(props: HtmlAstEditorProps) {
   const [domText, setDomText] = useState('');
   const [showDomPaste, setShowDomPaste] = useState(false);
   const [fullSource, setFullSource] = useState(false);
+  const [editSource, setEditSource] = useState(false);
+  const [centerMode, setCenterMode] = useState<CenterMode>('source');
+
+  const [intel, setIntel] = useState<CodeIntelligence | null>(null);
+  const [cursorOffset, setCursorOffset] = useState(0);
+  const [sourceSel, setSourceSel] = useState<{ start: number; end: number } | null>(null);
+  const [sourceReveal, setSourceReveal] = useState<CodeRevealRequest | null>(null);
+
+  const [genResult, setGenResult] = useState<GenerateCodeResult | null>(null);
+  const [genBusy, setGenBusy] = useState(false);
+  const [genMinify, setGenMinify] = useState(false);
+  const [genIndent, setGenIndent] = useState(2);
+  const [genPreserveComments, setGenPreserveComments] = useState(true);
+  const [genReveal, setGenReveal] = useState<CodeRevealRequest | null>(null);
+  const [genSelId, setGenSelId] = useState<string | null>(null);
+
+  const [reemitMode, setReemitMode] = useState(0);
+  const [reemitResult, setReemitResult] = useState<{ code: string; engine: string; highlight: CodeIntelligence } | null>(null);
+  const [reemitBusy, setReemitBusy] = useState(false);
+
+  const tickRef = useRef(1);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const dirInputRef = useRef<HTMLInputElement | null>(null);
   const activeFile = files.find((file) => file.path === activePath) || files[0] || null;
@@ -70,6 +123,17 @@ export function HtmlAstEditor(props: HtmlAstEditorProps) {
     if (!isHtml) { setDoc(null); return; }
     void rebuild(activeContent, isFragmentHtml(activeContent));
   }, [activePath, activeContent, isHtml, rebuild]);
+
+  // Rust/C++/Node 三层词法与结构分析（防抖合并连续输入）
+  useEffect(() => {
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void tokenizeCodeClient(activeContent, activePath || 'auto').then((res) => {
+        if (!cancelled) setIntel(res);
+      });
+    }, 90);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [activeContent, activePath]);
 
   const commitFiles = (next: SourceFile[]) => {
     setFiles(next);
@@ -112,6 +176,7 @@ export function HtmlAstEditor(props: HtmlAstEditorProps) {
       const next = result.files.map((file) => ({ path: file.path, content: file.content }));
       commitFiles(next);
       setActivePath(result.entryPath);
+      setCenterMode('source');
       const parsed = await parseHtmlAstKernel(result.ast.source, result.ast.mode === 'fragment');
       setDoc(parsed);
       setSelectedId(parsed.root.children[0]?.id || null);
@@ -134,6 +199,7 @@ export function HtmlAstEditor(props: HtmlAstEditorProps) {
       setImported(result);
       commitFiles([{ path: asset.path, content: source }]);
       setActivePath(asset.path);
+      setCenterMode('source');
       const parsed = await parseHtmlAstKernel(source, result.ast.mode === 'fragment');
       setDoc(parsed);
       setSelectedId(parsed.root.children[0]?.id || null);
@@ -157,6 +223,7 @@ export function HtmlAstEditor(props: HtmlAstEditorProps) {
       setImported(result);
       commitFiles([{ path: asset.path, content: fetched.html }]);
       setActivePath(asset.path);
+      setCenterMode('source');
       const parsed = await parseHtmlAstKernel(fetched.html, result.ast.mode === 'fragment');
       setDoc(parsed);
       setSelectedId(parsed.root.children[0]?.id || null);
@@ -184,92 +251,444 @@ export function HtmlAstEditor(props: HtmlAstEditorProps) {
     return activeContent;
   }, [activeContent, isHtml]);
 
+  const emitOptions: EmitHtmlOptions = useMemo(() => ({
+    minify: genMinify,
+    pretty: !genMinify,
+    indent: ' '.repeat(genIndent),
+    preserveComments: genPreserveComments,
+  }), [genMinify, genIndent, genPreserveComments]);
+
+  const runGenerate = useCallback(async () => {
+    if (!activeContent) return;
+    setGenBusy(true);
+    try {
+      const result = await generateHtmlCodeClient({
+        source: activeContent,
+        root: isHtml ? doc?.root : null,
+        fragment: isFragmentHtml(activeContent),
+        options: emitOptions,
+      });
+      setGenResult(result);
+      props.onLog(`C++ AST 生成代码：${result.code.length} 字符 · ${result.kernel.engine} · 往返${result.verification.roundTripOk ? '通过' : '不一致'}`);
+    } catch (err) {
+      props.onLog(`代码生成失败: ${String(err)}`, 'error');
+    } finally {
+      setGenBusy(false);
+    }
+  }, [activeContent, doc, isHtml, emitOptions, props.onLog]);
+
+  useEffect(() => {
+    if (centerMode !== 'generated' || !isHtml) return;
+    void runGenerate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [centerMode, activeContent, emitOptions]);
+
+  // AST 选中节点 → 生成代码映射区间联动
+  useEffect(() => {
+    if (centerMode !== 'generated' || !genResult || !selectedId) return;
+    const m = mappingForNodeId(genResult.mappings, selectedId);
+    setGenSelId(m ? selectedId : null);
+    if (m) {
+      tickRef.current += 1;
+      setGenReveal({ start: m.start, end: m.end, tick: tickRef.current });
+    }
+  }, [selectedId, centerMode, genResult]);
+
+  const runReemit = useCallback(async () => {
+    setReemitBusy(true);
+    try {
+      const res = await reemitCodeClient(activeContent, activePath, reemitMode);
+      const highlight = await tokenizeCodeClient(res.code, activePath);
+      setReemitResult({ code: res.code, engine: res.engine, highlight });
+      props.onLog(`Token 重排完成：${res.code.length} 字符 · ${res.engine}`);
+    } finally {
+      setReemitBusy(false);
+    }
+  }, [activeContent, activePath, reemitMode, props.onLog]);
+
+  useEffect(() => {
+    if (centerMode !== 'reemit') return;
+    void runReemit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [centerMode, reemitMode, activeContent]);
+
+  const revealSource = (start: number, end: number, highlight = true) => {
+    tickRef.current += 1;
+    if (highlight) setSourceSel({ start, end: Math.max(start + 1, end) });
+    setSourceReveal({ start, end: Math.max(start, end), tick: tickRef.current });
+  };
+
+  const handleSelectAstNode = (id: string) => {
+    setSelectedId(id);
+    const node = doc?.index.get(id);
+    if (!node) return;
+    if (centerMode === 'source') {
+      revealSource(node.range.start, Math.max(node.range.start + 1, node.range.end), node.range.end > node.range.start);
+    } else if (centerMode !== 'generated') {
+      setCenterMode('source');
+      revealSource(node.range.start, Math.max(node.range.start + 1, node.range.end), node.range.end > node.range.start);
+    }
+  };
+
+  const handleSourceOffsetClick = (offset: number) => {
+    setCursorOffset(offset);
+    if (doc && !editSource) {
+      const hit = findAstNodeAtOffset(doc, offset);
+      if (hit) {
+        setSelectedId(hit.id);
+        setSourceSel({ start: hit.range.start, end: Math.max(hit.range.start + 1, hit.range.end) });
+        return;
+      }
+    }
+    const t = intel ? tokenAtOffset(intel.tokens, offset) : null;
+    if (t) setSourceSel({ start: t.start, end: t.end });
+  };
+
+  const genMapping = genResult && selectedId ? mappingForNodeId(genResult.mappings, selectedId) : null;
+  const handleGeneratedOffsetClick = (offset: number) => {
+    setCursorOffset(offset);
+    if (!genResult) return;
+    const m = mappingAtOffset(genResult.mappings, offset);
+    if (m && doc?.index.has(m.id)) {
+      setSelectedId(m.id);
+      setGenSelId(m.id);
+    }
+  };
+
+  const breadcrumbs: BreadcrumbItem[] = useMemo(() => {
+    if (centerMode === 'preview') return [];
+    if (doc && selectedId && (centerMode === 'generated' || centerMode === 'source')) return buildAstBreadcrumbs(doc.index, selectedId);
+    if (intel && centerMode !== 'generated') return outlineBreadcrumbsAt(intel.outline, cursorOffset);
+    return [];
+  }, [centerMode, doc, selectedId, intel, cursorOffset]);
+
+  const handleBreadcrumbClick = (b: BreadcrumbItem) => {
+    if (typeof b.id === 'string' && doc?.index.has(b.id)) {
+      setSelectedId(b.id);
+      if (centerMode === 'generated') return; // 选中节点联动 effect 会滚动生成代码到对应 mapping
+    }
+    if (centerMode !== 'source') setCenterMode('source');
+    revealSource(b.start, b.end, true);
+  };
+
+  const applyGeneratedToSource = () => {
+    if (!genResult || !activeFile) return;
+    const next = files.map((f) => (f.path === activePath ? { ...f, content: genResult.code } : f));
+    commitFiles(next);
+    setCenterMode('source');
+    props.onLog('已将 C++ 生成的 HTML 代码应用到原始源码');
+  };
+
+  const cursorToken = intel && cursorOffset >= 0 ? tokenAtOffset(intel.tokens, cursorOffset) : null;
+  const displaySource = fullSource || activeContent.length <= TEXTAREA_LIMIT
+    ? activeContent
+    : activeContent.slice(0, TEXTAREA_LIMIT);
+
+  const tabs: WorkbenchTab[] = useMemo(() => [
+    ...files.map((file) => ({
+      id: `src:${file.path}`,
+      label: pathLabel(file.path),
+      kind: 'file' as const,
+      dataValue: file.path,
+      dirty: Boolean(doc && file.path === activePath && file.content !== doc.source),
+    })),
+    { id: 'generated', label: 'AST 生成代码', kind: 'view' as const, badge: genResult ? (genResult.verification.roundTripOk ? '✓' : '!') : undefined },
+    { id: 'reemit', label: 'Token 重排', kind: 'view' as const },
+    { id: 'preview', label: '实时预览', kind: 'view' as const },
+  ], [files, doc, activePath, genResult]);
+
+  const activeTabId = centerMode === 'source' ? `src:${activePath}` : centerMode;
+
+  const sidebars: Record<string, React.ReactNode> = {
+    ast: doc ? (
+      <div className="wb-side-tree-fill" data-ast-tree-pane>
+        <AstTree doc={doc} selectedId={selectedId} onSelect={handleSelectAstNode} />
+      </div>
+    ) : (
+      <SymbolOutlineView
+        symbols={intel?.outline || []}
+        activeOffset={cursorOffset}
+        onSelect={(item) => revealSource(item.start, item.end, true)}
+        emptyHint="非 HTML 文件：展示 Token 符号大纲"
+      />
+    ),
+    outline: (
+      <SymbolOutlineView
+        symbols={intel?.outline || []}
+        activeOffset={cursorOffset}
+        onSelect={(item) => {
+          setSourceSel({ start: item.selectionStart, end: item.selectionEnd });
+          if (centerMode !== 'source') setCenterMode('source');
+          revealSource(item.selectionStart, item.selectionEnd, false);
+        }}
+      />
+    ),
+    layers: intel ? (
+      <div className="wb-kernel-view">
+        <KernelDiagnosticsView
+          intel={intel}
+          astBadge={doc ? astKernelBadge(doc) : null}
+          onJump={(line, col) => {
+            const off = offsetAtLineCol(intel.lineStarts, line - 1, col - 1, activeContent.length);
+            if (centerMode !== 'source') setCenterMode('source');
+            revealSource(off, off + 1, true);
+          }}
+        />
+      </div>
+    ) : <div className="wb-empty-hint">正在加载三层内核状态…</div>,
+  };
+
   return (
-    <div className="ast-editor" data-ast-editor>
-      <div className="ast-toolbar">
-        <input ref={fileInputRef} type="file" multiple accept=".html,.htm,.css,.js,.mjs,.json,.svg" hidden
-          data-ast-file-input onChange={(e) => { void handleFiles(e.target.files); e.target.value = ''; }} />
-        <input ref={dirInputRef} type="file" multiple hidden {...({ webkitdirectory: '' } as Record<string, string>)}
-          data-ast-dir-input onChange={(e) => { void handleFiles(e.target.files, true); e.target.value = ''; }} />
-        <button type="button" data-ast-import-file disabled={busy} onClick={() => fileInputRef.current?.click()}>导入 HTML / 多文件</button>
-        <button type="button" data-ast-import-dir disabled={busy} onClick={() => dirInputRef.current?.click()}>导入目录</button>
-        <button type="button" data-ast-toggle-paste onClick={() => setShowDomPaste((v) => !v)}>{showDomPaste ? '收起 DOM 抓取' : '粘贴 DOM / URL 拉取'}</button>
-        <button type="button" data-ast-map-canvas disabled={!doc} onClick={handleMapToCanvas}>映射到 16:9 画布</button>
-        <button type="button" data-ast-export-json disabled={!doc} onClick={() => {
-          if (!doc) return;
-          downloadFile(`${activePath}.ast.json`, JSON.stringify({ source: doc.source, nodes: [...doc.index.values()], diagnostics: doc.diagnostics }, null, 2), 'application/json');
-          props.onLog(`已导出 AST JSON（${doc.stats.nodes} 节点）`);
-        }}>导出 AST JSON</button>
-      </div>
-
-      {showDomPaste && (
-        <div className="ast-dom-bar">
-          <div className="ast-field-row">
-            <input data-ast-url placeholder="https://example.com/page.html" value={url} onChange={(e) => setUrl(e.target.value)} />
-            <button type="button" data-ast-fetch-url disabled={busy || !url.trim()} onClick={() => void handleFetchUrl()}>主进程拉取 DOM</button>
+    <div className="ast-editor wb-host-fill" data-ast-editor>
+      <WorkbenchFrame
+        title="HTML AST 代码工作台"
+        subtitle={activePath}
+        frameDataAttr="data-ast-workbench"
+        onClose={props.onClose}
+        toolbar={(
+          <div className="wb-toolbar-stack">
+            <div className="ast-toolbar">
+              <input ref={fileInputRef} type="file" multiple accept=".html,.htm,.css,.js,.mjs,.json,.svg" hidden
+                data-ast-file-input onChange={(e) => { void handleFiles(e.target.files); e.target.value = ''; }} />
+              <input ref={dirInputRef} type="file" multiple hidden {...({ webkitdirectory: '' } as Record<string, string>)}
+                data-ast-dir-input onChange={(e) => { void handleFiles(e.target.files, true); e.target.value = ''; }} />
+              <button type="button" data-ast-import-file disabled={busy} onClick={() => fileInputRef.current?.click()}>导入 HTML / 多文件</button>
+              <button type="button" data-ast-import-dir disabled={busy} onClick={() => dirInputRef.current?.click()}>导入目录</button>
+              <button type="button" data-ast-toggle-paste onClick={() => setShowDomPaste((v) => !v)}>{showDomPaste ? '收起 DOM 抓取' : '粘贴 DOM / URL 拉取'}</button>
+              <button type="button" data-ast-map-canvas disabled={!doc} onClick={handleMapToCanvas}>映射到 16:9 画布</button>
+              <button type="button" data-ast-export-json disabled={!doc} onClick={() => {
+                if (!doc) return;
+                downloadFile(`${activePath}.ast.json`, JSON.stringify({ source: doc.source, nodes: [...doc.index.values()], diagnostics: doc.diagnostics }, null, 2), 'application/json');
+                props.onLog(`已导出 AST JSON（${doc.stats.nodes} 节点）`);
+              }}>导出 AST JSON</button>
+              <span className="wb-toolbar-sep" />
+              {centerMode === 'source' && (
+                <button type="button" data-ast-toggle-edit onClick={() => setEditSource((v) => !v)}>
+                  {editSource ? '✦ 切换高亮浏览' : '✎ 编辑源码'}
+                </button>
+              )}
+              <button type="button" onClick={() => setCenterMode('generated')} className={centerMode === 'generated' ? 'active' : ''}>C++ AST 生成</button>
+              {activeContent.length > TEXTAREA_LIMIT && (
+                <button type="button" onClick={() => setFullSource((v) => !v)}>{fullSource ? '仅显示前 400 KB' : '编辑完整源码'}</button>
+              )}
+            </div>
+            {showDomPaste && (
+              <div className="ast-dom-bar">
+                <div className="ast-field-row">
+                  <input data-ast-url placeholder="https://example.com/page.html" value={url} onChange={(e) => setUrl(e.target.value)} />
+                  <button type="button" data-ast-fetch-url disabled={busy || !url.trim()} onClick={() => void handleFetchUrl()}>主进程拉取 DOM</button>
+                </div>
+                <div className="ast-field-row">
+                  <textarea data-ast-dom-paste rows={2} placeholder="粘贴 document.documentElement.outerHTML 或任意 DOM 片段…" value={domText} onChange={(e) => setDomText(e.target.value)} />
+                  <button type="button" data-ast-parse-dom disabled={busy || !domText.trim()} onClick={() => void handlePasteDom()}>AST 化 DOM</button>
+                </div>
+              </div>
+            )}
+            <div className="ast-status" data-ast-status>
+              {doc ? (
+                <>
+                  <span>{astKernelBadge(doc)}</span>
+                  <span>·</span>
+                  <span>{doc.stats.nodes} 节点 / {doc.stats.maxDepth} 层 / {(doc.stats.bytes / 1024).toFixed(1)} KB / {doc.stats.parseMs.toFixed(0)} ms</span>
+                  {doc.diagnostics.length > 0 && <span className="ast-warn">· 容错提示 {doc.diagnostics.length}</span>}
+                  {imported?.stats.truncatedBlocks && <span className="ast-warn">· 画布块抽取已限制在 {imported.editableBlocks.length} 个</span>}
+                </>
+              ) : <span>{isHtml ? 'AST 内核解析中…' : `资源文件（${activePath}）· Token 词法与代码智能已启用`}</span>}
+            </div>
           </div>
-          <div className="ast-field-row">
-            <textarea data-ast-dom-paste rows={3} placeholder="粘贴 document.documentElement.outerHTML 或任意 DOM 片段…" value={domText} onChange={(e) => setDomText(e.target.value)} />
-            <button type="button" data-ast-parse-dom disabled={busy || !domText.trim()} onClick={() => void handlePasteDom()}>AST 化 DOM</button>
-          </div>
-        </div>
-      )}
-
-      <div className="ast-status" data-ast-status>
-        {doc ? (
-          <>
-            <span>{astKernelBadge(doc)}</span>
-            <span>·</span>
-            <span>{doc.stats.nodes} 节点 / {doc.stats.maxDepth} 层 / {(doc.stats.bytes / 1024).toFixed(1)} KB / {doc.stats.parseMs.toFixed(0)} ms</span>
-            {doc.diagnostics.length > 0 && <span className="ast-warn">· 容错提示 {doc.diagnostics.length}</span>}
-            {imported?.stats.truncatedBlocks && <span className="ast-warn">· 画布块抽取已限制在 {imported.editableBlocks.length} 个</span>}
-          </>
-        ) : <span>选择 .html 文件以启用 AST 内核</span>}
-      </div>
-
-      <div className="ast-body">
-        <section className="ast-pane ast-pane-tree">
-          {doc ? <AstTree doc={doc} selectedId={selectedId} onSelect={setSelectedId} /> : <div className="ast-empty">无 HTML AST</div>}
-        </section>
-        <section className="ast-pane ast-pane-inspector">
-          <NodeInspector node={selectedNode} onEdit={(edit) => void applyAstEdit(edit)} />
-        </section>
-        <section className="ast-pane ast-pane-source">
-          <div className="ast-files">
-            {files.map((file) => (
-              <button key={file.path} type="button" className={activePath === file.path ? 'active' : ''} data-ast-file={file.path} onClick={() => setActivePath(file.path)}>{pathLabel(file.path)}</button>
-            ))}
-          </div>
-          <div className="ast-source-head">
-            <strong>原始源码 · {activePath}</strong>
-            <span>{(activeContent.length / 1024).toFixed(1)} KB</span>
-            {activeContent.length > TEXTAREA_LIMIT && (
-              <button type="button" onClick={() => setFullSource((v) => !v)}>{fullSource ? '仅显示摘要' : '加载完整源码'}</button>
+        )}
+        activityItems={[
+          { id: 'ast', label: doc ? 'AST 树' : '符号', icon: '<>', badge: doc ? (doc.stats.nodes > 999 ? '999+' : doc.stats.nodes) : undefined },
+          { id: 'outline', label: '大纲', icon: '≡', badge: intel?.outline.length || undefined },
+          { id: 'layers', label: '内核', icon: '⚙' },
+        ]}
+        defaultActivity="ast"
+        sidebars={sidebars}
+        sidebarTitles={{ ast: 'DOM AST 节点树', outline: '代码符号大纲（Token 驱动）', layers: '三层内核交叉校验' }}
+        tabs={tabs}
+        activeTab={activeTabId}
+        onTabChange={(id) => {
+          if (id.startsWith('src:')) {
+            setActivePath(id.slice(4));
+            setCenterMode('source');
+            setSourceSel(null);
+          } else setCenterMode(id as CenterMode);
+        }}
+        tabDataAttrName="data-ast-file"
+        breadcrumbs={breadcrumbs}
+        onBreadcrumbClick={handleBreadcrumbClick}
+        bottomTabs={[
+          { id: 'tokens', label: 'Token 流与词法分布', badge: intel?.tokenCount },
+          { id: 'kernel', label: '三层交叉校验', badge: intel && intel.diagnostics.length > 0 ? intel.diagnostics.length : undefined },
+          { id: 'preview', label: '实时预览' },
+        ]}
+        defaultBottomOpen={false}
+        bottomPanels={{
+          tokens: intel ? (
+            <TokenStreamView
+              intel={intel}
+              source={activeContent}
+              cursorOffset={cursorOffset}
+              onInspectRange={(s, e) => { setCenterMode('source'); revealSource(s, e, true); setCursorOffset(s); }}
+            />
+          ) : <div className="wb-empty-hint">正在词法分析…</div>,
+          kernel: (
+            <KernelDiagnosticsView
+              intel={intel}
+              astBadge={doc ? astKernelBadge(doc) : null}
+              extraInfo={[
+                { label: 'HTML AST 节点数', value: doc ? String(doc.stats.nodes) : '—' },
+                { label: 'AST 解析引擎', value: doc ? astKernelBadge(doc) : '未启用' },
+              ]}
+              onJump={(line, col) => {
+                const off = offsetAtLineCol(intel?.lineStarts || new Uint32Array([0]), line - 1, col - 1, activeContent.length);
+                setCenterMode('source');
+                revealSource(off, off + 1, true);
+              }}
+            />
+          ),
+          preview: previewHtml
+            ? <iframe className="wb-preview-frame" data-ast-preview-bottom title="第三方 HTML 底部预览" srcDoc={previewHtml} />
+            : <div className="wb-empty-hint">{isHtml ? '文件过大或非 HTML，暂略过内嵌预览' : '非 HTML 资源文件无内嵌预览'}</div>,
+        }}
+        secondarySidebar={(
+          <div className="wb-inspector-wrap">
+            <NodeInspector node={selectedNode} onEdit={(edit) => void applyAstEdit(edit)} />
+            {selectedNode && doc && (
+              <div className="wb-side-section">
+                <div className="wb-side-mini-title">节点源码映射</div>
+                <div className="wb-kv"><span>源码区间</span><strong>{selectedNode.range.start}..{selectedNode.range.end}</strong></div>
+                <div className="wb-kv"><span>生成映射</span><strong>{genResult ? (mappingForNodeId(genResult.mappings, selectedNode.id) ? `${mappingForNodeId(genResult.mappings, selectedNode.id)!.start}..${mappingForNodeId(genResult.mappings, selectedNode.id)!.end}` : '未生成') : '点「AST 生成代码」查看'}</strong></div>
+                <button type="button" className="wb-inline-btn" onClick={() => { setCenterMode('source'); revealSource(selectedNode.range.start, selectedNode.range.end); }}>在源码中定位</button>
+              </div>
             )}
           </div>
-          <textarea
-            className="ast-source"
-            data-ast-source
-            spellCheck={false}
-            value={fullSource || activeContent.length <= TEXTAREA_LIMIT ? activeContent : activeContent.slice(0, TEXTAREA_LIMIT) + '\n\n/* 大文件已省略显示，AST 内核仍处理全文；点「加载完整源码」查看 */'}
-            onChange={(e) => {
+        )}
+        secondaryTitle="节点检查器"
+        defaultSecondaryOpen
+        statusLeft={(
+          <>
+            <span className="wb-status-item">{doc ? astKernelBadge(doc) : 'Token 模式'}</span>
+            <span className="wb-status-item">{intel?.kernel.nativeLayers.filter((s) => s.startsWith('rust') || s.startsWith('cpp')).join(' · ') || 'TS 词法'}</span>
+          </>
+        )}
+        statusRight={(
+          <>
+            <span className="wb-status-item">{offsetToLineCol(intel?.lineStarts || new Uint32Array([0]), Math.max(0, cursorOffset)).line}:{offsetToLineCol(intel?.lineStarts || new Uint32Array([0]), Math.max(0, cursorOffset)).col}</span>
+            {cursorToken && <span className="wb-status-item">Token: {TOKEN_KIND_NAMES[cursorToken.kind] || cursorToken.kind}</span>}
+            <span className="wb-status-item">{intel ? `${intel.tokenCount} tokens · ${intel.lineCount} 行` : '解析中…'}</span>
+            <span className="wb-status-item">UTF-8 · {intel?.language.toUpperCase() || 'HTML'}</span>
+          </>
+        )}
+      >
+        {centerMode === 'source' && (
+          <CodeSurface
+            source={displaySource}
+            intel={intel}
+            editable={editSource}
+            inputDataAttr="data-ast-source"
+            onChangeSource={(next) => {
               if (!activeFile) return;
-              const next = files.map((file) => (file.path === activePath ? { ...file, content: e.target.value } : file));
-              setFiles(next);
-              props.onChangeSourceFiles(next);
+              if (!fullSource && activeContent.length > TEXTAREA_LIMIT) {
+                props.onLog(`文件较大（>${Math.round(TEXTAREA_LIMIT / 1000)}KB），请先点击「编辑完整源码」再编辑`, 'error');
+                return;
+              }
+              const updated = files.map((file) => (file.path === activePath ? { ...file, content: next } : file));
+              commitFiles(updated);
             }}
-            onBlur={() => { if (isHtml) void rebuild(activeContent, isFragmentHtml(activeContent)); }}
+            selection={sourceSel}
+            selectionClassName="wb-hl-range"
+            reveal={sourceReveal}
+            cursorOffset={cursorOffset}
+            onCursorOffsetChange={setCursorOffset}
+            onOffsetClick={handleSourceOffsetClick}
           />
-        </section>
-        <section className="ast-pane ast-pane-preview">
-          <div className="ast-source-head"><strong>实时预览</strong></div>
-          {previewHtml ? (
-            <iframe className="ast-preview" data-ast-preview title="第三方 HTML 预览" srcDoc={previewHtml} />
-          ) : (
-            <div className="ast-empty">{isHtml ? '文件超过 1.5 MB，跳过内嵌预览以保持界面流畅' : '非 HTML 资源文件（随项目源码保留）'}</div>
-          )}
-        </section>
-      </div>
+        )}
+
+        {centerMode === 'generated' && (
+          <div className="wb-gen-layout" data-ast-generated-pane>
+            <div className="wb-gen-subbar">
+              <button type="button" className="primary" data-ast-run-generate disabled={genBusy || !isHtml} onClick={() => void runGenerate()}>
+                {genBusy ? '生成中…' : '↻ C++ 重新生成'}
+              </button>
+              <label><input type="checkbox" data-ast-gen-minify checked={genMinify} onChange={(e) => setGenMinify(e.target.checked)} /> 压缩 Minify</label>
+              <label>缩进
+                <select value={genIndent} onChange={(e) => setGenIndent(Number(e.target.value))}>
+                  <option value={0}>0</option><option value={2}>2</option><option value={4}>4</option>
+                </select>
+              </label>
+              <label><input type="checkbox" checked={genPreserveComments} onChange={(e) => setGenPreserveComments(e.target.checked)} /> 保留注释</label>
+              {genResult && (
+                <span className={`wb-gen-badge ${genResult.verification.roundTripOk ? 'ok' : 'bad'}`} data-ast-gen-roundtrip>
+                  {genResult.verification.roundTripOk ? `✓ 往返一致（元素 ${genResult.verification.sourceElements}→${genResult.verification.generatedElements}）` : `✗ 元素不一致（${genResult.verification.sourceElements}→${genResult.verification.generatedElements}）`}
+                </span>
+              )}
+              <span className="wb-gen-mapping-info">
+                {genResult ? `${genResult.kernel.engine} · 生成 ${genResult.kernel.emitMs.toFixed(1)}ms · 校验 ${genResult.kernel.verifyMs.toFixed(1)}ms · ${genResult.mappings.length} 节点映射` : ''}
+                {genSelId && genMapping ? ` · 选中映射 [${genMapping.start}..${genMapping.end}]` : ''}
+              </span>
+              <button type="button" data-ast-apply-generated disabled={!genResult} onClick={applyGeneratedToSource}>应用到源码</button>
+              <button type="button" disabled={!genResult} onClick={() => {
+                if (genResult) void navigator.clipboard?.writeText(genResult.code).then(() => props.onLog('生成代码已复制到剪贴板'));
+              }}>复制</button>
+              <button type="button" data-ast-download-generated disabled={!genResult} onClick={() => {
+                if (genResult) downloadFile(pathLabel(activePath) || 'generated.html', genResult.code, 'text/html');
+              }}>下载 HTML</button>
+            </div>
+            {genResult ? (
+              <CodeSurface
+                source={genResult.code}
+                intel={genResult.highlight}
+                selection={genMapping ? { start: genMapping.start, end: genMapping.end } : null}
+                selectionClassName="wb-hl-mapping"
+                reveal={genReveal}
+                cursorOffset={cursorOffset}
+                onCursorOffsetChange={setCursorOffset}
+                onOffsetClick={handleGeneratedOffsetClick}
+                surfaceDataAttr="generated-code"
+              />
+            ) : (
+              <div className="wb-empty-hint">{isHtml ? '正在调用 C++ 代码生成内核…' : '仅 HTML 文件支持 AST 代码生成；请切换到 .html 文件'}</div>
+            )}
+          </div>
+        )}
+
+        {centerMode === 'reemit' && (
+          <div className="wb-gen-layout" data-ast-reemit-pane>
+            <div className="wb-gen-subbar">
+              <span>C++ Token 流重排模式：</span>
+              {[
+                { m: 0, label: '压缩（去注释，保 ASI 换行）' },
+                { m: 1, label: '压缩（保留注释）' },
+                { m: 2, label: '按原文空白重排' },
+              ].map((item) => (
+                <button key={item.m} type="button" className={reemitMode === item.m ? 'primary' : ''} onClick={() => setReemitMode(item.m)}>{item.label}</button>
+              ))}
+              <span className="wb-gen-mapping-info">{reemitResult ? `引擎 ${reemitResult.engine} · 重排后 ${reemitResult.code.length} 字符` : ''}</span>
+              <button type="button" disabled={!reemitResult} onClick={() => {
+                if (!reemitResult || !activeFile) return;
+                commitFiles(files.map((f) => (f.path === activePath ? { ...f, content: reemitResult.code } : f)));
+                setCenterMode('source');
+              }}>应用重排到源码</button>
+            </div>
+            <div className="wb-split-2">
+              <CodeSurface source={activeContent} intel={intel} surfaceDataAttr="reemit-original" />
+              <CodeSurface source={reemitResult?.code || ''} intel={reemitResult?.highlight || null} surfaceDataAttr="reemit-output" />
+            </div>
+          </div>
+        )}
+
+        {centerMode === 'preview' && (
+          <div className="wb-preview-pane">
+            <div className="wb-preview-head"><span>实时预览 · {activePath}</span><span>修改源码或 AST 后自动刷新</span></div>
+            {previewHtml ? (
+              <iframe className="wb-preview-frame" data-ast-preview title="第三方 HTML 预览" srcDoc={previewHtml} />
+            ) : (
+              <div className="wb-empty-hint">{isHtml ? '文件超过 1.5 MB，跳过内嵌预览以保持界面流畅' : '非 HTML 资源文件（随项目源码保留）'}</div>
+            )}
+          </div>
+        )}
+      </WorkbenchFrame>
     </div>
   );
 }

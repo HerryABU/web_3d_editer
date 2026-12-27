@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import 'katex/dist/katex.min.css';
 import './styles/tokens.css';
 import './styles/theme.css';
+import './styles/workbench.css';
 import { App } from './app/App.tsx';
 import { applyThemeToDocument, initialTheme } from './theme/theme-store.ts';
 
