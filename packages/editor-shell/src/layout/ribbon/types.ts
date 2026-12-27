@@ -1,5 +1,5 @@
 import type {
-  BlockType, PageDocument, ProjectDocument, ProjectMode, SlideLayoutDescriptor, TextBlock, UiFramework,
+  BlockType, OutputMode, PageDocument, ProjectDocument, ProjectMode, SlideLayoutDescriptor, TextBlock, UiFramework,
 } from '@web3d/project-model';
 import type { ViewportEngine, ViewportProjection } from '@web3d/scene-model';
 import type { HtmlExportChoice } from '../../app/html-export.ts';
@@ -34,6 +34,7 @@ export interface OfficeRibbonActions {
   onApplyLayout: (layoutId: SlideLayoutDescriptor['id']) => void;
   onSetVariable: (name: string, value: number) => void;
   onUpdatePage: (patch: Partial<Pick<PageDocument, 'title' | 'subtitle' | 'kind' | 'canvas'>>) => void;
+  onOutputMode: (mode: OutputMode) => void;
   onRunMotion: (input: string) => MotionCommandFeedback;
   onCreateBlueprint: () => void;
   onSelectBlueprint: (id: string) => void;

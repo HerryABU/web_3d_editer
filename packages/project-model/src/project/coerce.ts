@@ -1,5 +1,5 @@
 import type { SceneDocument, ViewportEngine } from '@web3d/scene-model';
-import type { ProjectDocument, ProjectMode, ProjectScript, SourceFile, UiFramework } from '../types/index.ts';
+import type { OutputMode, ProjectDocument, ProjectMode, ProjectScript, SourceFile, UiFramework } from '../types/index.ts';
 import { SCRIPT_EVENTS, SCRIPT_LANGUAGES, SCRIPT_ORIGINS, sanitizeBlockFrame, sanitizePageCanvas } from '../types/index.ts';
 import { blankPages } from '../templates/index.ts';
 import { createProject } from './mutations.ts';
@@ -100,7 +100,8 @@ export function coerceProject(
   fallback: { framework?: UiFramework; engine?: ViewportEngine } = {},
 ): ProjectDocument | null {
   if (isProjectDocument(raw)) {
-    const { variables: _rawVariables, entryPageId: _rawEntry, scripts: _rawScripts, pages: _rawPages, sourceFiles: _rawSource, ...rest } = raw;
+    const { variables: _rawVariables, entryPageId: _rawEntry, scripts: _rawScripts, pages: _rawPages, sourceFiles: _rawSource, outputMode: _rawOutput, ...rest } = raw;
+    const outputMode: OutputMode | undefined = _rawOutput === 'spa' || _rawOutput === 'multi-html' ? _rawOutput : undefined;
     const sourceFiles = sanitizeSourceFiles(_rawSource);
     const sanitizedPages = sanitizePages(_rawPages);
     const pages = sanitizedPages && sanitizedPages.length > 0 ? sanitizedPages : blankPages(raw.mode);
@@ -114,6 +115,7 @@ export function coerceProject(
       ...(entryPageId ? { entryPageId } : {}),
       ...(scripts ? { scripts } : {}),
       ...(sourceFiles ? { sourceFiles } : {}),
+      ...(outputMode ? { outputMode } : {}),
     };
   }
   if (isSceneDocument(raw)) {

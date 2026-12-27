@@ -38,7 +38,7 @@ export function renderPublishPage(page: PageDocument, index: number, total: numb
   </article>
 </section>`;
   }
-  return `<section class="pub-page" data-publish-page data-page-id="${escapeHtml(page.id)}" data-index="${index}" data-title="${escapeHtml(page.title)}"${hidden}>
+  return `<section class="pub-page" data-publish-page data-page-id="${escapeHtml(page.id)}" data-index="${index}" data-title="${escapeHtml(page.title)}" data-spa-step="${index}"${hidden}>
   <article class="pub-sheet">
     <p class="pub-eyebrow">SLIDE ${number}</p>
     <h1 class="pub-title">${escapeHtml(page.title)}</h1>${subtitle}

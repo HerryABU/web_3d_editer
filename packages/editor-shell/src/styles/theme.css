@@ -610,3 +610,20 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .office-drawer[data-office-drawer="blueprints"] { width: min(920px, 72vw); flex-basis: min(920px, 72vw); }
 .office-drawer-content { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .office-drawer-content .bottom-panel { height: auto; flex: 1; min-height: 0; flex-basis: auto; border-top: none; }
+
+/* ===== SPA 步骤 / 多 HTML 文件目录 ===== */
+.spa-explorer { display: flex; flex-direction: column; min-height: 0; font-size: 12px; color: var(--text); }
+.spa-explorer-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 12px; }
+.spa-explorer-head button { border: 1px solid var(--border); border-radius: 4px; background: var(--panel); color: var(--text); cursor: pointer; font: inherit; padding: 2px 6px; }
+.spa-explorer-hint { margin: 0; padding: 6px 10px; font-size: 10px; color: var(--muted); border-bottom: 1px solid var(--border); }
+.spa-step-list { flex: 1; overflow: auto; }
+.spa-step-item { border-bottom: 1px solid var(--border); }
+.spa-step-item.active { background: var(--ribbon-tab-active-bg); }
+.spa-step-row { display: flex; align-items: center; gap: 4px; padding: 5px 6px; }
+.spa-step-expand { border: none; background: transparent; color: var(--muted); cursor: pointer; font-size: 11px; padding: 0 3px; }
+.spa-step-title { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; border: none; background: transparent; color: var(--text); cursor: pointer; text-align: left; font: inherit; padding: 0; }
+.spa-step-no { font-size: 10px; color: var(--muted); word-break: break-all; }
+.spa-step-name { font-size: 11px; font-weight: 600; }
+.spa-step-detail { padding: 4px 10px 8px 24px; font-size: 10px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
+.spa-step-block { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spa-step-open { align-self: flex-start; margin-top: 4px; border: 1px solid var(--accent); border-radius: 4px; background: transparent; color: var(--accent); cursor: pointer; font: inherit; padding: 2px 7px; }

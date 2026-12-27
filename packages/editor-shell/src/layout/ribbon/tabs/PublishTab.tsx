@@ -39,6 +39,17 @@ export function PublishTab(props: {
         </div>
       </div>
       <div className="ribbon-group">
+        <span className="ribbon-group-title">页面个数 / 成品形态</span>
+        <div className="ribbon-group-row">
+          <label className="office-select">形态
+            <select data-output-mode value={a.project.outputMode || 'multi-html'} onChange={(e) => a.onOutputMode(e.target.value as 'spa' | 'multi-html')}>
+              <option value="multi-html">多 HTML（{a.project.pages.length} 文件）</option>
+              <option value="spa">SPA 单页应用（{a.project.pages.length} 步骤）</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div className="ribbon-group">
         <span className="ribbon-group-title">导出 / 放映</span>
         <div className="ribbon-group-row">
           <button className="ribbon-command" data-export-pdf disabled={!a.canExportPdf} onClick={a.onExportPdf}>导出 PDF</button>

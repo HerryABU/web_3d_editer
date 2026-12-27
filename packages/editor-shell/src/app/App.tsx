@@ -20,6 +20,7 @@ import { AssetsPanel, type PrefabSpec } from '../layout/AssetsPanel.tsx';
 import { InspectorPanel } from '../layout/inspector/InspectorPanel.tsx';
 import { PageEditorPanel } from '../layout/page-editor/PageEditorPanel.tsx';
 import { PagesPanel } from '../layout/pages/PagesPanel.tsx';
+import { SpaStepExplorer } from '../layout/pages/SpaStepExplorer.tsx';
 import { PageInspector } from '../layout/pages/PageInspector.tsx';
 import { TopBar } from '../layout/TopBar.tsx';
 import { OfficeRibbon } from '../layout/ribbon/OfficeRibbon.tsx';
@@ -333,6 +334,7 @@ export function App() {
     onApplyLayout: pageActions.onApplyLayout,
     onSetVariable: pageActions.onSetVariable,
     onUpdatePage: pageActions.onUpdatePage,
+    onOutputMode: (mode) => dispatch({ type: 'set-output-mode', mode }),
     onRunMotion: handleMotionCommand,
     onCreateBlueprint: handleCreateBlueprint,
     onSelectBlueprint: (id) => dispatch({ type: 'select-blueprint', id }),
@@ -374,6 +376,14 @@ export function App() {
       <OfficeRibbon actions={ribbonActions} />
       <main className="workspace office-workspace">
         <aside className="office-thumbnails" data-office-thumbnails>
+          {project.outputMode === 'spa' ? (
+            <SpaStepExplorer
+              project={project}
+              selectedPageId={selectedPage?.id || null}
+              onSelectPage={(id) => dispatch({ type: 'select-page', id })}
+              onAddPage={() => dispatch({ type: 'add-page', kind: pageKindForMode(project.mode), afterId: selectedPage?.id ?? null })}
+            />
+          ) : (
           <PagesPanel
             pages={project.pages}
             project={project}
@@ -387,6 +397,7 @@ export function App() {
             onMove={(id, direction) => dispatch({ type: 'move-page', pageId: id, direction })}
             onReorder={(id, toIndex) => dispatch({ type: 'reorder-page', pageId: id, toIndex })}
           />
+          )}
         </aside>
         <div className="center-column">
           {showViewport ? (
@@ -538,7 +549,7 @@ export function App() {
         )}
       </main>
       <footer className="office-status-bar">
-        <span>{mode.pageNoun} {project.pages.length} 页 · {scene.engine === 'threejs' ? 'Three.js' : 'Babylon.js'} · {project.framework.toUpperCase()}</span>
+        <span>{project.outputMode === 'spa' ? `SPA · ${project.pages.length} 步骤` : `多 HTML · ${project.pages.length} 文件`} · {scene.engine === 'threejs' ? 'Three.js' : 'Babylon.js'} · {project.framework.toUpperCase()}</span>
         <span>{state.console[state.console.length - 1]?.text || '就绪'}</span>
         <span>16:9 自由画布 · Office 选项卡</span>
       </footer>

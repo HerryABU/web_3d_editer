@@ -11,6 +11,7 @@ import {
 import { PPT_SCRIPT } from './presentation/ppt-script.ts';
 import { buildGgbRuntimeScript, hasGgbScripts } from './ggb-runtime.ts';
 import { CONTROLS_SCRIPT } from './controls-script.ts';
+import { SPA_STEP_CSS, SPA_STEP_SCRIPT, renderSpaStepOverview } from './spa-steps.ts';
 import { defaultPresetFor, resolveHtmlPublishTier, resolvePptTransition } from './presets.ts';
 import { SCENE_STAGE_SCRIPT, sceneStageImports, sceneStageVendorAssets } from './scene-stage.ts';
 import { MULTI_FILE_SCRIPT, SCROLL_SCRIPT } from './scripts.ts';
@@ -67,7 +68,7 @@ body.pub-preset-scroll .pub-page { scroll-snap-align: start; scroll-snap-stop: a
 `;
 
 function publishCss(): string {
-  return `${buildStyles('document')}\n/* ===== html publish ===== */\n${PUBLISH_CSS}\n${PRESENTATION_CSS}`;
+  return `${buildStyles('document')}\n/* ===== html publish ===== */\n${PUBLISH_CSS}\n${PRESENTATION_CSS}\n${SPA_STEP_CSS}`;
 }
 
 function utf8Bytes(text: string): number {
@@ -106,7 +107,7 @@ function multiFileSceneConfig(live: LiveSceneContext, base: string): string {
 function singleFileHtml(
   project: ProjectDocument, tier: HtmlPublishTier, preset: HtmlLogicPreset, scope: PreviewScope,
   liveScene: LiveSceneContext | null, transition: HtmlPptTransition,
-  ggbRuntime: string,
+  ggbRuntime: string, isSpa = false,
 ): string {
   const pages = project.pages;
   const total = pages.length;
@@ -127,8 +128,8 @@ function singleFileHtml(
   const hasControls = project.pages.some((page) => page.blocks.some((block) => block.type === 'dropdown' || block.type === 'input' || block.type === 'checkbox' || block.type === 'slider'));
   const controlsScript = hasControls ? `\n<script>\n${CONTROLS_SCRIPT}\n</script>` : '';
   const bodyTag = slideShow
-    ? `<body class="pub-export pub-preset-${preset} pub-transition-${transition}" data-pub-transition="${transition}">`
-    : `<body class="pub-export pub-preset-${preset}">`;
+    ? `<body class="pub-export pub-preset-${preset} pub-transition-${transition}${isSpa ? ' pub-spa' : ''}" data-pub-transition="${transition}"${isSpa ? ' data-spa="true"' : ''}>`
+    : `<body class="pub-export pub-preset-${preset}${isSpa ? ' pub-spa' : ''}"${isSpa ? ' data-spa="true"' : ''}>`;
   return `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -142,8 +143,8 @@ ${publishCss()}
 </head>
 ${bodyTag}
 <main class="pub-stage" data-pub-stage>
-${pagesHtml}
-</main>${progress}${controls}${overlays}${script}${sceneScripts}${ggbScripts}${controlsScript}
+${isSpa ? `${renderSpaStepOverview(project)}\n` : ''}${pagesHtml}
+</main>${progress}${controls}${overlays}${script}${sceneScripts}${ggbScripts}${controlsScript}${isSpa ? `\n<script>\n${SPA_STEP_SCRIPT}\n</script>` : ''}
 </body>
 </html>
 `;
@@ -232,7 +233,8 @@ function multiFileOutput(project: ProjectDocument, preset: HtmlLogicPreset, scop
  */
 export function publishHtml(project: ProjectDocument, options: HtmlPublishOptions = {}): HtmlPublishResult {
   const tier = resolveHtmlPublishTier(project);
-  const format: HtmlPublishFormat = options.format || 'single-file';
+  const isSpa = project.outputMode === 'spa';
+  const format: HtmlPublishFormat = isSpa ? 'single-file' : (options.format || 'single-file');
   const preset: HtmlLogicPreset = options.preset || defaultPresetFor(tier);
   const transition = resolvePptTransition(options.transition);
   const scope: PreviewScope = project.variables || {};
@@ -253,7 +255,7 @@ export function publishHtml(project: ProjectDocument, options: HtmlPublishOption
   const ggbRuntime = scriptCount > 0 ? buildGgbRuntimeScript(project, project.scripts || []) : '';
   const files: ProjectFile[] = format === 'multi-file'
     ? multiFileOutput(project, preset, scope, liveScene, ggbRuntime)
-    : [{ path: 'index.html', content: singleFileHtml(project, tier, preset, scope, liveScene, transition, ggbRuntime) }];
+    : [{ path: 'index.html', content: singleFileHtml(project, tier, preset, scope, liveScene, transition, ggbRuntime, isSpa) }];
   const result: HtmlPublishResult = {
     tier,
     format,

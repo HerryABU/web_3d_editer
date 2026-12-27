@@ -3,6 +3,7 @@ import type { UiFramework, ProjectMode } from './mode.ts';
 import type { PageDocument } from './pages.ts';
 import type { ProjectScript } from './scripts.ts';
 import type { SourceFile } from './source.ts';
+import type { OutputMode } from './output.ts';
 
 export interface ProjectDocument {
   schemaVersion: 1;
@@ -20,4 +21,6 @@ export interface ProjectDocument {
   scripts?: ProjectScript[];
   /** 用户编辑的原始源码（对应内嵌 Vite 编译后的产物） */
   sourceFiles?: SourceFile[];
+  /** 成品形态：SPA 单页应用（逐步展开）或多 HTML 文件 */
+  outputMode?: OutputMode;
 }
