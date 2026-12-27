@@ -627,3 +627,4 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .spa-step-detail { padding: 4px 10px 8px 24px; font-size: 10px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
 .spa-step-block { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .spa-step-open { align-self: flex-start; margin-top: 4px; border: 1px solid var(--accent); border-radius: 4px; background: transparent; color: var(--accent); cursor: pointer; font: inherit; padding: 2px 7px; }
+.code-parse-summary { padding: 4px 10px; font-size: 10px; color: var(--muted); border-bottom: 1px solid var(--border); background: var(--panel-sunken); }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { buildAiPromptBundle, DEFAULT_SYSTEM_PROMPT, generateOfflineProject } from '@web3d/ai-generation';
 import { buildZip } from '@web3d/project-codegen';
+import { parseWebSourceBundle } from '@web3d/web-source-parser';
 import type { ProjectDocument, SourceFile, UiFramework } from '@web3d/project-model';
 import { currentDesktopBridge, type DesktopCompileResultLike } from '../../app/desktop-bridge.ts';
 import { downloadBytes } from '../../app/download.ts';
@@ -39,6 +40,12 @@ export function CodeWorkspace(props: CodeWorkspaceProps) {
   const activeCompiledPath = compiledPath && compiledFiles.some((file) => file.path === compiledPath) ? compiledPath : compiledFiles[0]?.path || null;
   const activeCompiled = compiledFiles.find((file) => file.path === activeCompiledPath) || null;
   const previewHtml = useMemo(() => inlineCompiledHtml(compiledFiles), [compiledFiles]);
+  const parsed = useMemo(() => {
+    const htmlFile = rawFiles.find((file) => file.path === 'index.html')?.content || '';
+    const jsSource = rawFiles.filter((file) => /\.(js|jsx|ts|tsx)$/.test(file.path)).map((file) => file.content).join('\n');
+    const cssSource = rawFiles.filter((file) => file.path.endsWith('.css')).map((file) => file.content).join('\n');
+    return parseWebSourceBundle(htmlFile, jsSource, cssSource);
+  }, [rawFiles]);
 
   const updateRawContent = (content: string) => {
     if (!activeRawPath) return;
@@ -108,6 +115,12 @@ export function CodeWorkspace(props: CodeWorkspaceProps) {
         </button>
         <button type="button" data-code-download-raw disabled={rawFiles.length === 0} onClick={downloadRaw}>下载原始源码</button>
         <button type="button" data-code-download-compiled disabled={!compiled?.ok} onClick={downloadCompiled}>下载编译产物</button>
+      </div>
+      <div className="code-parse-summary" data-code-parse-summary>
+        鲁棒解析：HTML {parsed.html.tags.length} 标签 / {parsed.html.scripts.length} 脚本 / {parsed.html.steps.length} SPA 步骤 ·
+        CSS {parsed.css.rules.length} 规则 · JS {parsed.js.imports.length} 导入 / {parsed.js.exports.length} 导出
+        {parsed.html.diagnostics.length + parsed.css.diagnostics.length + parsed.js.diagnostics.length > 0
+          ? ` · 容错提示 ${parsed.html.diagnostics.length + parsed.css.diagnostics.length + parsed.js.diagnostics.length}` : ''}
       </div>
       <div className={`code-panes mode-${view}`}>
         {view !== 'compiled' && (
