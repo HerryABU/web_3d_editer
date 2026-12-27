@@ -13,7 +13,10 @@
           }
         }],
         ["OS!='win'", {
-          "cflags_cc": ["-std=c++17"]
+          "cflags_cc": ["-std=c++17", "-fexceptions"],
+          "xcode_settings": {
+            "GCC_ENABLE_CPP_EXCEPTIONS": "YES"
+          }
         }]
       ]
     }
