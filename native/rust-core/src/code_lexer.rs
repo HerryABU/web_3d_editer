@@ -756,6 +756,10 @@ impl<'a> Scanner<'a> {
                         }
                     }
                     let s = p;
+                    // 裸 '&'（非合法实体）必须至少前进 1 字节，否则纯文本循环条件在 '&' 处为假导致死循环
+                    if self.bytes[p] == b'&' {
+                        p += 1;
+                    }
                     while p < i && !self.bytes[p].is_ascii_whitespace() && self.bytes[p] != b'&' {
                         p += 1;
                     }
@@ -1161,6 +1165,25 @@ mod tests {
         assert!(found_color_prop);
         assert!(out.tag_pairs.len() >= 3 * 4);
         assert!(out.folds.len() >= 3 * 3);
+    }
+
+    #[test]
+    fn html_bare_ampersand_never_loops_or_emits_empty_tokens() {
+        let samples = [
+            "&",
+            "& ",
+            "<p>AT&T 版权 & 许可 &copy 无分号 &amp; 正规实体</p>",
+            "x & \"引号\" &<> <div title=\"a&b\">尾&</div>&",
+            "&&&a&",
+        ];
+        for src in samples {
+            let out = run_scan(src, "html", 0);
+            assert!(out.tokens.len() > 0 || src.is_empty());
+            for t in out.tokens.chunks_exact(4) {
+                assert!(t[1] > t[0], "bare '&' 不得发射空 token: {:?}", t);
+            }
+            assert_eq!(slice(src, out.tokens[0], out.tokens[1]).chars().count() > 0, true);
+        }
     }
 
     #[test]

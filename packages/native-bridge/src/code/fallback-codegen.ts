@@ -57,6 +57,8 @@ export interface AstSourceNodeLike {
   voidElement?: boolean;
   selfClosing?: boolean;
   children?: AstSourceNodeLike[];
+  /** HTML <template> 的内容片段子节点（parse-html-ast 将其与常规 children 分开存放）。 */
+  templateChildren?: AstSourceNodeLike[];
   doctype?: { name: string; publicId?: string; systemId?: string };
   range?: { start: number; end: number };
 }
@@ -91,7 +93,8 @@ export function buildAstEmitDto(root: AstSourceNodeLike, source = ''): string {
       attrs: (node.attrs || []).map((a) => [a.name, a.value] as [string, string]),
       flags,
     });
-    const kids = node.children || [];
+    // <template> 子内容存于 templateChildren，发射时必须作为其子节点写入 DTO，否则重发射后模板内容整块丢失
+    const kids = node.templateChildren || node.children || [];
     for (let i = kids.length - 1; i >= 0; i -= 1) stack.push({ node: kids[i], parentId: node.id });
   }
   return JSON.stringify(out);

@@ -439,6 +439,8 @@ class TsScanner {
             }
           }
           const s = p;
+          // 裸 '&'（非合法实体）至少前进 1 个字符，避免与 Rust 词法器同款的零推进死循环
+          if (this.source.charCodeAt(p) === 38) p += 1;
           while (p < i && !isAsciiWs(this.source.charCodeAt(p)) && this.source.charCodeAt(p) !== 38) p += 1;
           this.emit(s, p, K.PLAIN, 0, 0);
         }
