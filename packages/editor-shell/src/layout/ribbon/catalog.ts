@@ -8,7 +8,7 @@ import { getTemplateLookup } from '@web3d/codegen-templates';
 import { templatesForEngine } from '@web3d/graph-model';
 
 export type OfficeTabId = 'file' | 'home' | 'insert' | 'formula' | 'motion' | 'blueprint' | 'scene' | 'ai' | 'code' | 'ast' | 'publish';
-export type OfficeDrawerId = 'inspector' | 'blueprints' | 'scene' | 'console' | 'ai' | 'code' | 'ast' | 'properties';
+export type OfficeDrawerId = 'inspector' | 'blueprints' | 'scene' | 'console' | 'ai' | 'code' | 'ast' | 'update' | 'properties';
 
 export interface OfficeTabDescriptor {
   id: OfficeTabId;
@@ -68,6 +68,7 @@ export function buildOfficeCommandCatalog(): OfficeCommandCatalog {
       'Rust/C++/Node.js 三层 AST 内核：Rust 结构索引、C++ 源码精确补丁、Node/V8 WHATWG 树 + Acorn/PostCSS',
       '任意第三方 HTML / 超大体量外源页面 / 浏览器 DOM outerHTML 导入为可编辑 AST，并映射到 16:9 画布',
       '主进程直连拉取外源 URL DOM（无 CORS 限制）',
+      '桌面软件启动自动检查 GitHub Releases，支持一键拉取并安装当前平台最新安装包',
       'Three.js 0.188 / Babylon.js 9.40 / Rapier / Havok 物理引擎',
     ],
   };

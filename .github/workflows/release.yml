@@ -1,0 +1,52 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build installer & publish GitHub Release
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build native kernel
+        run: node scripts/native/build-native.mjs
+
+      - name: Quality gate
+        run: |
+          npm run check:licenses
+          npm run check:dependencies
+          npx tsc --noEmit
+          npm test
+
+      - name: Build desktop shell + installer
+        run: |
+          npm run desktop:build
+          npm run build:node-runtime
+          node scripts/desktop/package-installer.mjs
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/Web3D-Studio-Setup-*.exe
+          generate_release_notes: true

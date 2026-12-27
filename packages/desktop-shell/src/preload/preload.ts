@@ -32,6 +32,9 @@ const bridge: DesktopBridge = {
   fetchUrlHtml: (url: string) => ipcRenderer.invoke(DESKTOP_CHANNELS.fetchUrlHtml, url) as Promise<{ html: string; finalUrl: string; status: number; bytes: number } | null>,
   parseHtmlAst: (source: string, fragment?: boolean) => ipcRenderer.invoke(DESKTOP_CHANNELS.parseHtmlAst, source, fragment),
   editHtmlAst: (source: string, edit: unknown, fragment?: boolean) => ipcRenderer.invoke(DESKTOP_CHANNELS.editHtmlAst, source, edit, fragment),
+  checkGithubRelease: () => ipcRenderer.invoke(DESKTOP_CHANNELS.checkGithubRelease),
+  downloadGithubRelease: () => ipcRenderer.invoke(DESKTOP_CHANNELS.downloadGithubRelease),
+  installGithubRelease: (filePath: string) => ipcRenderer.invoke(DESKTOP_CHANNELS.installGithubRelease, filePath) as Promise<boolean>,
 };
 
 contextBridge.exposeInMainWorld('web3dDesktop', bridge);

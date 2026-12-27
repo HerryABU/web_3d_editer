@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "license": "AGPL-3.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/HerryABU/web_3d_editer.git"
+  },
   "workspaces": [
     "packages/*"
   ],

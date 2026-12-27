@@ -30,6 +30,12 @@ export interface DesktopIpcOptions {
   fetchUrlHtml?: (url: string) => Promise<{ html: string; finalUrl: string; status: number; bytes: number }>;
   /** Rust + C++ + Node/V8 三层 AST 内核 */
   astKernel?: { parse: (source: string, fragment?: boolean) => unknown; edit: (source: string, edit: unknown, fragment?: boolean) => unknown };
+  /** GitHub Releases 自动更新 */
+  updater?: {
+    check: () => Promise<unknown>;
+    download: () => Promise<unknown>;
+    install: (filePath: string) => void;
+  };
   /** 原生扩展层状态（Rust / C++）；未注入时返回空数组 */
   nativeInfo?: () => DesktopNativeLayer[];
   /** 原生加速 .ggb 导入；未注入时返回 null（渲染进程回退纯 TS） */
@@ -173,6 +179,22 @@ export function registerDesktopIpc(options: DesktopIpcOptions): void {
     if (!astKernel) return null;
     if (typeof source !== 'string' || !editOp || typeof editOp !== 'object') throw new TypeError('editHtmlAst 需要源码与编辑描述');
     return astKernel.edit(source, editOp, fragment === true);
+  });
+
+  const updater = options.updater;
+  ipc.handle(DESKTOP_CHANNELS.checkGithubRelease, async () => {
+    if (!updater) return null;
+    return updater.check();
+  });
+  ipc.handle(DESKTOP_CHANNELS.downloadGithubRelease, async () => {
+    if (!updater) return null;
+    return updater.download();
+  });
+  ipc.handle(DESKTOP_CHANNELS.installGithubRelease, async (_event: unknown, filePath: unknown) => {
+    if (!updater) return false;
+    if (typeof filePath !== 'string' || !filePath) throw new TypeError('installGithubRelease 需要安装包路径');
+    updater.install(filePath);
+    return true;
   });
 
   ipc.on(DESKTOP_CHANNELS.minimize, () => options.getWindow()?.minimize());

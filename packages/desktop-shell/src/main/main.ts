@@ -14,10 +14,32 @@ import { renderHtmlThumbnail, renderHtmlToPdf } from './page-render.ts';
 import { compileGeneratedProject } from './vite-runtime.ts';
 import { createMainWindow } from './window.ts';
 import { createAstKernel } from './ast-kernel.ts';
+import { checkGithubRelease, downloadGithubRelease, installGithubRelease, type GithubReleaseInfo } from './github-updater.ts';
 import { fetchUrlHtml } from './html-fetch.ts';
 import { readVendorAsset } from './vendor-assets.ts';
 
 let mainWindow: BrowserWindow | null = null;
+let cachedRelease: GithubReleaseInfo | null = null;
+
+function createUpdater() {
+  const options = { currentVersion: app.getVersion(), platform: process.platform };
+  return {
+    check: async () => {
+      cachedRelease = await checkGithubRelease(options);
+      return cachedRelease;
+    },
+    download: async () => {
+      const info = cachedRelease?.updateAvailable ? cachedRelease : await checkGithubRelease(options);
+      cachedRelease = info;
+      if (!info.updateAvailable) return null;
+      return downloadGithubRelease(info);
+    },
+    install: (filePath: string) => installGithubRelease(filePath, process.platform, {
+      quit: () => app.quit(),
+      openFile: (file) => shell.openPath(file),
+    }),
+  };
+}
 
 function showAbout(): void {
   const detail = `Electron ${process.versions.electron} · Chromium ${process.versions.chrome} · Node ${process.versions.node}\nLicense: AGPL-3.0`;
@@ -104,10 +126,21 @@ if (!app.requestSingleInstanceLock()) {
         node: process.versions.node,
       },
       openExternal: (url) => { void shell.openExternal(url); },
+      updater: createUpdater(),
     });
     const menuTemplate = buildMenuTemplate({ platform: process.platform, onAction: handleMenuAction });
     Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate as MenuItemConstructorOptions[]));
     openMainWindow();
+    if (process.env.WEB3D_DISABLE_AUTO_UPDATE !== '1') {
+      setTimeout(() => {
+        void checkGithubRelease({ currentVersion: app.getVersion(), platform: process.platform })
+          .then((info) => {
+            cachedRelease = info;
+            if (info.updateAvailable) console.log(`[web3d-desktop] GitHub Release 更新可用：${info.version}（${info.asset?.name || '无安装包'}）`);
+          })
+          .catch(() => { /* 离线或限流时静默跳过，用户可手动检查 */ });
+      }, 5000);
+    }
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) openMainWindow();

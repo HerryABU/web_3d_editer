@@ -87,6 +87,23 @@ export interface DesktopBridgeLike {
   /** Rust + C++ + Node/V8 三层 AST 内核 */
   parseHtmlAst?: (source: string, fragment?: boolean) => Promise<unknown>;
   editHtmlAst?: (source: string, edit: unknown, fragment?: boolean) => Promise<unknown>;
+  /** GitHub Releases 自动更新 */
+  checkGithubRelease?: () => Promise<GithubReleaseInfoLike | null>;
+  downloadGithubRelease?: () => Promise<{ filePath: string; size: number; sha256: string } | null>;
+  installGithubRelease?: (filePath: string) => Promise<boolean>;
+}
+
+export interface GithubReleaseInfoLike {
+  version: string;
+  tag: string;
+  name: string;
+  notes: string;
+  url: string;
+  publishedAt: string;
+  prerelease: boolean;
+  currentVersion: string;
+  updateAvailable: boolean;
+  asset: { name: string; url: string; size: number } | null;
 }
 
 /** 只接受由桌面壳 preload 注入且带 info() 的对象，避免页面里被任意对象冒充。 */

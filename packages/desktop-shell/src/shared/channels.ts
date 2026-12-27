@@ -16,6 +16,9 @@ export const DESKTOP_CHANNELS = {
   fetchUrlHtml: 'web3d:desktop:fetch-url-html',
   parseHtmlAst: 'web3d:desktop:parse-html-ast',
   editHtmlAst: 'web3d:desktop:edit-html-ast',
+  checkGithubRelease: 'web3d:desktop:check-github-release',
+  downloadGithubRelease: 'web3d:desktop:download-github-release',
+  installGithubRelease: 'web3d:desktop:install-github-release',
 } as const;
 
 export type DesktopChannel = (typeof DESKTOP_CHANNELS)[keyof typeof DESKTOP_CHANNELS];
@@ -99,6 +102,16 @@ export interface DesktopBridge {
   parseHtmlAst?: (source: string, fragment?: boolean) => Promise<unknown>;
   /** 三层 AST 内核编辑：C++ 应用精确源码补丁 */
   editHtmlAst?: (source: string, edit: unknown, fragment?: boolean) => Promise<unknown>;
+  /** 检查 GitHub Releases 最新版本与当前平台安装包 */
+  checkGithubRelease?: () => Promise<{
+    version: string; tag: string; name: string; notes: string; url: string; publishedAt: string;
+    prerelease: boolean; currentVersion: string; updateAvailable: boolean;
+    asset: { name: string; url: string; size: number } | null;
+  }>;
+  /** 下载最新 Release 安装包 */
+  downloadGithubRelease?: () => Promise<{ filePath: string; size: number; sha256: string } | null>;
+  /** 安装已下载的安装包并退出旧版 */
+  installGithubRelease?: (filePath: string) => Promise<boolean>;
 }
 
 export interface DesktopNativeCompileResult {
