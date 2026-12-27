@@ -27,6 +27,33 @@ import type { CodeAnalysis, GgbScriptHit, ZipIndexEntry } from './ggb/types.ts';
 
 export type { CodeAnalysis, GgbScriptHit, ZipIndexEntry };
 
+/** Rust 原生 HTML 结构索引结果（UTF-16 偏移）。 */
+export interface NativeHtmlAstIndex {
+  nodes: Array<{
+    kind: string;
+    name: string;
+    start: number;
+    end: number;
+    startTagStart: number;
+    startTagEnd: number;
+    endTagStart: number;
+    endTagEnd: number;
+    depth: number;
+    selfClosing: boolean;
+    attrs: Array<{ name: string; value: string; start: number; end: number }>;
+  }>;
+  diagnostics: Array<{ offset: number; code: string }>;
+  stats: { nodes: number; maxDepth: number; bytes: number; truncated: boolean };
+}
+
+/** C++ 字节级标签扫描交叉校验结果。 */
+export interface NativeHtmlTagScan {
+  tags: number;
+  attrs: number;
+  maxDepth: number;
+  bytes: number;
+}
+
 /** Rust 原生模块（native/rust-core）导出的形状（napi-rs snake_case → camelCase）。 */
 export interface RustCoreNativeModule {
   addonVersion?: () => string;
@@ -38,6 +65,8 @@ export interface RustCoreNativeModule {
   ggbScriptScan?: (xml: string) => GgbScriptHit[];
   /** 0.3.0+：源码静态分析（编辑器内核） */
   analyzeCode?: (source: string) => CodeAnalysis;
+  /** 0.4.0+：HTML AST 结构索引 */
+  htmlAstIndex?: (source: string) => string;
 }
 
 /** C++ 原生模块（native/cpp-render）导出的形状（纯 Node-API C ABI）。 */
@@ -58,6 +87,10 @@ export interface CppRenderNativeModule {
   sourceLineIndex?: (text: string) => Uint32Array;
   /** 0.2.2+：严格 UTF-8 合法性校验 */
   utf8Valid?: (text: string) => boolean;
+  /** 0.3.0+：C++ 精确源码补丁应用（UTF-16 偏移） */
+  applySourcePatches?: (source: string, patchesJson: string) => string;
+  /** 0.3.0+：C++ 快速标签扫描交叉校验 */
+  htmlTagScan?: (source: string) => string;
 }
 
 export interface NativeLayerReport {
@@ -101,5 +134,11 @@ export interface NativeRuntime {
   /** C++：源码行索引与 UTF-8 校验 */
   sourceLineIndex(text: string): Uint32Array;
   utf8Valid(text: string): boolean;
+  /** Rust：HTML AST 扁平结构索引（UTF-16 偏移） */
+  htmlAstIndex(source: string): NativeHtmlAstIndex;
+  /** C++：源码精确补丁应用（UTF-16 偏移，拒绝重叠/越界） */
+  applySourcePatches(source: string, patches: Array<{ start: number; end: number; text: string }>): string;
+  /** C++：快速标签扫描交叉校验 */
+  htmlTagScan(source: string): NativeHtmlTagScan;
   describe(): NativeLayerReport[];
 }

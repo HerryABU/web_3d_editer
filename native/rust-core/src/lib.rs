@@ -1,6 +1,7 @@
 use napi_derive::napi;
+mod html_ast;
 
-const ADDON_VERSION: &str = "0.3.0";
+const ADDON_VERSION: &str = "0.4.0";
 const PREVIEW_MAX_CHARS: usize = 120;
 
 #[napi(object)]
@@ -480,4 +481,11 @@ pub fn analyze_code(source: String) -> CodeAnalysis {
         symbols,
         diagnostics,
     }
+}
+
+/// 底层 AST 索引：Rust 单遍字节扫描，产出带 UTF-16 源码区间的扁平节点 JSON。
+/// C++ 负责源码补丁应用，Node.js/V8 负责 WHATWG 规范树构建与编译，TS/JS 只做渲染与交互。
+#[napi(js_name = "htmlAstIndex")]
+pub fn html_ast_index(source: String) -> String {
+    html_ast::index(&source)
 }

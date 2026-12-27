@@ -1,15 +1,17 @@
 #include <node_api.h>
 
 #include "inflate.h"
+#include "ast_patch.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace {
 
-constexpr const char* kAddonVersion = "0.2.2";
+constexpr const char* kAddonVersion = "0.3.0";
 
 bool get_int32(napi_env env, napi_value value, int32_t* out) {
   return napi_get_value_int32(env, value, out) == napi_ok;
@@ -60,6 +62,16 @@ napi_value addon_version(napi_env env, napi_callback_info) {
  * 目标像素 (x, y) 覆盖源矩形 [x*w/tw, (x+1)*w/tw) × [y*h/th, (y+1)*h/th)（整数向下取整，至少 1 像素），
  * 四通道独立求和后四舍五入（(sum + count/2) / count）。
  */
+bool get_utf8(napi_env env, napi_value value, std::string& out) {
+  size_t length = 0;
+  if (napi_get_value_string_utf8(env, value, nullptr, 0, &length) != napi_ok) return false;
+  out.resize(length);
+  size_t written = 0;
+  if (napi_get_value_string_utf8(env, value, out.data(), out.size() + 1, &written) != napi_ok) return false;
+  out.resize(written);
+  return true;
+}
+
 napi_value downsample_rgba(napi_env env, napi_callback_info info) {
   size_t argc = 5;
   napi_value argv[5];
@@ -258,6 +270,39 @@ napi_value utf8_valid(napi_env env, napi_callback_info info) {
   return result;
 }
 
+napi_value apply_source_patches(napi_env env, napi_callback_info info) {
+  size_t argc = 2;
+  napi_value argv[2];
+  if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc < 2) {
+    return throw_error(env, "ERR_ARGS", "applySourcePatches(source, patchesJson) expects 2 arguments");
+  }
+  std::string source;
+  std::string patches_json;
+  if (!get_utf8(env, argv[0], source) || !get_utf8(env, argv[1], patches_json)) {
+    return throw_error(env, "ERR_ARGS", "applySourcePatches expects string arguments");
+  }
+  std::string error;
+  std::string patched = web3d_ast::applySourcePatches(source, patches_json, error);
+  if (!error.empty()) return throw_error(env, "ERR_PATCH", error.c_str());
+  napi_value result;
+  if (napi_create_string_utf8(env, patched.data(), patched.size(), &result) != napi_ok) return nullptr;
+  return result;
+}
+
+napi_value html_tag_scan(napi_env env, napi_callback_info info) {
+  size_t argc = 1;
+  napi_value argv[1];
+  if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc < 1) {
+    return throw_error(env, "ERR_ARGS", "htmlTagScan(source) expects 1 argument");
+  }
+  std::string source;
+  if (!get_utf8(env, argv[0], source)) return throw_error(env, "ERR_ARGS", "htmlTagScan expects a string");
+  std::string json = web3d_ast::htmlTagScan(source);
+  napi_value result;
+  if (napi_create_string_utf8(env, json.data(), json.size(), &result) != napi_ok) return nullptr;
+  return result;
+}
+
 napi_value init(napi_env env, napi_value exports) {
   napi_property_descriptor descriptors[] = {
     {"addonVersion", nullptr, addon_version, nullptr, nullptr, nullptr, napi_default, nullptr},
@@ -266,6 +311,8 @@ napi_value init(napi_env env, napi_value exports) {
     {"zipCrc32", nullptr, zip_crc32, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"sourceLineIndex", nullptr, source_line_index, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"utf8Valid", nullptr, utf8_valid, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"applySourcePatches", nullptr, apply_source_patches, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"htmlTagScan", nullptr, html_tag_scan, nullptr, nullptr, nullptr, napi_default, nullptr},
   };
   const size_t count = sizeof(descriptors) / sizeof(descriptors[0]);
   if (napi_define_properties(env, exports, count, descriptors) != napi_ok) return nullptr;

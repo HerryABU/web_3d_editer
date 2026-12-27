@@ -14,8 +14,11 @@ import {
 } from './loader.ts';
 import { analyzeCodeFallback, ggbScriptScanFallback, ggbZipIndexFallback, inflateRawFallback, sourceLineIndexFallback, utf8ValidFallback, zipCrc32Fallback } from './ggb/index.ts';
 import type { CodeAnalysis, GgbScriptHit, ZipIndexEntry } from './ggb/index.ts';
+import { applySourcePatchesFallback, htmlAstIndexFallback, htmlTagScanFallback } from './ast/fallback.ts';
 import type {
   CppRenderNativeModule,
+  NativeHtmlAstIndex,
+  NativeHtmlTagScan,
   NativeLayerName,
   NativeLayerReport,
   NativeRuntime,
@@ -215,6 +218,48 @@ export function createNativeRuntime(options: NativeRuntimeOptions = {}): NativeR
     return utf8ValidFallback(text);
   }
 
+  function htmlAstIndex(source: string): NativeHtmlAstIndex {
+    if (typeof source !== 'string') throw new TypeError('htmlAstIndex 输入必须是字符串');
+    const rust = layer('rust-core');
+    if (rust.loaded && rust.module && typeof (rust.module as RustCoreNativeModule).htmlAstIndex === 'function') {
+      try {
+        return JSON.parse((rust.module as RustCoreNativeModule).htmlAstIndex!(source)) as NativeHtmlAstIndex;
+      } catch (error) {
+        markUnavailable('rust-core', error);
+      }
+    }
+    return htmlAstIndexFallback(source);
+  }
+
+  function applySourcePatches(
+    source: string,
+    patches: Array<{ start: number; end: number; text: string }>,
+  ): string {
+    if (typeof source !== 'string' || !Array.isArray(patches)) throw new TypeError('applySourcePatches 参数无效');
+    const cpp = layer('cpp-render');
+    if (cpp.loaded && cpp.module && typeof (cpp.module as CppRenderNativeModule).applySourcePatches === 'function') {
+      try {
+        return (cpp.module as CppRenderNativeModule).applySourcePatches!(source, JSON.stringify(patches));
+      } catch (error) {
+        markUnavailable('cpp-render', error);
+      }
+    }
+    return applySourcePatchesFallback(source, patches);
+  }
+
+  function htmlTagScan(source: string): NativeHtmlTagScan {
+    if (typeof source !== 'string') throw new TypeError('htmlTagScan 输入必须是字符串');
+    const cpp = layer('cpp-render');
+    if (cpp.loaded && cpp.module && typeof (cpp.module as CppRenderNativeModule).htmlTagScan === 'function') {
+      try {
+        return JSON.parse((cpp.module as CppRenderNativeModule).htmlTagScan!(source)) as NativeHtmlTagScan;
+      } catch (error) {
+        markUnavailable('cpp-render', error);
+      }
+    }
+    return htmlTagScanFallback(source);
+  }
+
   return {
     get layers() {
       return describe();
@@ -229,6 +274,9 @@ export function createNativeRuntime(options: NativeRuntimeOptions = {}): NativeR
     analyzeCode,
     sourceLineIndex,
     utf8Valid,
+    htmlAstIndex,
+    applySourcePatches,
+    htmlTagScan,
     describe,
   };
 }

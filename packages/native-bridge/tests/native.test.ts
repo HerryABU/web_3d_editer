@@ -112,6 +112,7 @@ test('loadNativeLayer validates export shapes and reads addon versions', () => {
       addonVersion: () => '0.1.0',
       fnv1a64Hex: (s: string) => s,
       searchText: () => [],
+      htmlAstIndex: () => '{}',
     }),
   });
   assert.equal(good.loaded, true);
@@ -176,6 +177,7 @@ test('runtime delegates to native Rust and C++ modules when loaded', () => {
               calls.push(`search:${query}:${caseSensitive}`);
               return [{ line: 9, column: 3, preview: 'native-hit' }];
             },
+            htmlAstIndex: () => '{}',
           };
         }
         return {
@@ -184,6 +186,8 @@ test('runtime delegates to native Rust and C++ modules when loaded', () => {
             calls.push(`downsample:${w}x${h}->${tw}x${th}`);
             return new Uint8Array(tw * th * 4).fill(7);
           },
+          applySourcePatches: () => '',
+          htmlTagScan: () => '{}',
         };
       },
     },
@@ -211,11 +215,14 @@ test('runtime demotes a failing native layer and keeps serving TS fallbacks', ()
             addonVersion: () => '0.1.0',
             fnv1a64Hex: () => { throw new Error('rust panic'); },
             searchText: () => [],
+            htmlAstIndex: () => '{}',
           };
         }
         return {
           addonVersion: () => '0.1.0',
           downsampleRgba: () => new Uint8Array(3),
+          applySourcePatches: () => '',
+          htmlTagScan: () => '{}',
         };
       },
     },
@@ -248,7 +255,7 @@ test(
     const runtime = createNativeRuntime({ loader: { binaryPath: builtCppBinary } });
     const cpp = runtime.layers.find((layer) => layer.name === 'cpp-render');
     assert.equal(cpp?.loaded, true);
-    assert.equal(cpp?.version, '0.2.2');
+    assert.equal(cpp?.version, '0.3.0');
     const cases: Array<[number, number, number, number]> = [
       [2, 2, 1, 1],
       [3, 1, 2, 1],
@@ -274,7 +281,7 @@ test(
   () => {
     const layer = loadNativeLayer('rust-core', { binaryPath: builtRustBinary });
     assert.equal(layer.loaded, true, layer.error ?? '');
-    assert.equal(layer.version, '0.3.0');
+    assert.equal(layer.version, '0.4.0');
     const native = layer.module as RustCoreNativeModule;
     for (const input of ['', 'a', 'hello', 'foobar', '中文']) {
       assert.equal(native.fnv1a64Hex(input), fnv1a64HexFallback(input), `hash mismatch for ${JSON.stringify(input)}`);

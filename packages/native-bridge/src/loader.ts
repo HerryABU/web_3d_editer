@@ -74,8 +74,8 @@ export function nativeBinaryPath(layer: NativeLayerName, options: Pick<LoadNativ
 
 function missingExports(layer: NativeLayerName, module: Record<string, unknown>): string[] {
   const required = layer === 'rust-core'
-    ? ['fnv1a64Hex', 'searchText']
-    : ['downsampleRgba'];
+    ? ['fnv1a64Hex', 'searchText', 'htmlAstIndex']
+    : ['downsampleRgba', 'applySourcePatches', 'htmlTagScan'];
   return required.filter((key) => typeof module[key] !== 'function');
 }
 
