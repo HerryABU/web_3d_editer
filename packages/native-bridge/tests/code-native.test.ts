@@ -66,6 +66,24 @@ test('代码内核：maxTokens 截断标志与浏览器回退一致', () => {
   assert.equal(out.lineCount, 501);
 });
 
+test('代码内核：JS 进制/BigInt 字面量与小于 1000 的 maxTokens 原生与回退精确一致', { skip: hasNative ? false : '原生未构建' }, () => {
+  const rt = createNativeRuntime();
+  const radixSource = 'const m = 0o777, b = 0B1010, h = 0xFFn, f = 1_000.5e-2;';
+  assertSameTypedArrays(
+    rt.codeTokenize(radixSource, 'javascript') as unknown as Record<string, unknown>,
+    codeTokenizeFallback(radixSource, 'javascript') as unknown as Record<string, unknown>,
+  );
+  const longSource = 'const m = 0o777, x = [1, 2, 3];\n'.repeat(200);
+  for (const limit of [37, 500, 1500]) {
+    const native = rt.codeTokenize(longSource, 'javascript', limit);
+    const fallback = codeTokenizeFallback(longSource, 'javascript', limit);
+    assertSameTypedArrays(native as unknown as Record<string, unknown>, fallback as unknown as Record<string, unknown>);
+    assert.equal(native.tokenCount, fallback.tokenCount);
+    assert.equal(native.truncated, fallback.truncated);
+    assert.ok(native.tokenCount <= limit);
+  }
+});
+
 test('代码生成内核：C++ emitHtmlAst 与 TS 回退一致，且生成代码可被 parse5 往返解析', { skip: hasNative ? false : '原生未构建' }, () => {
   const rt = createNativeRuntime();
   const html = CORPUS[0][0];

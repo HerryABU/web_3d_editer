@@ -196,7 +196,7 @@ class TsScanner {
       }
       if (isDigit(b) || (b === 46 && i + 1 < this.len && isDigit(this.source.charCodeAt(i + 1)))) {
         let j = i;
-        if (b === 48 && j + 1 < this.len && 'xXbBoO'.includes(this.source[j])) {
+        if (b === 48 && j + 1 < this.len && 'xXbBoO'.includes(this.source[j + 1])) {
           j += 2;
           while (j < this.len && (isHexDigit(this.source.charCodeAt(j)) || this.source.charCodeAt(j) === 95)) j += 1;
         } else {
