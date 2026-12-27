@@ -5,6 +5,7 @@ import {
   renderGamePreviewOverlayHtml, renderPagesOverlayHtml,
 } from '@web3d/project-codegen';
 import { coerceProject, defaultBlockFrame, modeDescriptor, pageKindForMode, type BlockType, type GameLevelConfig, type PageDocument, type SlideLayoutDescriptor, type TextBlock } from '@web3d/project-model';
+import { importThirdPartyHtml } from '@web3d/web-source-parser';
 import {
   addEntity, defaultComponent, removeEntity, renameEntity, reparentEntity, setComponent,
   toggleVisibility,
@@ -12,6 +13,7 @@ import {
 } from '@web3d/scene-model';
 import licenses from '../../../../licenses.json';
 import { AiGenerationPanel } from '../layout/ai/AiGenerationPanel.tsx';
+import { HtmlAstEditor } from '../layout/ast/HtmlAstEditor.tsx';
 import { CodeWorkspace } from '../layout/code/CodeWorkspace.tsx';
 import { BottomPanel } from '../layout/BottomPanel.tsx';
 import { BlueprintPanel } from '../layout/BlueprintPanel.tsx';
@@ -208,7 +210,7 @@ export function App() {
   const handleLoad = () => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.json,.ggb,application/json,application/zip';
+    input.accept = '.json,.ggb,.html,.htm,application/json,application/zip,text/html';
     input.setAttribute('data-load-input', 'true');
     input.onchange = async () => {
       const file = input.files?.[0];
@@ -220,6 +222,14 @@ export function App() {
           dispatch({ type: 'load-project', project: outcome.project });
           log(outcome.message);
           for (const warning of outcome.warnings) log(`GGB 导入提示：${warning}`);
+          return;
+        }
+        if (/\.html?$/i.test(file.name)) {
+          const text = new TextDecoder().decode(bytes);
+          const result = importThirdPartyHtml([{ path: file.name, content: text }]);
+          dispatch({ type: 'set-source-files', files: result.files });
+          setOfficeDrawer('ast');
+          log(`已打开第三方 HTML：${file.name} · ${result.stats.htmlNodes} AST 节点 · ${result.editableBlocks.length} 可编辑块`);
           return;
         }
         const raw = JSON.parse(new TextDecoder().decode(bytes)) as unknown;
@@ -358,7 +368,7 @@ export function App() {
   const systemDocs = catalogToDocsLines(buildOfficeCommandCatalog());
   const drawerLabels: Record<OfficeDrawerId, string> = {
     inspector: '对象检查器', blueprints: '蓝图编辑器', scene: '场景树与资源',
-    console: '生成代码 / 控制台 / 数据表', ai: 'AI 生成（三段式提示词 + 内嵌 Vite）', code: '原始代码 ↔ Vite 编译产物', properties: '页面与属性',
+    console: '生成代码 / 控制台 / 数据表', ai: 'AI 生成（三段式提示词 + 内嵌 Vite）', code: '原始代码 ↔ Vite 编译产物', ast: '第三方 HTML / DOM · AST 可编辑内核', properties: '页面与属性',
   };
 
   return (
@@ -521,6 +531,14 @@ export function App() {
               <CodeWorkspace
                 project={project}
                 onChangeSourceFiles={(files) => dispatch({ type: 'set-source-files', files })}
+                onLog={log}
+              />
+            )}
+            {officeDrawer === 'ast' && (
+              <HtmlAstEditor
+                project={project}
+                onChangeSourceFiles={(files) => dispatch({ type: 'set-source-files', files })}
+                onLoadProject={(loaded) => dispatch({ type: 'load-project', project: loaded })}
                 onLog={log}
               />
             )}

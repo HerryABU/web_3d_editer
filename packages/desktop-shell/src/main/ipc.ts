@@ -26,6 +26,10 @@ export interface DesktopIpcOptions {
   readVendorAsset?: (file: string) => Promise<Uint8Array>;
   /** 离屏渲染页面并重采样为缩略图；未注入时 IPC 返回 null */
   renderThumbnail?: (html: string, options: ThumbnailOptions) => Promise<RenderedThumbnail>;
+  /** 主进程直连拉取外源 HTML；未注入时返回 null */
+  fetchUrlHtml?: (url: string) => Promise<{ html: string; finalUrl: string; status: number; bytes: number }>;
+  /** Rust + C++ + Node/V8 三层 AST 内核 */
+  astKernel?: { parse: (source: string, fragment?: boolean) => unknown; edit: (source: string, edit: unknown, fragment?: boolean) => unknown };
   /** 原生扩展层状态（Rust / C++）；未注入时返回空数组 */
   nativeInfo?: () => DesktopNativeLayer[];
   /** 原生加速 .ggb 导入；未注入时返回 null（渲染进程回退纯 TS） */
@@ -150,6 +154,25 @@ export function registerDesktopIpc(options: DesktopIpcOptions): void {
     if (!importGgb) return null;
     if (!(bytes instanceof Uint8Array) || bytes.length === 0) throw new TypeError('importGgb 需要非空字节数组');
     return importGgb(bytes);
+  });
+
+  ipc.handle(DESKTOP_CHANNELS.fetchUrlHtml, async (_event: unknown, url: unknown) => {
+    if (!options.fetchUrlHtml) return null;
+    if (typeof url !== 'string' || !url) throw new TypeError('fetchUrlHtml 需要 URL 字符串');
+    return options.fetchUrlHtml(url);
+  });
+
+  const astKernel = options.astKernel;
+  ipc.handle(DESKTOP_CHANNELS.parseHtmlAst, async (_event: unknown, source: unknown, fragment: unknown) => {
+    if (!astKernel) return null;
+    if (typeof source !== 'string') throw new TypeError('parseHtmlAst 需要 HTML 字符串');
+    return astKernel.parse(source, fragment === true);
+  });
+
+  ipc.handle(DESKTOP_CHANNELS.editHtmlAst, async (_event: unknown, source: unknown, editOp: unknown, fragment: unknown) => {
+    if (!astKernel) return null;
+    if (typeof source !== 'string' || !editOp || typeof editOp !== 'object') throw new TypeError('editHtmlAst 需要源码与编辑描述');
+    return astKernel.edit(source, editOp, fragment === true);
   });
 
   ipc.on(DESKTOP_CHANNELS.minimize, () => options.getWindow()?.minimize());

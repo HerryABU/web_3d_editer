@@ -19,6 +19,7 @@ export function FileTab(props: { actions: OfficeRibbonActions }) {
       <div className="ribbon-group">
         <span className="ribbon-group-title">打开 / 保存</span>
         <div className="ribbon-group-row">
+          <button className="ribbon-command" data-open-ast onClick={() => a.onOpenDrawer('ast')}>导入 / 编辑第三方 HTML（AST）</button>
           <button className="ribbon-command" data-load onClick={a.onLoad}>打开 .json / .ggb</button>
           <button className="ribbon-command" data-save onClick={a.onSave}>保存 .web3d.json</button>
           <button className="ribbon-command" onClick={a.onToggleTheme}>{a.theme === 'light' ? '切换深色主题' : '切换浅色主题'}</button>

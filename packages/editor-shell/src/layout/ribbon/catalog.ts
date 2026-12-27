@@ -7,8 +7,8 @@ import { SLIDE_LAYOUT_CATALOG } from '@web3d/project-model';
 import { getTemplateLookup } from '@web3d/codegen-templates';
 import { templatesForEngine } from '@web3d/graph-model';
 
-export type OfficeTabId = 'file' | 'home' | 'insert' | 'formula' | 'motion' | 'blueprint' | 'scene' | 'ai' | 'code' | 'publish';
-export type OfficeDrawerId = 'inspector' | 'blueprints' | 'scene' | 'console' | 'ai' | 'code' | 'properties';
+export type OfficeTabId = 'file' | 'home' | 'insert' | 'formula' | 'motion' | 'blueprint' | 'scene' | 'ai' | 'code' | 'ast' | 'publish';
+export type OfficeDrawerId = 'inspector' | 'blueprints' | 'scene' | 'console' | 'ai' | 'code' | 'ast' | 'properties';
 
 export interface OfficeTabDescriptor {
   id: OfficeTabId;
@@ -26,6 +26,7 @@ export const OFFICE_TABS: readonly OfficeTabDescriptor[] = [
   { id: 'scene', label: '3D 场景', hint: '预制体、场景树、检查器、投影与 Gizmo' },
   { id: 'ai', label: 'AI 生成', hint: '用户提示词 + 系统提示词 + 系统功能文档 → React/Vue 生成与编译' },
   { id: 'code', label: '源码与编译', hint: '原始代码 ↔ 内嵌 Vite 编译产物双视图与预览' },
+  { id: 'ast', label: '第三方 HTML', hint: '任意 HTML / DOM 抓取 → AST 化 → 逐节点编辑与画布映射' },
   { id: 'publish', label: '发布', hint: 'HTML / PDF / ZIP / GGB / 放映' },
 ];
 
@@ -64,6 +65,9 @@ export function buildOfficeCommandCatalog(): OfficeCommandCatalog {
       '导出 HTML 可选附带 ggbApplet 兼容运行时与 GeoGebra 脚本',
       'Rust ZIP 索引 + XML 脚本扫描、C++ RFC1951 解压 + CRC32、Node.js vm 语法诊断',
       '内嵌 Node.js + Vite 运行时，编译 AI 生成的 React 19 / Vue 3 项目',
+      'Rust/C++/Node.js 三层 AST 内核：Rust 结构索引、C++ 源码精确补丁、Node/V8 WHATWG 树 + Acorn/PostCSS',
+      '任意第三方 HTML / 超大体量外源页面 / 浏览器 DOM outerHTML 导入为可编辑 AST，并映射到 16:9 画布',
+      '主进程直连拉取外源 URL DOM（无 CORS 限制）',
       'Three.js 0.188 / Babylon.js 9.40 / Rapier / Havok 物理引擎',
     ],
   };

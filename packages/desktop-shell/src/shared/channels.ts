@@ -13,6 +13,9 @@ export const DESKTOP_CHANNELS = {
   compileProject: 'web3d:desktop:compile-project',
   compileSource: 'web3d:desktop:compile-source',
   bundleVirtual: 'web3d:desktop:bundle-virtual',
+  fetchUrlHtml: 'web3d:desktop:fetch-url-html',
+  parseHtmlAst: 'web3d:desktop:parse-html-ast',
+  editHtmlAst: 'web3d:desktop:edit-html-ast',
 } as const;
 
 export type DesktopChannel = (typeof DESKTOP_CHANNELS)[keyof typeof DESKTOP_CHANNELS];
@@ -90,6 +93,12 @@ export interface DesktopBridge {
   bundleVirtual?: (
     files: Array<{ path: string; content: string }>, entry: string,
   ) => Promise<DesktopNativeBundleResult | null>;
+  /** 主进程直连拉取任意外源 HTML（绕过 CORS），供 AST 内核解析 */
+  fetchUrlHtml?: (url: string) => Promise<{ html: string; finalUrl: string; status: number; bytes: number } | null>;
+  /** Rust + C++ + Node/V8 三层 AST 内核解析 */
+  parseHtmlAst?: (source: string, fragment?: boolean) => Promise<unknown>;
+  /** 三层 AST 内核编辑：C++ 应用精确源码补丁 */
+  editHtmlAst?: (source: string, edit: unknown, fragment?: boolean) => Promise<unknown>;
 }
 
 export interface DesktopNativeCompileResult {

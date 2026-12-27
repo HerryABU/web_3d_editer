@@ -628,3 +628,43 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .spa-step-block { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .spa-step-open { align-self: flex-start; margin-top: 4px; border: 1px solid var(--accent); border-radius: 4px; background: transparent; color: var(--accent); cursor: pointer; font: inherit; padding: 2px 7px; }
 .code-parse-summary { padding: 4px 10px; font-size: 10px; color: var(--muted); border-bottom: 1px solid var(--border); background: var(--panel-sunken); }
+
+/* ===== 第三方 HTML / DOM · Rust/C++/Node AST 可编辑内核 ===== */
+.office-drawer[data-office-drawer="ast"] { width: min(1280px, 86vw); flex-basis: min(1280px, 86vw); }
+.ast-editor { flex: 1; display: flex; flex-direction: column; min-height: 0; font-size: 12px; color: var(--text); }
+.ast-toolbar, .ast-status { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+.ast-toolbar button, .ast-dom-bar button, .ast-inspector button { border: 1px solid var(--border); border-radius: 4px; background: var(--panel); color: var(--text); padding: 4px 8px; font: inherit; cursor: pointer; }
+.ast-toolbar button:hover, .ast-dom-bar button:hover, .ast-inspector button:hover { border-color: var(--accent); color: var(--accent); }
+.ast-status { font-size: 11px; color: var(--muted); background: var(--panel-alt); }
+.ast-warn { color: var(--warn, #d97706); }
+.ast-dom-bar { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--border); background: var(--panel-alt); }
+.ast-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.1fr 1fr 1.1fr 0.9fr; }
+.ast-pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-right: 1px solid var(--border); }
+.ast-pane:last-child { border-right: none; }
+.ast-tree { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.ast-tree-head, .ast-source-head, .ast-inspector-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 8px; border-bottom: 1px solid var(--border); background: var(--panel-alt); font-size: 11px; color: var(--muted); }
+.ast-tree-list { flex: 1; overflow: auto; }
+.ast-tree-row { display: flex; align-items: center; gap: 6px; width: 100%; border: none; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); text-align: left; font: inherit; padding-top: 3px; padding-bottom: 3px; cursor: pointer; }
+.ast-tree-row.active { background: var(--ribbon-tab-active-bg); }
+.ast-tree-tag { font-weight: 600; color: var(--accent); white-space: nowrap; }
+.ast-tree-summary { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 10px; }
+.ast-tree-line { font-size: 10px; color: var(--muted); white-space: nowrap; }
+.ast-tree-more { padding: 6px 10px; font-size: 10px; color: var(--muted); }
+.ast-inspector { flex: 1; overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.ast-inspector.empty, .ast-empty { padding: 16px; color: var(--muted); }
+.ast-inspector-head { margin: -8px -8px 0; }
+.ast-section-title { font-size: 10px; color: var(--muted); font-weight: 600; }
+.ast-field-row { display: flex; align-items: flex-end; gap: 4px; flex-wrap: wrap; }
+.ast-field-row label { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 80px; color: var(--muted); font-size: 10px; }
+.ast-field-row input, .ast-field-row textarea, .ast-attr-row input, .ast-dom-bar input, .ast-dom-bar textarea { border: 1px solid var(--border); border-radius: 4px; background: var(--panel-alt); color: var(--text); font: inherit; padding: 4px 6px; }
+.ast-field-row input, .ast-attr-row input, .ast-dom-bar input { width: 100%; box-sizing: border-box; }
+.ast-field-row textarea, .ast-dom-bar textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.ast-attrs, .ast-actions { display: flex; flex-direction: column; gap: 4px; }
+.ast-attr-row { display: grid; grid-template-columns: 84px 1fr 26px; align-items: center; gap: 4px; }
+.ast-attr-name { font-size: 10px; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ast-files { display: flex; gap: 4px; overflow-x: auto; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+.ast-files button { border: 1px solid var(--border); border-radius: 4px; background: var(--panel); color: var(--muted); font: inherit; padding: 2px 6px; cursor: pointer; white-space: nowrap; }
+.ast-files button.active { border-color: var(--accent); color: var(--accent); }
+.ast-source { flex: 1; min-height: 0; resize: none; border: none; outline: none; padding: 8px; background: var(--panel-alt); color: var(--text); font: 11px/1.5 ui-monospace, Consolas, monospace; }
+.ast-preview { flex: 1; min-height: 0; width: 100%; border: none; background: #fff; }
+.ast-dom-bar .ast-field-row { flex-wrap: nowrap; }

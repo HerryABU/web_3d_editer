@@ -13,6 +13,8 @@ import { attachDesktopProbe } from './probe.ts';
 import { renderHtmlThumbnail, renderHtmlToPdf } from './page-render.ts';
 import { compileGeneratedProject } from './vite-runtime.ts';
 import { createMainWindow } from './window.ts';
+import { createAstKernel } from './ast-kernel.ts';
+import { fetchUrlHtml } from './html-fetch.ts';
 import { readVendorAsset } from './vendor-assets.ts';
 
 let mainWindow: BrowserWindow | null = null;
@@ -87,6 +89,14 @@ if (!app.requestSingleInstanceLock()) {
       compileProject: (files, framework) => compileGeneratedProject(files, framework),
       compileSource: (source) => compileSourceNative(source, nativeRuntime),
       bundleVirtual: (files, entry) => bundleVirtualNative(files, entry, nativeRuntime),
+      astKernel: (() => {
+        const kernel = createAstKernel(nativeRuntime);
+        return {
+          parse: (source: string, fragment?: boolean) => kernel.parse(source, fragment),
+          edit: (source: string, edit: unknown, fragment?: boolean) => kernel.edit(source, edit as Parameters<typeof kernel.edit>[1], fragment),
+        };
+      })(),
+      fetchUrlHtml: (url) => fetchUrlHtml(url),
       versions: {
         app: app.getVersion(),
         electron: process.versions.electron,

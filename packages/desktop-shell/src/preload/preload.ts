@@ -29,6 +29,9 @@ const bridge: DesktopBridge = {
   compileProject: (files, framework) => ipcRenderer.invoke(DESKTOP_CHANNELS.compileProject, files, framework) as Promise<DesktopCompileResult | null>,
   compileSource: (source) => ipcRenderer.invoke(DESKTOP_CHANNELS.compileSource, source) as Promise<DesktopNativeCompileResult | null>,
   bundleVirtual: (files, entry) => ipcRenderer.invoke(DESKTOP_CHANNELS.bundleVirtual, files, entry) as Promise<DesktopNativeBundleResult | null>,
+  fetchUrlHtml: (url: string) => ipcRenderer.invoke(DESKTOP_CHANNELS.fetchUrlHtml, url) as Promise<{ html: string; finalUrl: string; status: number; bytes: number } | null>,
+  parseHtmlAst: (source: string, fragment?: boolean) => ipcRenderer.invoke(DESKTOP_CHANNELS.parseHtmlAst, source, fragment),
+  editHtmlAst: (source: string, edit: unknown, fragment?: boolean) => ipcRenderer.invoke(DESKTOP_CHANNELS.editHtmlAst, source, edit, fragment),
 };
 
 contextBridge.exposeInMainWorld('web3dDesktop', bridge);

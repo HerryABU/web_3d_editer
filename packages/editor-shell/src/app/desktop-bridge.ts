@@ -82,6 +82,11 @@ export interface DesktopBridgeLike {
   compileProject?: (
     files: Array<{ path: string; content: string }>, framework: 'react' | 'vue',
   ) => Promise<DesktopCompileResultLike | null>;
+  /** 主进程直连拉取外源 HTML（无 CORS） */
+  fetchUrlHtml?: (url: string) => Promise<{ html: string; finalUrl: string; status: number; bytes: number } | null>;
+  /** Rust + C++ + Node/V8 三层 AST 内核 */
+  parseHtmlAst?: (source: string, fragment?: boolean) => Promise<unknown>;
+  editHtmlAst?: (source: string, edit: unknown, fragment?: boolean) => Promise<unknown>;
 }
 
 /** 只接受由桌面壳 preload 注入且带 info() 的对象，避免页面里被任意对象冒充。 */
