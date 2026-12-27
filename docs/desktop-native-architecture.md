@@ -248,3 +248,19 @@ Electron 40.8.5 实测（`file://` 桌面运行时，主进程直接调用页面
   7. NSIS `Setup.exe` 以静默参数 `/S /D=...` 真实安装成功，安装目录文件齐全；
   8. 已安装 NSIS 实例 Vite 编译由内置独立 `node.exe` 完成（`standalone=true`）；
   9. 已安装 NSIS 实例三种内核模式切换同样全部通过。
+
+## 跨平台 Node.js/Vite 运行时嵌入与三端 Release 发行（2026-12-27）
+
+- **按目标 OS/CPU 嵌入官方独立 Node 与 Vite 原生模块**：`scripts/build/build-node-runtime.mjs` 支持 `--platform=win32|darwin|linux`、`--arch=x64|arm64` 与 `--node-version`：
+  - 下载官方 Node 发行包（win 为 `win-x64.zip` 内 `node.exe`、linux 为 `linux-x64.tar.xz` 内 `bin/node`、darwin 为 `darwin-*.tar.gz` 内 `bin/node`）与同版本 `LICENSE`，写入 `runtime/node/<platform>-<arch>/` 并赋 `0755`；CI（`GITHUB_ACTIONS=true`）优先从 `nodejs.org/dist` 下载，本地优先 npmmirror 镜像，失败自动切换备用源。同时把 `runtime/node` 下非目标平台的目录 rename 到系统临时目录，保证**每个安装包只带自己平台的 Node 二进制**（不会混带三个系统共 300MB 的二进制）。
+  - **Vite 原生二进制跨平台匹配**：`esbuild` 与 `rollup` 各自依赖平台专属的 `@esbuild/<os>-<arch>` 与 `@rollup/rollup-<os>-<arch>-<abi>`（win 为 `msvc`、linux 为 `gnu`、darwin 无 ABI 后缀）。脚本收集纯 JS 闭包时先排除所有平台原生包，再按目标平台从本地 `node_modules` 复制（缺失时从 npm registry 下载 tarball 解包），保证 Linux/mac 包内嵌的是 ELF / Mach-O 原生二进制而非 Windows `.exe`。
+- **三端打包格式（`electron-builder.yml` + `package-installer.mjs`）**：
+  - Windows：`nsis`（`Web3D-Studio-Setup-<ver>-win-<arch>.exe` 安装版）+ `zip`（`Web3D-Studio-Green-<ver>-win-<arch>.zip` 绿色版，解压直接运行 `Web3D Studio.exe`）。
+  - Linux：`deb` + `rpm`（安装包）+ `AppImage` + `tar.gz`（绿色版，解压运行 `web3d-studio`）。
+  - macOS：`dmg`（安装镜像）+ `zip`（绿色版 `.app`），同时支持 Apple Silicon `arm64`（`macos-latest` runner）与 Intel `x64`（`macos-15-intel` runner，官方 Intel 标签支持至 2027-08）。mac 默认 `identity: null` 不签名构建，文档说明右键打开或 `xattr -cr`。
+  - `package-installer.mjs` 支持 `--platform/--arch/--targets` 参数，打包后按目标扩展名校验产物齐全、检查大小并输出 `SHA256SUMS-<platform>-<arch>.txt`；移除写死的 `electronDist: node_modules/electron/dist`，改由 electron-builder 按目标 OS/arch 拉取匹配的 Electron 发行包。
+- **权限保障（`packages/desktop-shell/scripts/after-pack.cjs`）**：非 Windows 目标打包后自动将 `resources/runtime/node/*/node`、`@esbuild/*/bin/esbuild` 及原生 `.node` 设置为 `0755`，防止解压或安装后因可执行权限缺失无法启动。
+- **GitHub Release 流水线（`.github/workflows/release.yml`）**：此前 Release 从未运行是因为仓库没有推过 `v*` tag 或手动触发，且旧配置只打 win NSIS。现改为：
+  1. `quality` job 先在 `windows-latest` 跑 licenses/deps/tsc/npm test 全量质量门；
+  2. `build` 矩阵 4 个原生 runner（`windows-latest`、`ubuntu-latest`、`macos-latest`、`macos-15-intel`）各自编译本平台 `.node` 并打出全部安装版与绿色版，`fail-fast: false` 避免单台 macOS 排队超时取消其他平台（GitHub macOS arm64 高峰排队超过 15 分钟会触发 `not acquired by Runner` 自动取消）；
+  3. `publish` job 下载全部 `packages-*` artifacts，先按文件名模式核对 win/linux/mac 安装版与绿色版齐全，再通过 `softprops/action-gh-release@v2` 统一创建一个 GitHub Release 上传全部附件。触发方式：`push` 标签 `v*` 或 `workflow_dispatch`（可传 `tag_name`）。

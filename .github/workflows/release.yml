@@ -4,14 +4,25 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release tag (e.g. v0.1.0). Defaults to current git tag or v0.1.0 when dispatched on a branch.'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ inputs.tag_name || github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  release:
-    name: Build installer & publish GitHub Release
+  quality:
+    name: Quality gate before release
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -28,25 +39,150 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build native kernel
+      - name: Build native kernel (Rust + C++)
+        shell: bash
         run: node scripts/native/build-native.mjs
 
       - name: Quality gate
+        shell: bash
         run: |
           npm run check:licenses
           npm run check:dependencies
           npx tsc --noEmit
           npm test
 
-      - name: Build desktop shell + installer
-        run: |
-          npm run desktop:build
-          npm run build:node-runtime
-          node scripts/desktop/package-installer.mjs
+  build:
+    name: Build ${{ matrix.label }} packages
+    needs: quality
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      # 单个平台排队超时或打包异常不影响其他平台产物；publish 汇总已产出的全部包并明确校验
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: win-x64
+            nodePlatform: win32
+            arch: x64
+            targets: nsis,zip
+          - os: ubuntu-latest
+            label: linux-x64
+            nodePlatform: linux
+            arch: x64
+            targets: deb,rpm,AppImage,tar.gz
+          - os: macos-latest
+            label: mac-arm64
+            nodePlatform: darwin
+            arch: arm64
+            targets: dmg,zip
+          - os: macos-15-intel
+            label: mac-x64
+            nodePlatform: darwin
+            arch: x64
+            targets: dmg,zip
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Publish GitHub Release
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build native kernel for ${{ matrix.nodePlatform }}-${{ matrix.arch }}
+        shell: bash
+        run: node scripts/native/build-native.mjs
+
+      - name: Package ${{ matrix.label }} installers and green editions
+        shell: bash
+        env:
+          WEB3D_PACKAGE_OUTPUT_DIR: release
+        run: |
+          node scripts/desktop/package-installer.mjs \
+            --platform="${{ matrix.nodePlatform }}" \
+            --arch="${{ matrix.arch }}" \
+            --targets="${{ matrix.targets }}"
+
+      - name: Upload ${{ matrix.label }} artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.label }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            packages/desktop-shell/release/*.exe
+            packages/desktop-shell/release/*.zip
+            packages/desktop-shell/release/*.deb
+            packages/desktop-shell/release/*.rpm
+            packages/desktop-shell/release/*.AppImage
+            packages/desktop-shell/release/*.tar.gz
+            packages/desktop-shell/release/*.dmg
+            packages/desktop-shell/release/SHA256SUMS-*.txt
+
+  publish:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/') || inputs.tag_name != ''
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download all platform packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: packages-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Verify release assets cover Windows / Linux / macOS
+        shell: bash
+        run: |
+          ls -lh release-assets
+          for pattern in "Setup-*.exe" "Green-*.zip" "*.deb" "*.rpm" "*.AppImage" "*linux*.tar.gz" "*mac-arm64.dmg" "*mac-x64.dmg" "*mac-arm64.zip" "*mac-x64.zip"; do
+            if ! compgen -G "release-assets/$pattern" > /dev/null; then
+              echo "::error::缺少 Release 产物模式: $pattern"
+              exit 1
+            fi
+          done
+          echo "所有平台安装包与绿色版产物核对通过"
+
+      - name: Create GitHub Release and upload packages
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            release/Web3D-Studio-Setup-*.exe
+          tag_name: ${{ inputs.tag_name != '' && inputs.tag_name || github.ref_name }}
+          name: Web3D Studio ${{ inputs.tag_name != '' && inputs.tag_name || github.ref_name }}
           generate_release_notes: true
+          files: |
+            release-assets/*
+          body: |
+            ## Web3D Studio 桌面发行版（单一安装包支持三种内核模式 + 内嵌独立 Node.js / Vite 运行时）
+
+            ### 内置能力
+            - **桌面模式（非 WASM）**：桌面主进程调用本平台原生 Rust / C++ `.node` 内核；
+            - **服务器模式 · 用户处理模式（WASM）**：浏览器本地加载包内 `rust-core.wasm` / `cpp-render.wasm` 计算，源码不上传服务器；
+            - **服务器模式 · 服务器处理模式（非 WASM）**：执行 `Web3D Studio --server --port=8787`（或带 `--server` 参数启动对应可执行文件）直接作为服务器，由服务器进程的原生 `.node` 计算，外部浏览器也可接入；
+            - **自带独立 Node.js 运行时 + Vite 工具链**：每个包只内嵌其对应系统与 CPU 架构的官方独立 Node 二进制（`resources/runtime/node/<platform>-<arch>/node[.exe]`，附 LICENSE）与匹配平台的 esbuild / rollup 原生模块、「内嵌 Vite 编译」由独立 `node` 子进程执行，不依赖用户系统环境。
+
+            ### 各平台安装包与绿色版说明
+
+            | 平台 | 架构 | 安装版 | 绿色版（解压即用） |
+            | --- | --- | --- | --- |
+            | Windows | x64 | `Web3D-Studio-Setup-*.exe`（NSIS 安装程序） | `Web3D-Studio-Green-*.zip`（解压后运行 `Web3D Studio.exe`） |
+            | Linux | x64 | `*.deb`（Debian/Ubuntu）/ `*.rpm`（Fedora/RHEL/openSUSE） | `*.AppImage`（赋可执行权限直接运行）或 `*linux*.tar.gz`（解压运行 `web3d-studio`） |
+            | macOS | Apple Silicon (arm64) | `*mac-arm64.dmg` | `*mac-arm64.zip`（解压得到 `Web3D Studio.app`） |
+            | macOS | Intel (x64) | `*mac-x64.dmg` | `*mac-x64.zip`（解压得到 `Web3D Studio.app`） |
+
+            ### 使用提示
+            - **校验完整性**：每个平台包附带 `SHA256SUMS-*.txt`。
+            - **macOS 未签名构建**：首次打开如被 Gatekeeper 拦截，可右键应用选「打开」，或在终端执行 `xattr -cr "/path/to/Web3D Studio.app"`。
+            - **Linux 绿色版**：AppImage 首次使用请先 `chmod +x *.AppImage`；tar.gz 解压后运行目录内 `web3d-studio`。
+
+            ### 提交与构建日志
+            以下为本版本自动生成的提交变更记录：
