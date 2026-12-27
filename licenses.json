@@ -101,6 +101,14 @@
       "from": "package.json"
     },
     {
+      "name": "acorn",
+      "version": "8.19.2",
+      "license": "MIT",
+      "path": "node_modules\\acorn",
+      "declaredVersion": "8.19.2",
+      "from": "packages\\web-source-parser\\package.json"
+    },
+    {
       "name": "algebrite",
       "version": "1.4.0",
       "license": "MIT",
@@ -141,12 +149,28 @@
       "from": "package.json"
     },
     {
+      "name": "parse5",
+      "version": "7.3.0",
+      "license": "MIT",
+      "path": "node_modules\\parse5",
+      "declaredVersion": "7.3.0",
+      "from": "packages\\web-source-parser\\package.json"
+    },
+    {
       "name": "playcanvas",
       "version": "2.25.0",
       "license": "MIT",
       "path": "node_modules\\playcanvas",
       "declaredVersion": "2.25.0",
       "from": "package.json"
+    },
+    {
+      "name": "postcss",
+      "version": "8.5.35",
+      "license": "MIT",
+      "path": "node_modules\\postcss",
+      "declaredVersion": "8.5.35",
+      "from": "packages\\web-source-parser\\package.json"
     },
     {
       "name": "prettier",

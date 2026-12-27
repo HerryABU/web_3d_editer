@@ -7,5 +7,10 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "acorn": "8.19.2",
+    "parse5": "7.3.0",
+    "postcss": "8.5.35"
   }
 }
