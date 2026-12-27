@@ -1,7 +1,7 @@
 // 构建内嵌 Node.js + Vite 运行时（打包进桌面壳 resources/runtime）。
 // 用法：node scripts/build/build-node-runtime.mjs
 // 仅复制 Vite / React / Vue 编译链所需的依赖闭包，避免把整个仓库 node_modules 打进安装包。
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -40,7 +40,7 @@ function collectClosure() {
 }
 
 const names = collectClosure();
-rmSync(targetModules, { recursive: true, force: true });
+// 不删除旧目录（Windows safe-delete 对大目录易超时），直接覆盖同步
 mkdirSync(targetModules, { recursive: true });
 for (const name of names) {
   const sourceDir = dirname(packageJsonPath(name));

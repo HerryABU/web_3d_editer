@@ -121,3 +121,7 @@
 ## 7. 原始源码 / Vite 编译产物双视图与 PPT 式控件
 
 用户编辑的纯原始代码保存在 `ProjectDocument.sourceFiles`，Vite 编译产物按需由内嵌运行时生成，两者在「源码与编译」选项卡双栏展示、预览并分别下载；按钮 / 下拉 / 输入 / 复选 / 滑块均为可绑定变量的 16:9 画布控件，支持智能吸附对齐与网格控制。详见 `docs/office-ribbon-and-ai.md` 第 6 节。
+
+## 8. 原生编译内核（无 wasm）、SPA 步骤与 AGPL-3.0
+
+编辑器内核由 Rust 静态分析 + C++ 行索引/UTF-8 校验 + 内嵌 Node.js 原生 esbuild 组成，已移除 esbuild-wasm；生成代码与蓝图归入选项卡页面；区分 SPA（逐步展开）与多 HTML 文件，并配鲁棒 HTML/JS/CSS 解析。本项目许可证为 AGPL-3.0，详见 `docs/native-kernel-and-agpl.md`。

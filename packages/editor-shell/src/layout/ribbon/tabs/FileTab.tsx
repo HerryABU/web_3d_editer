@@ -43,7 +43,7 @@ export function FileTab(props: { actions: OfficeRibbonActions }) {
               <option value="babylonjs">Babylon.js</option>
             </select>
           </label>
-          <button className="ribbon-command" onClick={() => a.onOpenDrawer('console')}>代码 / 控制台 / 数据表</button>
+          <button className="ribbon-command" data-open-console onClick={() => a.onOpenDrawer('console')}>生成代码 / 控制台 / 数据表</button>
         </div>
       </div>
     </div>
