@@ -26,6 +26,7 @@ test('默认块坐标与清洗：错开、限制在画布内、拒绝非法画�
   assert.equal(clamped!.y, SLIDE_HEIGHT - 28);
   assert.equal(clamped!.z, 20);
   assert.equal(sanitizePageCanvas({ mode: 'free' })?.width, SLIDE_WIDTH);
+  assert.equal(sanitizePageCanvas({ mode: 'flow' })?.mode, 'free', '旧文档流归一为 PPT 画布');
   assert.equal(sanitizePageCanvas({ mode: 'other' }), undefined);
 });
 
@@ -44,4 +45,25 @@ test('coerceProject 保留合法画布与块坐标，清洗越界值', () => {
   const coerced = coerceProject(raw)!;
   assert.deepEqual(coerced.pages[0].canvas, { width: 1280, height: 720, mode: 'free' });
   assert.deepEqual(coerced.pages[0].blocks[0].frame, { x: 120, y: 90, w: 300, h: 120, z: 3 });
+});
+
+test('旧版 Word 文档流项目加载后统一变成 PPT 画布，缺坐标块自动补默认坐标', () => {
+  const project = createBlankProject({ name: '旧项目' });
+  const legacy = {
+    ...project,
+    pages: [{
+      ...project.pages[0],
+      canvas: { width: 1280, height: 720, mode: 'flow' },
+      blocks: [
+        { ...project.pages[0].blocks[0], id: 'b1', type: 'heading', title: '', text: '标题', dynamic: false },
+        { ...project.pages[0].blocks[0], id: 'b2', type: 'paragraph', title: '', text: '正文', dynamic: false },
+      ],
+    }],
+  };
+  const coerced = coerceProject(legacy)!;
+  assert.deepEqual(coerced.pages[0].canvas, { width: 1280, height: 720, mode: 'free' });
+  assert.deepEqual(coerced.pages[0].blocks[0].frame, defaultBlockFrame('heading', 0, 1));
+  assert.deepEqual(coerced.pages[0].blocks[1].frame, defaultBlockFrame('paragraph', 1, 2));
+  const updated = updatePage(project.pages, project.pages[0].id, { canvas: { width: 1280, height: 720, mode: 'flow' } });
+  assert.equal(updated[0].canvas?.mode, 'free');
 });

@@ -79,10 +79,10 @@ export function sanitizeBlockFrame(raw: unknown, fallback?: BlockFrame): BlockFr
   };
 }
 
-/** 只接受 1280×720 的 free / flow 画布设置。 */
+/** 只接受 1280×720 PPT 画布；旧版 flow 文档流加载时自动归一为 free。 */
 export function sanitizePageCanvas(raw: unknown): PageCanvas | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const entry = raw as Record<string, unknown>;
   if (entry.mode !== 'free' && entry.mode !== 'flow') return undefined;
-  return { width: SLIDE_WIDTH, height: SLIDE_HEIGHT, mode: entry.mode };
+  return { ...FREE_SLIDE_CANVAS };
 }

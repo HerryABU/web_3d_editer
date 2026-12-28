@@ -1,7 +1,6 @@
 import { createDefaultScene, type SceneDocument, type ViewportEngine } from '@web3d/scene-model';
 import type { ProjectDocument, ProjectMode, UiFramework } from '../types/index.ts';
-import { blankPages } from '../templates/index.ts';
-import { createModePages, findProjectTemplate } from '../templates/index.ts';
+import { blankPages, createModePages, findProjectTemplate, toSlidePages } from '../templates/index.ts';
 
 export interface CreateProjectOptions {
   mode?: ProjectMode;
@@ -26,7 +25,7 @@ export function createProject(options: CreateProjectOptions = {}): ProjectDocume
     mode,
     framework: options.framework || 'react',
     scene,
-    pages: options.blank ? blankPages(mode) : (template ? template.buildPages() : createModePages(mode)),
+    pages: toSlidePages(options.blank ? blankPages(mode) : (template ? template.buildPages() : createModePages(mode))),
   };
 }
 

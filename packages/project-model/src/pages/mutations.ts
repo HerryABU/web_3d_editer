@@ -1,5 +1,5 @@
 import {
-  createBlock, defaultLevelConfig, FREE_SLIDE_CANVAS,
+  createBlock, defaultLevelConfig, FREE_SLIDE_CANVAS, sanitizePageCanvas,
   type BlockType, type GameLevelConfig, type PageCanvas, type PageDocument, type PageKind, type TextBlock,
 } from '../types/index.ts';
 import { nextId } from '../utils/index.ts';
@@ -70,7 +70,8 @@ export function updatePage(
   pageId: string,
   patch: Partial<Pick<PageDocument, 'title' | 'subtitle' | 'kind' | 'canvas'>>,
 ): PageDocument[] {
-  return replacePage(pages, pageId, (page) => ({ ...page, ...patch }));
+  const canvas = patch.canvas ? sanitizePageCanvas(patch.canvas) : undefined;
+  return replacePage(pages, pageId, (page) => ({ ...page, ...patch, ...(canvas ? { canvas } : {}) }));
 }
 
 export function updateLevelConfig(

@@ -1,6 +1,6 @@
 import type { SceneDocument, ViewportEngine } from '@web3d/scene-model';
 import type { OutputMode, ProjectDocument, ProjectMode, ProjectScript, SourceFile, UiFramework } from '../types/index.ts';
-import { SCRIPT_EVENTS, SCRIPT_LANGUAGES, SCRIPT_ORIGINS, sanitizeBlockFrame, sanitizePageCanvas } from '../types/index.ts';
+import { defaultBlockFrame, FREE_SLIDE_CANVAS, SCRIPT_EVENTS, SCRIPT_LANGUAGES, SCRIPT_ORIGINS, sanitizeBlockFrame, sanitizePageCanvas } from '../types/index.ts';
 import { blankPages } from '../templates/index.ts';
 import { createProject } from './mutations.ts';
 
@@ -54,20 +54,18 @@ function sanitizeScripts(raw: unknown): ProjectScript[] | undefined {
   return out.length ? out : undefined;
 }
 
+/** 所有页面统一为 PPT 16:9 自由画布；旧版 Word 文档流或无坐标块自动补齐坐标。 */
 function sanitizePages(raw: unknown): ProjectDocument['pages'] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const pages = raw as ProjectDocument['pages'];
-  return pages.map((page) => {
-    const canvas = sanitizePageCanvas(page?.canvas);
-    return {
-      ...page,
-      ...(canvas ? { canvas } : {}),
-      blocks: (page?.blocks || []).map((block) => ({
-        ...block,
-        ...(block?.frame ? { frame: sanitizeBlockFrame(block.frame) } : {}),
-      })),
-    };
-  });
+  return pages.map((page) => ({
+    ...page,
+    canvas: sanitizePageCanvas(page?.canvas) || { ...FREE_SLIDE_CANVAS },
+    blocks: (page?.blocks || []).map((block, index) => ({
+      ...block,
+      frame: sanitizeBlockFrame(block?.frame, defaultBlockFrame(block?.type, index, index + 1)),
+    })),
+  }));
 }
 
 function sanitizeSourceFiles(raw: unknown): SourceFile[] | undefined {
