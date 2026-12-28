@@ -16,7 +16,7 @@
 | 选项卡 | 覆盖能力（源自真实代码目录） |
 |---|---|
 | 文件 | 新建空白项目（Three.js / Babylon.js）、模板库 `PROJECT_TEMPLATE_CATALOG`、打开 `.json/.ggb`、保存、主题、模式 / 框架 / 引擎、控制台抽屉 |
-| 开始 | 撤销 / 重做、一键版式 `SLIDE_LAYOUT_CATALOG`、常用块、16:9 画布 / 文档流切换、复制 / 删除、属性抽屉 |
+| 开始 | 撤销 / 重做、一键版式 `SLIDE_LAYOUT_CATALOG`、常用块、复制 / 删除、智能对齐、属性抽屉 |
 | 插入 | `BLOCK_CATALOG` 全部 11 类块 + 3D 演示大按钮（目录新增块会自动出现） |
 | 公式 | `FORMULA_PRESETS` 全部模板 + 动态变量取值表 |
 | 动作命令 | `MOTION_COMMAND_CATALOG` 全部 7 类（圆周 / 椭圆 / 抛物线 / 碰撞翻转 / 直线 / 正弦 / 环绕相机）+ 一句话命令输入 + 蓝图入口 |
