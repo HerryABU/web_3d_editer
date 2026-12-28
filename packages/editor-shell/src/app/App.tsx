@@ -291,12 +291,10 @@ export function App() {
     onSelectBlock: (id: string | null) => dispatch({ type: 'select-block', id }),
     onAddBlock: (blockType: BlockType, patch?: Partial<TextBlock>) => {
       if (!selectedPage) return;
-      const free = selectedPage.canvas?.mode === 'free';
-      let finalPatch = patch;
-      if (free && !patch?.frame) {
-        const maxZ = selectedPage.blocks.reduce((max, block) => Math.max(max, block.frame?.z ?? 0), 0);
-        finalPatch = { ...patch, frame: defaultBlockFrame(blockType, selectedPage.blocks.length, maxZ + 1) };
-      }
+      const finalPatch = patch?.frame ? patch : {
+        ...patch,
+        frame: defaultBlockFrame(blockType, selectedPage.blocks.length, selectedPage.blocks.reduce((max, block) => Math.max(max, block.frame?.z ?? 0), 0) + 1),
+      };
       dispatch({ type: 'add-block', pageId: selectedPage.id, blockType, afterBlockId: state.selectedBlockId, patch: finalPatch });
     },
     onSetVariable: (name: string, value: number) => dispatch({ type: 'set-project-variable', name, value }),
@@ -459,19 +457,12 @@ export function App() {
               selectedEntityId={state.selectedEntityId}
               onSelectPage={(id) => dispatch({ type: 'select-page', id })}
               onUpdatePage={pageActions.onUpdatePage}
-              onUpdateLevel={pageActions.onUpdateLevel}
-              onApplyLayout={pageActions.onApplyLayout}
               onSelectBlock={(id) => pageActions.onSelectBlock(id)}
               onAddBlock={pageActions.onAddBlock}
               onUpdateBlock={pageActions.onUpdateBlock}
-              onMoveBlock={pageActions.onMoveBlock}
               onRemoveBlock={pageActions.onRemoveBlock}
               onDuplicateBlock={pageActions.onDuplicateBlock}
-              onReorderBlock={pageActions.onReorderBlock}
-              onSetVariable={pageActions.onSetVariable}
               onSetEntryPage={pageActions.onSetEntryPage}
-              onOpenViewport={() => dispatch({ type: 'set-center-view', view: 'viewport' })}
-              hideRibbon
             />
           )}
         </div>
@@ -577,7 +568,7 @@ export function App() {
       <footer className="office-status-bar">
         <span>{project.outputMode === 'spa' ? `SPA · ${project.pages.length} 步骤` : `多 HTML · ${project.pages.length} 文件`} · {scene.engine === 'threejs' ? 'Three.js' : 'Babylon.js'} · {project.framework.toUpperCase()}</span>
         <span>{state.console[state.console.length - 1]?.text || '就绪'}</span>
-        <span>16:9 自由画布 · Office 选项卡</span>
+        <span>PPT 16:9 幻灯片画布 · Office 选项卡</span>
       </footer>
     </div>
   );

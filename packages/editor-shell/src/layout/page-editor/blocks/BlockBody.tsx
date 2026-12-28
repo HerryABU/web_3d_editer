@@ -19,7 +19,7 @@ export interface BlockBodyProps {
   onChange: (patch: Partial<TextBlock>) => void;
 }
 
-/** 所有块类型的行内编辑器：文档流页面与 16:9 自由画布共用同一套内容编辑体验。 */
+/** 所有块类型的行内编辑器：在 16:9 PPT 幻灯片画布上直接修改内容。 */
 export function BlockBody(props: BlockBodyProps) {
   const { block } = props;
   const scope = useMemo(() => projectScope(props.project), [props.project]);

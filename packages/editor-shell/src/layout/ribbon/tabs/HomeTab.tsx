@@ -1,11 +1,9 @@
-import { FREE_SLIDE_CANVAS } from '@web3d/project-model';
 import { smartAlignFrame, snapFrameToGrid } from '../../page-editor/canvas/canvas-math.ts';
 import { LayoutBar } from '../../page-editor/LayoutBar.tsx';
 import type { OfficeRibbonActions } from '../types.ts';
 
 export function HomeTab(props: { actions: OfficeRibbonActions }) {
   const { actions: a } = props;
-  const free = a.page?.canvas?.mode === 'free';
   return (
     <div className="ribbon-groups">
       <div className="ribbon-group">
@@ -31,9 +29,6 @@ export function HomeTab(props: { actions: OfficeRibbonActions }) {
       <div className="ribbon-group">
         <span className="ribbon-group-title">画布与对象</span>
         <div className="ribbon-group-row">
-          <button className="ribbon-command" data-canvas-mode onClick={() => a.onUpdatePage({ canvas: free ? { ...FREE_SLIDE_CANVAS, mode: 'flow' } : { ...FREE_SLIDE_CANVAS } })}>
-            {free ? '切为文档流' : '切为 16:9 自由画布'}
-          </button>
           <button className="ribbon-command" disabled={!a.selectedBlock} onClick={() => a.selectedBlock && a.onDuplicateBlock(a.selectedBlock.id)}>⧉ 复制选中块</button>
           <button className="ribbon-command" disabled={!a.selectedBlock} onClick={() => a.selectedBlock && a.onRemoveBlock(a.selectedBlock.id)}>× 删除选中块</button>
           <button className="ribbon-command" data-smart-align disabled={!a.selectedBlock?.frame} onClick={() => {

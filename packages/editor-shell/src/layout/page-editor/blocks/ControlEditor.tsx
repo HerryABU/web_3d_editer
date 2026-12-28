@@ -11,7 +11,7 @@ export interface ControlEditorProps {
   onChange: (patch: Partial<TextBlock>) => void;
 }
 
-/** 按钮 / 下拉 / 输入 / 复选 / 滑块的行内属性编辑（文档流与自由画布共用）。 */
+/** 按钮 / 下拉 / 输入 / 复选 / 滑块的行内属性编辑（PPT 画布通用）。 */
 export function ControlEditor(props: ControlEditorProps) {
   const { block, onChange } = props;
   return (

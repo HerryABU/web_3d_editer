@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import {
-  BLOCK_CATALOG, FREE_SLIDE_CANVAS, SLIDE_HEIGHT, SLIDE_WIDTH,
+  BLOCK_CATALOG, SLIDE_HEIGHT, SLIDE_WIDTH,
   defaultBlockFrame, type BlockFrame, type BlockType, type PageDocument, type ProjectDocument, type TextBlock,
 } from '@web3d/project-model';
 import { BlockBody } from '../blocks/BlockBody.tsx';
@@ -135,7 +135,6 @@ export function SlideCanvas(props: SlideCanvasProps) {
         <span className="canvas-sep" />
         <button type="button" className="canvas-mini" disabled={!selectedFrame} title="置于顶层" onClick={() => selectedFrame && commitFrame({ ...selectedFrame, z: maxZ + 1 })}>置顶</button>
         <button type="button" className="canvas-mini" disabled={!selectedFrame} title="置于底层" onClick={() => selectedFrame && commitFrame({ ...selectedFrame, z: 0 })}>置底</button>
-        <button type="button" className="canvas-mini canvas-mode-toggle" title="切换为文档流排版" onClick={() => props.onUpdatePage({ canvas: { ...FREE_SLIDE_CANVAS, mode: 'flow' } })}>切为文档流</button>
       </div>
       <div className="slide-canvas-viewport" ref={viewportRef}>
         <div
