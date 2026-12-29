@@ -46,6 +46,7 @@ export interface OfficeRibbonActions {
   onToggleWireframe: () => void;
   onFocus: () => void;
   onOpenViewport: () => void;
+  onOpenSceneWindow: () => void;
   onOpenPages: () => void;
   onPlay: () => void;
   onStop: () => void;

@@ -31,6 +31,7 @@ import { buildOfficeCommandCatalog, catalogToDocsLines, type OfficeDrawerId } fr
 import type { OfficeRibbonActions } from '../layout/ribbon/types.ts';
 import { ViewportPanel } from '../layout/ViewportPanel.tsx';
 import { currentDesktopBridge } from './desktop-bridge.ts';
+import { SceneEditorWindow } from './SceneEditorWindow.tsx';
 import { downloadBytes, downloadFile } from './download.ts';
 import { isGgbBytes, isGgbFileName, loadGgbProject, planGgbExport } from './ggb-io.ts';
 import {
@@ -50,6 +51,7 @@ export function App() {
   const [state, dispatch] = useReducer(workspaceReducer, undefined, () => createWorkspaceState('threejs'));
   const [focusTick, setFocusTick] = useState(0);
   const [officeDrawer, setOfficeDrawer] = useState<OfficeDrawerId | null>(null);
+  const [sceneWindowOpen, setSceneWindowOpen] = useState(false);
   const { theme, toggleTheme } = useTheme();
   const project = state.history.present;
   const scene = project.scene;
@@ -66,6 +68,38 @@ export function App() {
   const commit = useCallback((next: SceneDocument, label: string, coalesce = false) => {
     dispatch({ type: 'commit-scene', scene: next, label, coalesce });
   }, []);
+
+  const openSceneWindow = useCallback(() => {
+    if (desktopBridge?.openSceneEditor) {
+      void desktopBridge.openSceneEditor(scene, '3D 场景编辑').then((opened) => {
+        if (!opened) setSceneWindowOpen(true);
+      });
+    } else {
+      setSceneWindowOpen(true);
+    }
+  }, [desktopBridge, scene]);
+
+  useEffect(() => {
+    if (!desktopBridge?.onSceneEditorCommit) return;
+    return desktopBridge.onSceneEditorCommit((next) => {
+      if (next && typeof next === 'object') {
+        commit(next as SceneDocument, '独立窗口编辑 3D 场景');
+        dispatch({ type: 'log', entry: { level: 'info', text: '已保存独立 3D 窗口中的场景修改' } });
+      }
+    });
+  }, [desktopBridge, commit]);
+
+  // 主窗口关闭前提示保存：历史存在未保存编辑时交给浏览器 / Electron 原生确认框。
+  useEffect(() => {
+    const dirty = state.history.past.length + state.history.future.length > 0;
+    if (!dirty) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [state.history.past.length, state.history.future.length]);
 
   const selectedEntity = state.selectedEntityId ? scene.entities[state.selectedEntityId] || null : null;
   const activeBlueprint = state.selectedBlueprintId ? scene.blueprints[state.selectedBlueprintId] || null : null;
@@ -296,6 +330,7 @@ export function App() {
         frame: defaultBlockFrame(blockType, selectedPage.blocks.length, selectedPage.blocks.reduce((max, block) => Math.max(max, block.frame?.z ?? 0), 0) + 1),
       };
       dispatch({ type: 'add-block', pageId: selectedPage.id, blockType, afterBlockId: state.selectedBlockId, patch: finalPatch });
+      if (blockType === 'scene3d') openSceneWindow();
     },
     onSetVariable: (name: string, value: number) => dispatch({ type: 'set-project-variable', name, value }),
     onSetEntryPage: (pageId: string | null) => dispatch({ type: 'set-game-entry', pageId }),
@@ -355,6 +390,7 @@ export function App() {
     onToggleWireframe: () => dispatch({ type: 'toggle-wireframe' }),
     onFocus: () => setFocusTick((n) => n + 1),
     onOpenViewport: () => dispatch({ type: 'set-center-view', view: 'viewport' }),
+    onOpenSceneWindow: openSceneWindow,
     onOpenPages: () => dispatch({ type: 'set-center-view', view: 'pages' }),
     onPlay: handlePlay,
     onStop: () => dispatch({ type: 'set-playing', playing: false }),
@@ -565,6 +601,15 @@ export function App() {
           </aside>
         )}
       </main>
+      {sceneWindowOpen && (
+        <div className="scene-window-overlay" data-scene-window-overlay>
+          <SceneEditorWindow
+            initialScene={scene}
+            onCommit={(next) => { commit(next, '独立窗口编辑 3D 场景'); setSceneWindowOpen(false); }}
+            onClose={() => setSceneWindowOpen(false)}
+          />
+        </div>
+      )}
       <footer className="office-status-bar">
         <span>{project.outputMode === 'spa' ? `SPA · ${project.pages.length} 步骤` : `多 HTML · ${project.pages.length} 文件`} · {scene.engine === 'threejs' ? 'Three.js' : 'Babylon.js'} · {project.framework.toUpperCase()}</span>
         <span>{state.console[state.console.length - 1]?.text || '就绪'}</span>

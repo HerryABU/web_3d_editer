@@ -24,6 +24,12 @@ export const DESKTOP_CHANNELS = {
   checkGithubRelease: 'web3d:desktop:check-github-release',
   downloadGithubRelease: 'web3d:desktop:download-github-release',
   installGithubRelease: 'web3d:desktop:install-github-release',
+  openSceneEditor: 'web3d:desktop:open-scene-editor',
+  sceneEditorDirty: 'web3d:desktop:scene-editor-dirty',
+  sceneEditorCommit: 'web3d:desktop:scene-editor-commit',
+  sceneEditorInit: 'web3d:scene-editor:init',
+  sceneEditorSaveRequest: 'web3d:scene-editor:save-request',
+  sceneEditorCommitEvent: 'web3d:scene-editor:commit',
 } as const;
 
 export type DesktopChannel = (typeof DESKTOP_CHANNELS)[keyof typeof DESKTOP_CHANNELS];
@@ -129,6 +135,18 @@ export interface DesktopBridge {
   downloadGithubRelease?: () => Promise<{ filePath: string; size: number; sha256: string } | null>;
   /** 安装已下载的安装包并退出旧版 */
   installGithubRelease?: (filePath: string) => Promise<boolean>;
+  /** 打开独立 3D 场景编辑窗口（复用主窗口的场景文档，关闭时提示是否保存） */
+  openSceneEditor?: (scene: unknown, title?: string) => Promise<boolean>;
+  /** 标记独立 3D 窗口存在未保存修改 */
+  setSceneEditorDirty?: (dirty: boolean) => void;
+  /** 把独立 3D 窗口当前场景提交回主窗口 */
+  commitSceneEditor?: (scene: unknown) => void;
+  /** 订阅独立 3D 窗口初始化场景 */
+  onSceneEditorInit?: (handler: (scene: unknown, title?: string) => void) => () => void;
+  /** 订阅保存请求（用户点击「保存」关闭窗口时触发） */
+  onSceneEditorSaveRequest?: (handler: () => void) => () => void;
+  /** 主窗口订阅独立 3D 窗口提交的场景 */
+  onSceneEditorCommit?: (handler: (scene: unknown) => void) => () => void;
 }
 
 export interface DesktopNativeCompileResult {

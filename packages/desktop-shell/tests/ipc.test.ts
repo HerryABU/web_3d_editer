@@ -27,6 +27,7 @@ interface SetupInjections {
   readVendorAsset?: (file: string) => Promise<Uint8Array>;
   renderThumbnail?: (html: string, options: ThumbnailOptions) => Promise<RenderedThumbnail>;
   nativeInfo?: () => DesktopNativeLayer[];
+  openSceneEditor?: (scene: unknown, title?: string) => boolean;
 }
 
 function setup(injected: SetupInjections = {}) {
@@ -177,4 +178,16 @@ test('desktop ipc reports native layer status when injected', async () => {
   ];
   const withLayers = setup({ nativeInfo: () => layers });
   assert.deepEqual(await withLayers.handlers.get(DESKTOP_CHANNELS.nativeInfo)?.({}), layers);
+});
+
+test('desktop ipc opens dedicated 3D scene editor window only when injected', async () => {
+  const plain = setup();
+  assert.equal(await plain.handlers.get(DESKTOP_CHANNELS.openSceneEditor)?.({}, {}), false);
+  const calls: Array<{ scene: unknown; title?: string }> = [];
+  const injected = setup({
+    openSceneEditor: (scene, title) => { calls.push({ scene, title }); return true; },
+  });
+  const scene = { schemaVersion: 2, engine: 'threejs', entities: {}, rootIds: [] };
+  assert.equal(await injected.handlers.get(DESKTOP_CHANNELS.openSceneEditor)?.({}, scene, '3D 场景'), true);
+  assert.deepEqual(calls, [{ scene, title: '3D 场景' }]);
 });

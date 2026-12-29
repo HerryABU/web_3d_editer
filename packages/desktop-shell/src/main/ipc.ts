@@ -55,6 +55,8 @@ export interface DesktopIpcOptions {
   /** 原生编译内核：Rust + C++ + Node.js 原生 esbuild */
   compileSource?: (source: string) => Promise<DesktopNativeCompileResult>;
   bundleVirtual?: (files: Array<{ path: string; content: string }>, entry: string) => Promise<DesktopNativeBundleResult>;
+  /** 打开独立 3D 场景编辑窗口（注入于桌面主进程） */
+  openSceneEditor?: (scene: unknown, title?: string) => boolean;
   /** 依赖注入，便于在无 Electron 运行时的单测里验证频道行为 */
   ipc: Pick<IpcMain, 'handle' | 'on'>;
 }
@@ -257,6 +259,11 @@ export function registerDesktopIpc(options: DesktopIpcOptions): void {
     if (typeof filePath !== 'string' || !filePath) throw new TypeError('installGithubRelease 需要安装包路径');
     updater.install(filePath);
     return true;
+  });
+
+  ipc.handle(DESKTOP_CHANNELS.openSceneEditor, async (_event: unknown, scene: unknown, title?: unknown) => {
+    if (!options.openSceneEditor) return false;
+    return options.openSceneEditor(scene, typeof title === 'string' ? title : undefined);
   });
 
   ipc.on(DESKTOP_CHANNELS.minimize, () => options.getWindow()?.minimize());

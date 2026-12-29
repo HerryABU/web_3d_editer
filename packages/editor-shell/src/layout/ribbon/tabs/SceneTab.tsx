@@ -20,7 +20,8 @@ export function SceneTab(props: { actions: OfficeRibbonActions }) {
       <div className="ribbon-group">
         <span className="ribbon-group-title">视口与组件（{COMPONENT_CATALOG.length} 类）</span>
         <div className="ribbon-group-row">
-          <button className="ribbon-command accent" data-open-viewport onClick={a.onOpenViewport}>进入 3D 视口</button>
+          <button className="ribbon-command accent" data-open-scene-window onClick={a.onOpenSceneWindow}>独立窗口编辑 3D</button>
+          <button className="ribbon-command" data-open-viewport onClick={a.onOpenViewport}>进入 3D 视口</button>
           <button className="ribbon-command" data-open-pages onClick={a.onOpenPages}>返回页面设计</button>
           <button className="ribbon-command" onClick={() => a.onOpenDrawer('scene')}>场景树 / 资源 / 数据表</button>
           <button className="ribbon-command" onClick={() => a.onOpenDrawer('inspector')}>对象检查器</button>

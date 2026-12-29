@@ -41,6 +41,24 @@ const bridge: DesktopBridge = {
   checkGithubRelease: () => ipcRenderer.invoke(DESKTOP_CHANNELS.checkGithubRelease),
   downloadGithubRelease: () => ipcRenderer.invoke(DESKTOP_CHANNELS.downloadGithubRelease),
   installGithubRelease: (filePath: string) => ipcRenderer.invoke(DESKTOP_CHANNELS.installGithubRelease, filePath) as Promise<boolean>,
+  openSceneEditor: (scene, title) => ipcRenderer.invoke(DESKTOP_CHANNELS.openSceneEditor, scene, title) as Promise<boolean>,
+  setSceneEditorDirty: (dirty) => ipcRenderer.send(DESKTOP_CHANNELS.sceneEditorDirty, dirty),
+  commitSceneEditor: (scene) => ipcRenderer.send(DESKTOP_CHANNELS.sceneEditorCommit, scene),
+  onSceneEditorInit: (handler) => {
+    const listener = (_event: unknown, scene: unknown, title?: string) => handler(scene, title);
+    ipcRenderer.on(DESKTOP_CHANNELS.sceneEditorInit, listener);
+    return () => ipcRenderer.removeListener(DESKTOP_CHANNELS.sceneEditorInit, listener);
+  },
+  onSceneEditorSaveRequest: (handler) => {
+    const listener = () => handler();
+    ipcRenderer.on(DESKTOP_CHANNELS.sceneEditorSaveRequest, listener);
+    return () => ipcRenderer.removeListener(DESKTOP_CHANNELS.sceneEditorSaveRequest, listener);
+  },
+  onSceneEditorCommit: (handler) => {
+    const listener = (_event: unknown, scene: unknown) => handler(scene);
+    ipcRenderer.on(DESKTOP_CHANNELS.sceneEditorCommitEvent, listener);
+    return () => ipcRenderer.removeListener(DESKTOP_CHANNELS.sceneEditorCommitEvent, listener);
+  },
 };
 
 contextBridge.exposeInMainWorld('web3dDesktop', bridge);

@@ -11,8 +11,10 @@ import { buildMenuTemplate, type MenuAction } from './menu.ts';
 import { resolveDesktopPaths } from './paths.ts';
 import { attachDesktopProbe } from './probe.ts';
 import { renderHtmlThumbnail, renderHtmlToPdf } from './page-render.ts';
+import { createSceneEditorWindow } from './scene-window.ts';
 import { compileGeneratedProject } from './vite-runtime.ts';
 import { createMainWindow } from './window.ts';
+import { DESKTOP_CHANNELS } from '../shared/channels.ts';
 import { createAstKernel } from './ast-kernel.ts';
 import { createCodeIntelKernel } from './code-intel-kernel.ts';
 import { readSourceDirectory } from './directory-importer.ts';
@@ -22,6 +24,7 @@ import { readVendorAsset } from './vendor-assets.ts';
 import { startKernelHttpServer, type RunningKernelHttpServer } from '../server/kernel-http-server.ts';
 
 let mainWindow: BrowserWindow | null = null;
+let sceneEditorWindow: BrowserWindow | null = null;
 let embeddedKernelServer: RunningKernelHttpServer | null = null;
 
 /** 解析独立服务器命令行参数：--server [--port=8787] [--host=0.0.0.0]（或 WEB3D_SERVER_MODE=1）。 */
@@ -155,6 +158,7 @@ if (!hasSingleInstanceLock) {
       console.error('[web3d-desktop] failed to start embedded kernel http server', err);
     }
     const paths = resolvePaths();
+    const sceneTarget = resolveRendererTarget({ devServerUrl: paths.devServerUrl, editorDistDir: paths.editorDistDir });
     const nativeRuntime = createNativeRuntime({ loader: { nativeRoot: paths.nativeRoot } });
     const layers = nativeRuntime.describe();
     const layerSummary = layers
@@ -200,6 +204,24 @@ if (!hasSingleInstanceLock) {
         node: process.versions.node,
       },
       openExternal: (url) => { void shell.openExternal(url); },
+      openSceneEditor: (scene, title) => {
+        if (sceneEditorWindow && !sceneEditorWindow.isDestroyed()) {
+          sceneEditorWindow.focus();
+          return true;
+        }
+        sceneEditorWindow = createSceneEditorWindow({
+          preloadPath: paths.preloadPath,
+          target: sceneTarget,
+          parent: mainWindow,
+          initialScene: scene,
+          title,
+          onCommit: (nextScene) => {
+            mainWindow?.webContents.send(DESKTOP_CHANNELS.sceneEditorCommitEvent, nextScene);
+          },
+        });
+        sceneEditorWindow.once('closed', () => { sceneEditorWindow = null; });
+        return true;
+      },
       updater: createUpdater(),
     });
     const menuTemplate = buildMenuTemplate({ platform: process.platform, onAction: handleMenuAction });

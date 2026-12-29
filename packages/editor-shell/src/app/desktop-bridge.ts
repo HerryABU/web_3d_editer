@@ -107,6 +107,13 @@ export interface DesktopBridgeLike {
   checkGithubRelease?: () => Promise<GithubReleaseInfoLike | null>;
   downloadGithubRelease?: () => Promise<{ filePath: string; size: number; sha256: string } | null>;
   installGithubRelease?: (filePath: string) => Promise<boolean>;
+  /** 打开独立 3D 场景编辑窗口 */
+  openSceneEditor?: (scene: unknown, title?: string) => Promise<boolean>;
+  setSceneEditorDirty?: (dirty: boolean) => void;
+  commitSceneEditor?: (scene: unknown) => void;
+  onSceneEditorInit?: (handler: (scene: unknown, title?: string) => void) => () => void;
+  onSceneEditorSaveRequest?: (handler: () => void) => () => void;
+  onSceneEditorCommit?: (handler: (scene: unknown) => void) => () => void;
 }
 
 export interface GithubReleaseInfoLike {
