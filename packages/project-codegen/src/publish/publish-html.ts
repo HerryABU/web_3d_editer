@@ -6,7 +6,7 @@ import type { ProjectFile } from '../types.ts';
 import { publishPageFilename, renderPublishPage } from './page-html.ts';
 import { PRESENTATION_CSS } from './presentation/presentation-css.ts';
 import {
-  buildPresentationControls, buildPresentationOverlays, buildPresentationProgress, buildScrollControls,
+  buildJumpSelect, buildPresentationControls, buildPresentationOverlays, buildPresentationProgress, buildScrollControls,
 } from './presentation/presentation-markup.ts';
 import { PPT_SCRIPT } from './presentation/ppt-script.ts';
 import { buildGgbRuntimeScript, hasGgbScripts } from './ggb-runtime.ts';
@@ -42,6 +42,8 @@ body.pub-preset-scroll .pub-page { scroll-snap-align: start; scroll-snap-stop: a
 .pub-dots { display: flex; gap: 6px; }
 .pub-dots button { width: 9px; height: 9px; padding: 0; border: none; border-radius: 50%; background: #c3cee0; cursor: pointer; }
 .pub-dots button.active { background: #2563eb; }
+.pub-jump { display: inline-flex; align-items: center; gap: 6px; color: #55627a; font-size: 12px; white-space: nowrap; }
+.pub-jump select { max-width: 190px; border: 1px solid #d9e1ee; border-radius: 999px; background: #fff; color: #1c2433; padding: 5px 10px; font: inherit; cursor: pointer; }
 .pub-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; padding-top: 14px; border-top: 1px solid #d9e1ee; }
 .pub-btn { display: inline-block; border: 1px solid #d9e1ee; background: #fff; color: #1c2433; border-radius: 999px; padding: 6px 16px; font-size: 13px; text-decoration: none; }
 .pub-btn.is-disabled { opacity: 0.4; pointer-events: none; }
@@ -113,7 +115,8 @@ function singleFileHtml(
 ): string {
   const pages = project.pages;
   const total = pages.length;
-  const navigable = preset !== 'plain' && total > 1;
+  // SPA 模式使用 SPA_STEP_SCRIPT 自带的上一步/下一步/跳转/树形大纲，避免与 PPT 放映栏重复
+  const navigable = !isSpa && preset !== 'plain' && total > 1;
   const slideShow = preset === 'ppt' && navigable;
   const pagesHtml = pages
     .map((page, index) => renderPublishPage(page, index, total, scope, {
@@ -177,7 +180,11 @@ function multiFilePageNav(pages: PageDocument[], index: number, links: MultiPage
     : '<span class="pub-btn is-disabled" data-pub-nav="next" aria-disabled="true">下一页 →</span>';
   const counter = `${String(index + 1).padStart(2, '0')} / ${String(pages.length).padStart(2, '0')}`;
   const present = '<button type="button" class="pub-btn" data-pub-fullscreen aria-pressed="false" title="全屏放映（F）">⛶ 放映</button>';
-  return `\n  <nav class="pub-nav" aria-label="翻页">${prev}<span class="pub-nav-counter">${counter}</span>${present}${next}</nav>`;
+  const hrefs = pages.map((_, pageIndex) => pageIndex === 0
+    ? (index === 0 ? 'index.html' : '../index.html')
+    : (index === 0 ? `pages/${publishPageFilename(pages[pageIndex], pageIndex)}` : publishPageFilename(pages[pageIndex], pageIndex)));
+  const jump = buildJumpSelect(pages, index, hrefs);
+  return `\n  <nav class="pub-nav" aria-label="翻页">${prev}<span class="pub-nav-counter">${counter}</span>${jump}${present}${next}</nav>`;
 }
 
 function multiFilePage(project: ProjectDocument, preset: HtmlLogicPreset, scope: PreviewScope, index: number, liveScene: LiveSceneContext | null, ggbRuntime: string): string {

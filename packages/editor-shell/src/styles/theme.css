@@ -615,6 +615,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .spa-explorer-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 12px; }
 .spa-explorer-head button { border: 1px solid var(--border); border-radius: 4px; background: var(--panel); color: var(--text); cursor: pointer; font: inherit; padding: 2px 6px; }
 .spa-explorer-hint { margin: 0; padding: 6px 10px; font-size: 10px; color: var(--muted); border-bottom: 1px solid var(--border); }
+.spa-step-tree-tools { display: flex; gap: 4px; padding: 4px 10px; border-bottom: 1px solid var(--border); }
+.spa-step-tree-tools button { border: 1px solid var(--border); border-radius: 4px; background: var(--panel); color: var(--text); cursor: pointer; font: inherit; font-size: 10px; padding: 2px 6px; }
 .spa-step-list { flex: 1; overflow: auto; }
 .spa-step-item { border-bottom: 1px solid var(--border); }
 .spa-step-item.active { background: var(--ribbon-tab-active-bg); }

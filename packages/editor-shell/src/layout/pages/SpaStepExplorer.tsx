@@ -15,6 +15,8 @@ export function SpaStepExplorer(props: SpaStepExplorerProps) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   const toggle = (id: string) => setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
+  const expandAll = () => setExpanded(Object.fromEntries(project.pages.map((page) => [page.id, true])));
+  const collapseAll = () => setExpanded({});
 
   return (
     <section className="spa-explorer" data-spa-explorer={isSpa ? 'spa' : 'multi-html'}>
@@ -27,7 +29,11 @@ export function SpaStepExplorer(props: SpaStepExplorerProps) {
           ? 'SPA 单页应用：每个页面是应用内一步一步的状态，可逐条展开查看块与进入编辑；导出为单个 index.html。'
           : '多 HTML 文件：每个页面导出为独立 HTML，文件名如下；页面数即 HTML 文件数。'}
       </p>
-      <div className="spa-step-list">
+      <div className="spa-step-tree-tools">
+        <button type="button" className="mini" data-spa-expand-all onClick={expandAll}>全部展开</button>
+        <button type="button" className="mini" data-spa-collapse-all onClick={collapseAll}>全部收起</button>
+      </div>
+      <div className="spa-step-list" data-spa-tree="editor">
         {project.pages.map((page, index) => {
           const open = expanded[page.id] === true;
           const fileName = outputFileName(project.outputMode || 'multi-html', page.title, index, (text, fallback) => {

@@ -7,19 +7,34 @@ export function buildPresentationProgress(widthPercent: number): string {
   return `<div class="pub-progress" aria-hidden="true"><i data-pub-progress style="width:${width.toFixed(2)}%"></i></div>`;
 }
 
-/** 滚动预设的翻页栏：上一页 / 圆点 / 下一页（由 SCROLL_SCRIPT 驱动）。 */
-export function buildScrollControls(pages: PageDocument[]): string {
-  const dots = pages.map((page, index) => `<button type="button" data-pub-dot="${index}" class="${index === 0 ? 'active' : ''}" aria-label="第 ${index + 1} 页：${escapeHtml(page.title)}"></button>`).join('');
-  return `<nav class="pub-controls" aria-label="翻页"><button type="button" data-pub-prev disabled>← 上一页</button><div class="pub-dots">${dots}</div><button type="button" data-pub-next>下一页 →</button></nav>`;
+/**
+ * 页码跳转下拉控件（翻页与跳转分离）：选项值默认单文件页码索引，
+ * 传入 hrefs 时用于多文件成品（直接切换页面文件）。
+ */
+export function buildJumpSelect(pages: PageDocument[], currentIndex = 0, hrefs?: string[]): string {
+  const options = pages.map((page, index) => {
+    const value = escapeHtml(hrefs?.[index] ?? String(index));
+    const label = escapeHtml(`${String(index + 1).padStart(2, '0')} · ${page.title || `第 ${index + 1} 页`}`);
+    return `<option value="${value}"${index === currentIndex ? ' selected' : ''}>${label}</option>`;
+  }).join('');
+  const attrName = hrefs ? 'data-pub-jump-link' : 'data-pub-jump';
+  return `<label class="pub-jump" title="直接跳转到指定页"><span>跳转</span><select ${attrName} aria-label="跳转到指定页">${options}</select></label>`;
 }
 
-/** PPT 放映控制栏：翻页 + 进度点 + 总览 + 全屏放映 + 快捷键帮助（由 PPT_SCRIPT 驱动）。 */
+/** 滚动预设的翻页栏：上一页 / 圆点 / 下一页 / 跳转下拉（由 SCROLL_SCRIPT 驱动）。 */
+export function buildScrollControls(pages: PageDocument[]): string {
+  const dots = pages.map((page, index) => `<button type="button" data-pub-dot="${index}" class="${index === 0 ? 'active' : ''}" aria-label="第 ${index + 1} 页：${escapeHtml(page.title)}"></button>`).join('');
+  return `<nav class="pub-controls" aria-label="翻页"><button type="button" data-pub-prev disabled>← 上一页</button><div class="pub-dots">${dots}</div><button type="button" data-pub-next>下一页 →</button>${buildJumpSelect(pages)}</nav>`;
+}
+
+/** PPT 放映控制栏：翻页 + 进度点 + 跳转下拉 + 总览 + 全屏放映 + 快捷键帮助（由 PPT_SCRIPT 驱动）。 */
 export function buildPresentationControls(pages: PageDocument[]): string {
   const dots = pages.map((page, index) => `<button type="button" data-pub-dot="${index}" class="${index === 0 ? 'active' : ''}" aria-label="第 ${index + 1} 页：${escapeHtml(page.title)}" title="${escapeHtml(page.title)}"></button>`).join('');
   return `<nav class="pub-controls" aria-label="放映控制">`
     + '<button type="button" data-pub-prev disabled>← 上一页</button>'
     + `<div class="pub-dots">${dots}</div>`
     + '<button type="button" data-pub-next>下一页 →</button>'
+    + buildJumpSelect(pages)
     + '<span class="pub-controls-sep" aria-hidden="true"></span>'
     + '<button type="button" data-pub-overview-toggle aria-expanded="false" title="幻灯片总览（O）">▦ 总览</button>'
     + '<button type="button" data-pub-present aria-pressed="false" title="全屏放映（F / F5）">⛶ 放映</button>'

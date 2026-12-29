@@ -5,7 +5,7 @@ import {
   type ProjectDocument,
 } from '@web3d/project-model';
 import {
-  HTML_PPT_TRANSITIONS, MULTI_FILE_SCRIPT, PPT_SCRIPT, PRESENTATION_CSS,
+  HTML_PPT_TRANSITIONS, MULTI_FILE_SCRIPT, PPT_SCRIPT, PRESENTATION_CSS, SCROLL_SCRIPT,
   publishHtml, resolvePptTransition,
 } from '../../src/index.ts';
 
@@ -55,6 +55,27 @@ test('ppt preset ships presentation chrome: progress, fullscreen, overview, help
   assert.match(PPT_SCRIPT, /addEventListener\('wheel'/);
   assert.match(PPT_SCRIPT, /data-pub-blank/);
   assert.doesNotMatch(PPT_SCRIPT, /<\/script/i);
+});
+
+test('published HTML ships a page jump control for ppt, scroll and multi-file exports', () => {
+  const ppt = publishHtml(deck()).files[0].content;
+  assert.match(ppt, /<select data-pub-jump aria-label="跳转到指定页">/);
+  assert.match(ppt, /<option value="0" selected>01 · 开场 &lt;b&gt;标题&lt;\/b&gt;<\/option>/);
+  assert.match(ppt, /<option value="2">03 · 第三页<\/option>/);
+  assert.match(PPT_SCRIPT, /jumpSelect\.addEventListener\('change'/);
+  assert.match(PPT_SCRIPT, /jumpSelect\.value = String\(index\)/);
+
+  const scroll = publishHtml(deck(), { preset: 'scroll' }).files[0].content;
+  assert.match(scroll, /<select data-pub-jump aria-label="跳转到指定页">/);
+  assert.match(SCROLL_SCRIPT, /jump\.addEventListener\('change'/);
+
+  const multi = publishHtml(deck(), { format: 'multi-file' });
+  const second = multi.files.find((file) => file.path === multi.files[1].path)!.content;
+  assert.match(second, /<select data-pub-jump-link aria-label="跳转到指定页">/);
+  assert.match(second, /<option value="\.\.\/index\.html">01 · 开场/);
+  assert.match(second, /<option value="02-page\.html" selected>/);
+  assert.match(second, /<option value="03-page\.html">/);
+  assert.match(multi.files.find((file) => file.path === 'assets/publish.js')!.content, /data-pub-jump-link/);
 });
 
 test('presentation styles cover transitions, overview, help, blank and print-all-slides', () => {

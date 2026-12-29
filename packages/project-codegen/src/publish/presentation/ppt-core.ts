@@ -14,6 +14,7 @@ var index = 0;
 var dots = Array.prototype.slice.call(document.querySelectorAll('[data-pub-dot]'));
 var prevBtn = document.querySelector('[data-pub-prev]');
 var nextBtn = document.querySelector('[data-pub-next]');
+var jumpSelect = document.querySelector('[data-pub-jump]');
 var overviewBtn = document.querySelector('[data-pub-overview-toggle]');
 var presentBtn = document.querySelector('[data-pub-present]');
 var helpBtn = document.querySelector('[data-pub-help-toggle]');
@@ -73,6 +74,7 @@ function show(target, direction) {
   for (var d = 0; d < dots.length; d += 1) dots[d].classList.toggle('active', d === index);
   if (prevBtn) prevBtn.disabled = index === 0;
   if (nextBtn) nextBtn.disabled = index === total - 1;
+  if (jumpSelect) jumpSelect.value = String(index);
   if (progressBar) progressBar.style.width = ((index + 1) / total * 100).toFixed(2) + '%';
   if (window.pageYOffset) window.scrollTo(0, 0);
   syncOverviewActive();
@@ -123,6 +125,7 @@ document.addEventListener('click', function (event) {
   if (overviewEl && target.closest('[data-pub-overview]')) return;
   if (helpEl && !helpEl.hidden) return;
   if (blankEl && !blankEl.hidden) return;
+  if (target.closest && target.closest('[data-pub-jump]')) return;
   var el = target.closest('[data-action],[data-pub-prev],[data-pub-next],[data-pub-dot]');
   if (!el) return;
   if (el.hasAttribute('data-pub-prev')) { prevSlide(); blurControl(el); return; }
@@ -135,4 +138,11 @@ document.addEventListener('click', function (event) {
   else if (action === 'jump' && el.getAttribute('data-target')) jumpTo(el.getAttribute('data-target'));
   blurControl(el);
 });
+
+if (jumpSelect) {
+  jumpSelect.addEventListener('change', function () {
+    goTo(jumpSelect.value);
+    blurControl(jumpSelect);
+  });
+}
 `;

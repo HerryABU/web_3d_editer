@@ -12,6 +12,7 @@ export const SCROLL_SCRIPT = `(function () {
   var dots = Array.prototype.slice.call(document.querySelectorAll('[data-pub-dot]'));
   var prev = document.querySelector('[data-pub-prev]');
   var next = document.querySelector('[data-pub-next]');
+  var jump = document.querySelector('[data-pub-jump]');
   var active = 0;
   function pad(n) { return n < 10 ? '0' + n : String(n); }
   function mark(index) {
@@ -19,6 +20,7 @@ export const SCROLL_SCRIPT = `(function () {
     dots.forEach(function (dot, i) { dot.classList.toggle('active', i === active); });
     if (prev) prev.disabled = active === 0;
     if (next) next.disabled = active === pages.length - 1;
+    if (jump) jump.value = String(active);
   }
   function go(index) {
     var target = pages[Math.max(0, Math.min(pages.length - 1, index))];
@@ -41,7 +43,9 @@ export const SCROLL_SCRIPT = `(function () {
     });
   }
   stage.addEventListener('scroll', onScroll, { passive: true });
+  if (jump) jump.addEventListener('change', function () { go(Number(jump.value)); });
   document.addEventListener('click', function (event) {
+    if (event.target && event.target.closest && event.target.closest('[data-pub-jump]')) return;
     var el = event.target && event.target.closest ? event.target.closest('[data-action],[data-pub-prev],[data-pub-next],[data-pub-dot]') : null;
     if (!el) return;
     if (el.hasAttribute('data-pub-prev')) { go(active - 1); return; }
@@ -73,7 +77,9 @@ export const SCROLL_SCRIPT = `(function () {
 export const MULTI_FILE_SCRIPT = `(function () {
   var prev = document.querySelector('[data-pub-nav="prev"]');
   var next = document.querySelector('[data-pub-nav="next"]');
+  var jump = document.querySelector('[data-pub-jump-link]');
   var presentBtn = document.querySelector('[data-pub-fullscreen]');
+  if (jump) jump.addEventListener('change', function () { if (jump.value) window.location.href = jump.value; });
   function go(link) { if (link && link.getAttribute('href')) window.location.href = link.getAttribute('href'); }
   function fullscreenElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
   function syncPresent() {
