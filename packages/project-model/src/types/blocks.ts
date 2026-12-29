@@ -1,9 +1,14 @@
 import type { BlockFrame } from './canvas.ts';
+import {
+  createWidgetBlock, isWidgetBlock, isWidgetType, WIDGET_CATALOG, widgetSummary,
+  type WidgetBlock, type WidgetBlockType,
+} from './widgets.ts';
 
 export type BlockType =
   | 'heading' | 'paragraph' | 'textbox' | 'shape' | 'bullets' | 'callout' | 'stat' | 'button'
   | 'dropdown' | 'input' | 'checkbox' | 'slider'
-  | 'formula' | 'stateText' | 'scene3d';
+  | 'formula' | 'stateText' | 'scene3d'
+  | WidgetBlockType;
 
 export type BlockTone = 'info' | 'success' | 'warn';
 export type ButtonAction = 'next' | 'prev' | 'restart' | 'jump';
@@ -130,7 +135,7 @@ export interface Scene3dBlock {
 
 export type TextBlock = (
   | HeadingBlock | ParagraphBlock | TextboxBlock | ShapeBlock | BulletsBlock | CalloutBlock | StatBlock
-  | ButtonBlock | ControlBlock | FormulaBlock | StateTextBlock | Scene3dBlock
+  | ButtonBlock | ControlBlock | FormulaBlock | StateTextBlock | Scene3dBlock | WidgetBlock
 ) & { frame?: BlockFrame };
 
 export interface BlockDescriptor {
@@ -155,9 +160,11 @@ export const BLOCK_CATALOG: BlockDescriptor[] = [
   { type: 'formula', label: '公式', summary: '自然书写输入，LaTeX 渲染并输出结果' },
   { type: 'stateText', label: '状态机文本', summary: '按条件切换并输出动态文本' },
   { type: 'scene3d', label: '3D 演示', summary: '在页面中嵌入可交互 3D 舞台' },
+  ...WIDGET_CATALOG,
 ];
 
 export function createBlock(type: BlockType, id: string): TextBlock {
+  if (isWidgetType(type)) return createWidgetBlock(type, id);
   switch (type) {
     case 'heading':
       return { id, type: 'heading', text: '新标题', level: 2 };
@@ -200,6 +207,7 @@ export function createBlock(type: BlockType, id: string): TextBlock {
 }
 
 export function blockSummary(block: TextBlock): string {
+  if (isWidgetBlock(block)) return widgetSummary(block);
   switch (block.type) {
     case 'heading':
       return block.text;

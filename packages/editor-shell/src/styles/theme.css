@@ -679,3 +679,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .update-card a { color: var(--accent); }
 .update-error { color: var(--danger, #dc2626); }
 .update-ready { color: var(--success, #16a34a); word-break: break-all; font-size: 11px; }
+
+/* ===== 内置 HTML/JS/CSS 组件行内编辑 ===== */
+.pe-widget-editor { display: flex; flex-direction: column; gap: 5px; width: 100%; }
+.pe-widget-row { display: flex; flex-wrap: wrap; gap: 5px; }
+.pe-widget-editor input, .pe-widget-editor textarea, .pe-widget-editor select { flex: 1 1 110px; min-width: 0; border: 1px solid var(--border); border-radius: 4px; background: var(--paper); color: var(--text); padding: 4px 6px; font: inherit; font-size: 12px; }
+.pe-widget-editor textarea { resize: vertical; }
+.pe-widget-range { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.pe-widget-range input { flex: 0 0 72px; }

@@ -1,4 +1,4 @@
-import type { ProjectDocument, TextBlock } from '@web3d/project-model';
+import { blockSummary, isWidgetBlock, type ProjectDocument, type TextBlock } from '@web3d/project-model';
 import type { Entity, SceneDocument } from '@web3d/scene-model';
 import { colorNode, coordsNode, doubleValueNode, elementNode, formatNumber, layerNode, labelModeNode, showNode } from '../geogebra/nodes.ts';
 import type { GgbDocument, GgbItem } from '../geogebra/model.ts';
@@ -254,6 +254,10 @@ function orderedEntities(scene: SceneDocument): Entity[] {
 }
 
 function blockTextLines(block: TextBlock): string[] {
+  if (isWidgetBlock(block)) {
+    const summary = blockSummary(block).trim();
+    return summary ? [summary] : [];
+  }
   switch (block.type) {
     case 'heading':
     case 'paragraph':

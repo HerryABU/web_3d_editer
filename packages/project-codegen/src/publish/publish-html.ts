@@ -1,4 +1,4 @@
-import type { PageDocument, ProjectDocument } from '@web3d/project-model';
+import { isWidgetBlock, type PageDocument, type ProjectDocument } from '@web3d/project-model';
 import { buildStyles } from '../emit/common/styles.ts';
 import { escapeHtml } from '../emit/common/text.ts';
 import type { PreviewScope } from '../preview/block-html.ts';
@@ -11,6 +11,8 @@ import {
 import { PPT_SCRIPT } from './presentation/ppt-script.ts';
 import { buildGgbRuntimeScript, hasGgbScripts } from './ggb-runtime.ts';
 import { CONTROLS_SCRIPT } from './controls-script.ts';
+import { WIDGET_CSS } from './widget-css.ts';
+import { WIDGETS_SCRIPT } from './widgets-script.ts';
 import { SPA_STEP_CSS, SPA_STEP_SCRIPT, renderSpaStepOverview } from './spa-steps.ts';
 import { defaultPresetFor, resolveHtmlPublishTier, resolvePptTransition } from './presets.ts';
 import { SCENE_STAGE_SCRIPT, sceneStageImports, sceneStageVendorAssets } from './scene-stage.ts';
@@ -68,7 +70,7 @@ body.pub-preset-scroll .pub-page { scroll-snap-align: start; scroll-snap-stop: a
 `;
 
 function publishCss(): string {
-  return `${buildStyles('document')}\n/* ===== html publish ===== */\n${PUBLISH_CSS}\n${PRESENTATION_CSS}\n${SPA_STEP_CSS}`;
+  return `${buildStyles('document')}\n/* ===== html publish ===== */\n${PUBLISH_CSS}\n${WIDGET_CSS}\n${PRESENTATION_CSS}\n${SPA_STEP_CSS}`;
 }
 
 function utf8Bytes(text: string): number {
@@ -125,8 +127,10 @@ function singleFileHtml(
   const script = navigable ? `\n<script>\n${preset === 'scroll' ? SCROLL_SCRIPT : PPT_SCRIPT}\n</script>` : '';
   const sceneScripts = liveScene ? `\n${singleFileScene(liveScene)}` : '';
   const ggbScripts = ggbRuntime ? `\n<script>\n${ggbRuntime}\n</script>` : '';
-  const hasControls = project.pages.some((page) => page.blocks.some((block) => block.type === 'dropdown' || block.type === 'input' || block.type === 'checkbox' || block.type === 'slider'));
-  const controlsScript = hasControls ? `\n<script>\n${CONTROLS_SCRIPT}\n</script>` : '';
+  const hasControls = project.pages.some((page) => page.blocks.some((block) =>
+    block.type === 'dropdown' || block.type === 'input' || block.type === 'checkbox' || block.type === 'slider'
+    || isWidgetBlock(block)));
+  const controlsScript = hasControls ? `\n<script>\n${CONTROLS_SCRIPT}\n${WIDGETS_SCRIPT}\n</script>` : '';
   const bodyTag = slideShow
     ? `<body class="pub-export pub-preset-${preset} pub-transition-${transition}${isSpa ? ' pub-spa' : ''}" data-pub-transition="${transition}"${isSpa ? ' data-spa="true"' : ''}>`
     : `<body class="pub-export pub-preset-${preset}${isSpa ? ' pub-spa' : ''}"${isSpa ? ' data-spa="true"' : ''}>`;
@@ -214,8 +218,10 @@ function multiFileOutput(project: ProjectDocument, preset: HtmlLogicPreset, scop
     files.push({ path, content: multiFilePage(project, preset, scope, index, liveScene, ggbRuntime) });
   });
   files.push({ path: 'assets/style.css', content: publishCss() });
-  const hasControls = project.pages.some((page) => page.blocks.some((block) => block.type === 'dropdown' || block.type === 'input' || block.type === 'checkbox' || block.type === 'slider'));
-  files.push({ path: 'assets/publish.js', content: hasControls ? `${MULTI_FILE_SCRIPT}\n${CONTROLS_SCRIPT}` : MULTI_FILE_SCRIPT });
+  const hasControls = project.pages.some((page) => page.blocks.some((block) =>
+    block.type === 'dropdown' || block.type === 'input' || block.type === 'checkbox' || block.type === 'slider'
+    || isWidgetBlock(block)));
+  files.push({ path: 'assets/publish.js', content: hasControls ? `${MULTI_FILE_SCRIPT}\n${CONTROLS_SCRIPT}\n${WIDGETS_SCRIPT}` : MULTI_FILE_SCRIPT });
   if (ggbRuntime) files.push({ path: 'assets/ggb-runtime.js', content: ggbRuntime });
   if (liveScene) {
     files.push({ path: 'assets/scene.js', content: SCENE_STAGE_SCRIPT });

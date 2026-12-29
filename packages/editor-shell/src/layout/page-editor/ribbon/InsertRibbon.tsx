@@ -14,6 +14,8 @@ const BLOCK_ICON: Record<BlockType, string> = {
   formula: '∑',
   stateText: '⇄',
   scene3d: '3D',
+  dialog: '▣', tabs: '▤', accordion: '☰', table: '⊞', radio: '◉', textarea: '≡',
+  progress: '▰', alert: '⚠', card: '▢', badge: '◈', tooltip: 'ⓘ', image: '▧',
 };
 
 export interface InsertRibbonProps {

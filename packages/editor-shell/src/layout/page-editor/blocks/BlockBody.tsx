@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
-import type { ButtonAction, PageDocument, ProjectDocument, TextBlock } from '@web3d/project-model';
+import { isWidgetBlock, type ButtonAction, type PageDocument, type ProjectDocument, type TextBlock } from '@web3d/project-model';
 import { projectScope } from '../../../app/project-variables.ts';
 import { ControlEditor } from './ControlEditor.tsx';
 import { FormulaEditor } from './FormulaEditor.tsx';
+import { HtmlWidgetEditor } from './HtmlWidgetEditor.tsx';
 import { Scene3dEditor } from './Scene3dEditor.tsx';
 import { ShapeBarEditor } from './ShapeBarEditor.tsx';
 import { StateTextEditor } from './StateTextEditor.tsx';
@@ -24,6 +25,7 @@ export function BlockBody(props: BlockBodyProps) {
   const { block } = props;
   const scope = useMemo(() => projectScope(props.project), [props.project]);
 
+  if (isWidgetBlock(block)) return <HtmlWidgetEditor block={block} onChange={props.onChange} />;
   switch (block.type) {
     case 'heading':
       return (
@@ -109,7 +111,5 @@ export function BlockBody(props: BlockBodyProps) {
       return <StateTextEditor block={block} scope={scope} onChange={props.onChange} />;
     case 'scene3d':
       return <Scene3dEditor block={block} scene={props.project.scene} onChange={props.onChange} />;
-    default:
-      return null;
   }
 }

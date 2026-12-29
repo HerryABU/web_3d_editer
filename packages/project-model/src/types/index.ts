@@ -1,5 +1,6 @@
 export * from './mode.ts';
 export * from './blocks.ts';
+export * from './widgets.ts';
 export * from './canvas.ts';
 export * from './pages.ts';
 export * from './project.ts';

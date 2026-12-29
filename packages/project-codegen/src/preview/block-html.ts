@@ -1,7 +1,8 @@
 import katex from 'katex';
 import { analyzeFormula, evaluateNamedStateText, renderTemplate } from '@web3d/formula-core';
-import type { TextBlock } from '@web3d/project-model';
+import { isWidgetBlock, type TextBlock } from '@web3d/project-model';
 import { escapeHtml } from '../emit/common/text.ts';
+import { renderWidgetHtml } from './widget-html.ts';
 
 export type PreviewScope = Record<string, number | undefined>;
 
@@ -38,6 +39,7 @@ export interface BlockRenderOptions {
 
 /** 把单个文本块渲染为静态预览 HTML（所有用户文本均转义，供文档/页面/游戏预览共用）。 */
 export function renderBlockHtml(block: TextBlock, scope: PreviewScope = {}, options: BlockRenderOptions = {}): string {
+  if (isWidgetBlock(block)) return renderWidgetHtml(block, scope);
   switch (block.type) {
     case 'heading':
       return `<h2 class="blk-heading level-${block.level}">${escapeHtml(block.text)}</h2>`;
@@ -117,6 +119,8 @@ export function renderBlockHtml(block: TextBlock, scope: PreviewScope = {}, opti
         + `<div class="blk-scene3d-meta"><strong>${title}</strong>`
         + `<span>${caption}</span></div></div>`;
     }
+    default:
+      return '';
   }
 }
 

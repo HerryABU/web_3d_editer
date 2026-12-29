@@ -1,4 +1,5 @@
 import type { BlockType } from './blocks.ts';
+import { isWidgetType, widgetDefaultFrame } from './widgets.ts';
 
 /** 16:9 幻灯片逻辑坐标系（编辑器固定 1280×720，导出按比例缩放）。 */
 export const SLIDE_WIDTH = 1280;
@@ -24,7 +25,7 @@ export interface BlockFrame {
 
 export const FREE_SLIDE_CANVAS: PageCanvas = { width: SLIDE_WIDTH, height: SLIDE_HEIGHT, mode: 'free' };
 
-const DEFAULT_SIZES: Record<BlockType, { x: number; y: number; w: number; h: number }> = {
+const DEFAULT_SIZES: Record<string, { x: number; y: number; w: number; h: number }> = {
   heading: { x: 80, y: 64, w: 720, h: 80 },
   textbox: { x: 80, y: 180, w: 440, h: 150 },
   paragraph: { x: 80, y: 180, w: 620, h: 110 },
@@ -44,6 +45,7 @@ const DEFAULT_SIZES: Record<BlockType, { x: number; y: number; w: number; h: num
 
 /** 连续插入时错开位置，避免新对象完全重叠。 */
 export function defaultBlockFrame(type: BlockType, index = 0, z = index + 1): BlockFrame {
+  if (isWidgetType(type)) return widgetDefaultFrame(type, index, z);
   const base = DEFAULT_SIZES[type] || DEFAULT_SIZES.textbox;
   const offset = (index % 6) * 24;
   return {
