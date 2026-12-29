@@ -1,5 +1,5 @@
 import type {
-  BehaviorComponent, CameraComponent, ComponentMap, ComponentType, LightComponent,
+  BehaviorComponent, CameraComponent, ComponentMap, ComponentType, Geo3dComponent, LightComponent,
   MaterialComponent, MeshComponent, RigidBodyComponent, SceneDocument,
 } from '@web3d/scene-model';
 import { t } from '../../app/localization.ts';
@@ -28,6 +28,7 @@ export function ComponentEditor({ type, value, scene, onChange }: ComponentEdito
       {type === 'camera' && <CameraFields value={value as CameraComponent} onChange={onChange} />}
       {type === 'rigidbody' && <RigidBodyFields value={value as RigidBodyComponent} onChange={onChange} />}
       {type === 'behavior' && <BehaviorFields value={value as BehaviorComponent} scene={scene} onChange={onChange} />}
+      {type === 'geo3d' && <Geo3dFields value={value as Geo3dComponent} onChange={onChange} />}
     </div>
   );
 }
@@ -102,5 +103,19 @@ function BehaviorFields({ value, scene, onChange }: { value: BehaviorComponent; 
       options={Object.keys(scene.blueprints)}
       onChange={(v) => onChange({ blueprintId: v })}
     />
+  );
+}
+
+function Geo3dFields({ value, onChange }: { value: Geo3dComponent; onChange: (p: Record<string, unknown>) => void }) {
+  return (
+    <>
+      <FieldRow label="图形预设" value={value.presetId} onChange={(v) => onChange({ presetId: v })} />
+      <FieldRow label="x(t/u,v)" value={value.expressions.x} onChange={(v) => onChange({ expressions: { ...value.expressions, x: v } })} />
+      <FieldRow label="y(t/u,v)" value={value.expressions.y} onChange={(v) => onChange({ expressions: { ...value.expressions, y: v } })} />
+      <FieldRow label="z(t/u,v)" value={value.expressions.z} onChange={(v) => onChange({ expressions: { ...value.expressions, z: v } })} />
+      <FieldRow label="动画速度" type="number" value={value.animation.speed} onChange={(v) => onChange({ animation: { ...value.animation, speed: v } })} />
+      <FieldRow label="循环" type="boolean" value={value.animation.loop} onChange={(v) => onChange({ animation: { ...value.animation, loop: v } })} />
+      <FieldRow label="动画模式" type="select" value={value.animation.mode} options={['move', 'trace']} onChange={(v) => onChange({ animation: { ...value.animation, mode: v } })} />
+    </>
   );
 }

@@ -7,6 +7,8 @@ import type { DesktopBridgeLike } from './desktop-bridge.ts';
 import { HierarchyPanel } from '../layout/HierarchyPanel.tsx';
 import { InspectorPanel } from '../layout/inspector/InspectorPanel.tsx';
 import { ViewportPanel } from '../layout/ViewportPanel.tsx';
+import { Geo3dDropBar } from '../layout/scene/Geo3dDropBar.tsx';
+import { applyGeo3dAnimation, dropGeo3dShape, updateGeo3dShape } from './geo3d-drop.ts';
 
 export interface SceneEditorWindowProps {
   bridge?: DesktopBridgeLike;
@@ -31,10 +33,25 @@ export function SceneEditorWindow(props: SceneEditorWindowProps) {
   const [projection, setProjection] = useState<ViewportProjection>('perspective');
   const [wireframe, setWireframe] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [geoPlaying, setGeoPlaying] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
   const [dirty, setDirty] = useState(false);
   const [focusTick, setFocusTick] = useState(0);
   const sceneRef = useRef<SceneDocument | null>(scene);
   sceneRef.current = scene;
+
+  useEffect(() => {
+    if (!geoPlaying) return;
+    const timer = window.setInterval(() => {
+      setElapsed((prev) => {
+        const next = prev + 0.033;
+        setScene((current) => current ? applyGeo3dAnimation(current, next) : current);
+        setDirty(true);
+        return next;
+      });
+    }, 33);
+    return () => window.clearInterval(timer);
+  }, [geoPlaying]);
 
   useEffect(() => {
     if (!bridge?.onSceneEditorInit) return;
@@ -106,6 +123,22 @@ export function SceneEditorWindow(props: SceneEditorWindowProps) {
           <button type="button" data-scene-window-close onClick={requestClose}>关闭</button>
         </div>
       </header>
+      <Geo3dDropBar
+        scene={scene}
+        playing={geoPlaying}
+        elapsed={elapsed}
+        onDrop={(presetId, overrides) => {
+          const result = dropGeo3dShape(scene, presetId, overrides);
+          changeScene(result.scene);
+          setSelectedId(result.entityId);
+        }}
+        onTogglePlay={() => setGeoPlaying((v) => !v)}
+        onSeek={(value) => {
+          setElapsed(value);
+          setScene((current) => current ? applyGeo3dAnimation(current, value) : current);
+          setDirty(true);
+        }}
+      />
       <div className="scene-window-body">
         <aside className="scene-window-left">
           <HierarchyPanel
@@ -148,7 +181,13 @@ export function SceneEditorWindow(props: SceneEditorWindowProps) {
               scene={scene}
               entity={selectedEntity}
               onChangeTransform={(transform) => changeScene(setComponent(scene, selectedEntity.id, 'transform', transform))}
-              onChangeComponent={(type: ComponentType, value: unknown) => changeScene(setComponent(scene, selectedEntity.id, type, value as never))}
+              onChangeComponent={(type: ComponentType, value: unknown) => {
+                if (type === 'geo3d' && value) {
+                  try { changeScene(updateGeo3dShape(scene, selectedEntity.id, value as never)); return; }
+                  catch { /* 表达式编辑中暂不合法，保留上次有效几何 */ }
+                }
+                changeScene(setComponent(scene, selectedEntity.id, type, value as never));
+              }}
               onAddComponent={(type) => changeScene(setComponent(scene, selectedEntity.id, type, defaultComponent(type)))}
               onRemoveComponent={(type) => changeScene(setComponent(scene, selectedEntity.id, type, null))}
               onRename={(name) => changeScene(renameEntity(scene, selectedEntity.id, name))}

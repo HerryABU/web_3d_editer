@@ -34,7 +34,7 @@ export function createObject(entity: Entity, scene: BABYLON.Scene): ObjectRecord
   applyTransform(node, entity);
   return {
     node,
-    componentSignature: JSON.stringify({ mesh: entity.components.mesh, material: entity.components.material, light: entity.components.light }),
+    componentSignature: JSON.stringify({ mesh: entity.components.mesh, material: entity.components.material, light: entity.components.light, geo3d: entity.components.geo3d }),
   };
 }
 

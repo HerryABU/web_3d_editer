@@ -35,6 +35,7 @@ import { SceneEditorWindow } from './SceneEditorWindow.tsx';
 import { downloadBytes, downloadFile } from './download.ts';
 import { isGgbBytes, isGgbFileName, loadGgbProject, planGgbExport } from './ggb-io.ts';
 import { isPptxBytes, isPptxName, loadPptxProject } from './pptx-import.ts';
+import { dropGeo3dShape, updateGeo3dShape } from './geo3d-drop.ts';
 import {
   HTML_TIER_LABELS, buildHtmlExportArchive, planHtmlExportLive, planPdfExport, pptTransitionLabel, presetLabel,
   type HtmlExportChoice,
@@ -393,6 +394,15 @@ export function App() {
     onOpenDrawer: handleOpenDrawer,
     activeDrawer: officeDrawer,
     onSpawnPrefab: spawnPrefab,
+    onDropGeo3d: (presetId, overrides) => {
+      try {
+        const outcome = dropGeo3dShape(scene, presetId, overrides);
+        commit(outcome.scene, `投放参数图形 ${presetId}`);
+        dispatch({ type: 'select-entity', id: outcome.entityId });
+        openSceneWindow();
+        log(`已投放「${presetId}」：${outcome.nodeCount} 个精确 AST 节点 · ${outcome.triangleCount} 三角面，独立 3D 窗口可播放动画`);
+      } catch (err) { log(`投放图形失败: ${String(err)}`, 'error'); }
+    },
     onGizmo: (gizmo) => dispatch({ type: 'set-gizmo', mode: gizmo }),
     onProjection: (view) => dispatch({ type: 'set-projection', view }),
     onToggleWireframe: () => dispatch({ type: 'toggle-wireframe' }),
@@ -539,7 +549,13 @@ export function App() {
                 scene={scene}
                 entity={selectedEntity}
                 onChangeTransform={(transform) => commit(setComponent(scene, selectedEntity.id, 'transform', transform), '编辑变换', true)}
-                onChangeComponent={(type: ComponentType, value: unknown) => commit(setComponent(scene, selectedEntity.id, type, value as never), `编辑 ${type} 组件`)}
+                onChangeComponent={(type: ComponentType, value: unknown) => {
+                  if (type === 'geo3d' && value) {
+                    try { commit(updateGeo3dShape(scene, selectedEntity.id, value as never), '编辑参数图形'); return; }
+                    catch (err) { log(`参数图形表达式无效：${String(err)}`, 'error'); }
+                  }
+                  commit(setComponent(scene, selectedEntity.id, type, value as never), `编辑 ${type} 组件`);
+                }}
                 onAddComponent={(type) => commit(setComponent(scene, selectedEntity.id, type, defaultComponent(type)), `添加 ${type} 组件`)}
                 onRemoveComponent={(type) => commit(setComponent(scene, selectedEntity.id, type, null), `移除 ${type} 组件`)}
                 onRename={(name) => commit(renameEntity(scene, selectedEntity.id, name), '重命名对象')}

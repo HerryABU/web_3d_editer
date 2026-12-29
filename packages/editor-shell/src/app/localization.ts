@@ -51,6 +51,7 @@ const table: Record<string, string> = {
   'component.camera': '相机 Camera',
   'component.rigidbody': '刚体 RigidBody',
   'component.behavior': '行为蓝图 Behavior',
+  'component.geo3d': '参数图形 Geo3D',
   'node.geometry.sphere': '球体',
   'node.geometry.box': '立方体',
   'node.geometry.cylinder': '圆柱',

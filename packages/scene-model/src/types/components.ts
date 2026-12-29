@@ -55,6 +55,16 @@ export interface BehaviorComponent {
   blueprintId: string;
 }
 
+/** GeoGebra 式参数图形组件：保存精确表达式与动画参数，由 geo3d 内核编译与采样。 */
+export interface Geo3dComponent {
+  presetId: string;
+  expressions: { x: string; y: string; z: string };
+  parameters: Record<string, number>;
+  domain: { u: [number, number]; v?: [number, number]; samples: number };
+  animation: { speed: number; loop: boolean; mode: 'move' | 'trace'; tMin: number; tMax: number };
+  color: string;
+}
+
 export type ComponentMap = {
   transform: TransformComponent;
   mesh: MeshComponent;
@@ -63,6 +73,7 @@ export type ComponentMap = {
   camera: CameraComponent;
   rigidbody: RigidBodyComponent;
   behavior: BehaviorComponent;
+  geo3d: Geo3dComponent;
 };
 
 export type ComponentType = keyof ComponentMap;

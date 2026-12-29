@@ -701,6 +701,16 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .scene-window-actions button.active { border-color: var(--accent); color: var(--accent); }
 .scene-window-actions button:disabled { opacity: 0.45; cursor: not-allowed; }
 .scene-window-actions button[data-scene-window-close] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.geo3d-drop-bar { display: flex; flex-direction: column; gap: 4px; padding: 6px 12px; border-bottom: 1px solid var(--border); background: var(--panel-alt); }
+.geo3d-drop-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.geo3d-drop-title { font-weight: 600; color: var(--accent); }
+.geo3d-drop-row select, .geo3d-drop-row button { border: 1px solid var(--border); border-radius: 4px; background: var(--panel); color: var(--text); padding: 3px 8px; font: inherit; cursor: pointer; }
+.geo3d-drop-row button[data-geo3d-drop] { border-color: var(--accent); background: var(--accent); color: #fff; }
+.geo3d-drop-count { color: var(--muted); font-size: 11px; }
+.geo3d-param { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+.geo3d-param input[type="range"] { width: 96px; }
+.geo3d-param output { min-width: 32px; color: var(--text); }
+.geo3d-ast { margin-left: auto; color: var(--muted); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 44vw; }
 .scene-window-body { flex: 1; min-height: 0; display: flex; }
 .scene-window-left, .scene-window-right { width: 240px; flex: none; overflow: auto; border-right: 1px solid var(--border); background: var(--panel); }
 .scene-window-right { border-right: 0; border-left: 1px solid var(--border); }

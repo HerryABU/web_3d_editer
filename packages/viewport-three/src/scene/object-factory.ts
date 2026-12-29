@@ -36,7 +36,7 @@ export function createObject(entity: Entity): ObjectRecord {
   return {
     object,
     geometrySignature: geoSignature,
-    componentSignature: JSON.stringify({ mesh: entity.components.mesh, material: entity.components.material, light: entity.components.light }),
+    componentSignature: JSON.stringify({ mesh: entity.components.mesh, material: entity.components.material, light: entity.components.light, geo3d: entity.components.geo3d }),
   };
 }
 

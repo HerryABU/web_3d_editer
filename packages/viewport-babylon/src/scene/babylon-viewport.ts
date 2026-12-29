@@ -54,7 +54,7 @@ export class BabylonViewport implements ViewportBackend {
       }
     }
     for (const entity of Object.values(scene.entities)) {
-      const signature = JSON.stringify({ mesh: entity.components.mesh, material: entity.components.material, light: entity.components.light });
+      const signature = JSON.stringify({ mesh: entity.components.mesh, material: entity.components.material, light: entity.components.light, geo3d: entity.components.geo3d });
       let record = this.objects.get(entity.id);
       if (!record || record.componentSignature !== signature) {
         if (record) {

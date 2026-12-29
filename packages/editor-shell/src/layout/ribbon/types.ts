@@ -41,6 +41,8 @@ export interface OfficeRibbonActions {
   onOpenDrawer: (drawer: OfficeDrawerId | null) => void;
   activeDrawer: OfficeDrawerId | null;
   onSpawnPrefab: (prefab: PrefabSpec) => void;
+  /** GeoGebra 式投放参数图形并打开独立 3D 编辑窗口 */
+  onDropGeo3d: (presetId: string, overrides: Record<string, number>) => void;
   onGizmo: (mode: 'translate' | 'rotate' | 'scale') => void;
   onProjection: (view: ViewportProjection) => void;
   onToggleWireframe: () => void;

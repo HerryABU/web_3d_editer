@@ -42,6 +42,7 @@ export const COMPONENT_CATALOG: ComponentDescriptor[] = [
   { type: 'camera', labelKey: 'component.camera' },
   { type: 'rigidbody', labelKey: 'component.rigidbody' },
   { type: 'behavior', labelKey: 'component.behavior' },
+  { type: 'geo3d', labelKey: 'component.geo3d' },
 ];
 
 export type GizmoMode = 'translate' | 'rotate' | 'scale';
