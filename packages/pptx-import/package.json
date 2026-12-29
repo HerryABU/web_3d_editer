@@ -9,6 +9,6 @@
   "dependencies": {
     "@web3d/project-model": "0.1.0",
     "@xmldom/xmldom": "0.8.15",
-    "unzipper": "0.12.5"
+    "fflate": "0.8.4"
   }
 }

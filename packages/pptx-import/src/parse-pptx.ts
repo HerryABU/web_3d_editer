@@ -1,5 +1,5 @@
-import { Open } from 'unzipper';
 import { attr, childrenByLocal, firstByLocal, parseXml, textOf } from './ooxml.ts';
+import { readZip } from './zip.ts';
 
 export interface PptxSlideXml {
   index: number;
@@ -12,7 +12,7 @@ export interface PptxDocument {
   slideWidthEmu: number;
   slideHeightEmu: number;
   slides: PptxSlideXml[];
-  media: Record<string, { mime: string; data: Buffer }>;
+  media: Record<string, { mime: string; data: Uint8Array }>;
   warnings: string[];
 }
 
@@ -48,31 +48,23 @@ function parseRels(xml: string, basePath: string): Record<string, string> {
 
 /** 解析 .pptx（OOXML ZIP）：提取幻灯片顺序、页面尺寸、关系表与媒体资源。 */
 export async function parsePptx(bytes: Uint8Array): Promise<PptxDocument> {
-  const buffer = Buffer.from(bytes);
-  if (buffer.length < 4 || buffer[0] !== 0x50 || buffer[1] !== 0x4b) {
-    throw new Error('不是有效的 .pptx 文件（缺少 ZIP 文件头）');
-  }
-  const archive = await Open.buffer(buffer);
-  const files = archive.files.filter((entry) => entry.type === 'File' && entry.path.length < 512).slice(0, MAX_ENTRIES);
-  const byPath = new Map<string, typeof files[number]>();
-  for (const entry of files) byPath.set(entry.path.replace(/\\/g, '/'), entry);
+  const archive = readZip(bytes, MAX_ENTRIES, MAX_FILE_BYTES);
+  const { files, byPath } = archive;
+  const decoder = new TextDecoder('utf-8');
 
-  const readText = async (path: string): Promise<string | null> => {
+  const readText = (path: string): string | null => {
     const entry = byPath.get(path);
-    if (!entry) return null;
-    const content = await entry.buffer();
-    if (content.length > MAX_FILE_BYTES) throw new Error(`PPTX 条目过大: ${path}`);
-    return content.toString('utf8');
+    return entry ? decoder.decode(entry.data) : null;
   };
 
   const warnings: string[] = [];
-  const presentationXml = await readText('ppt/presentation.xml');
+  const presentationXml = readText('ppt/presentation.xml');
   if (!presentationXml) throw new Error('PPTX 缺少 ppt/presentation.xml');
   const presentation = parseXml(presentationXml);
   const sldSz = firstByLocal(presentation.documentElement, 'sldSz');
   const slideWidthEmu = Number(attr(sldSz, 'cx')) || 12192000;
   const slideHeightEmu = Number(attr(sldSz, 'cy')) || 6858000;
-  const presRels = parseRels((await readText('ppt/_rels/presentation.xml.rels')) || '', 'ppt/presentation.xml');
+  const presRels = parseRels(readText('ppt/_rels/presentation.xml.rels') || '', 'ppt/presentation.xml');
 
   const slideIds = childrenByLocal(firstByLocal(presentation.documentElement, 'sldIdLst'), 'sldId');
   const slidePaths: string[] = [];
@@ -93,10 +85,10 @@ export async function parsePptx(bytes: Uint8Array): Promise<PptxDocument> {
   const slides: PptxSlideXml[] = [];
   for (let index = 0; index < slidePaths.length; index += 1) {
     const path = slidePaths[index];
-    const xml = await readText(path);
+    const xml = readText(path);
     if (!xml) continue;
     const relsPath = `${path.split('/').slice(0, -1).join('/')}/_rels/${path.split('/').pop()}.rels`;
-    const rels = parseRels((await readText(relsPath)) || '', path);
+    const rels = parseRels(readText(relsPath) || '', path);
     slides.push({ index, path, xml, rels });
   }
 
@@ -106,9 +98,8 @@ export async function parsePptx(bytes: Uint8Array): Promise<PptxDocument> {
     const ext = entry.path.split('.').pop()?.toLowerCase() || '';
     const mime = MIME[ext];
     if (!mime) continue;
-    const data = await entry.buffer();
-    if (data.length > MAX_FILE_BYTES) { warnings.push(`媒体文件过大已跳过: ${entry.path}`); continue; }
-    media[entry.path] = { mime, data };
+    if (entry.data.length > MAX_FILE_BYTES) { warnings.push(`媒体文件过大已跳过: ${entry.path}`); continue; }
+    media[entry.path] = { mime, data: entry.data };
   }
   return { slideWidthEmu, slideHeightEmu, slides, media, warnings };
 }

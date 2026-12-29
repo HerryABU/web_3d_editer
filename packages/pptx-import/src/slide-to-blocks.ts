@@ -2,6 +2,7 @@ import {
   createBlock, defaultBlockFrame, SLIDE_HEIGHT, SLIDE_WIDTH,
   type BlockFrame, type PageDocument, type TextBlock, type WidgetBlock,
 } from '@web3d/project-model';
+import { bytesToBase64 } from './base64.ts';
 import { attr, descendantsByLocal, firstByLocal, localName, parseXml } from './ooxml.ts';
 import { extractParagraphs, type PptxDocument, type PptxSlideXml } from './parse-pptx.ts';
 
@@ -94,7 +95,7 @@ export function convertSlideToBlocks(slide: PptxSlideXml, doc: PptxDocument): Te
       const media = mediaPath ? doc.media[mediaPath] : undefined;
       if (!media) continue;
       const widget = createBlock('image', `b_ppt_${slide.index}_${z}`) as WidgetBlock;
-      widget.src = `data:${media.mime};base64,${media.data.toString('base64')}`;
+      widget.src = `data:${media.mime};base64,${bytesToBase64(media.data)}`;
       widget.label = shape.lines.join(' ') || `图片 ${z}`;
       blocks.push({ ...widget, frame });
       continue;

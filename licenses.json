@@ -149,6 +149,14 @@
       "from": "package.json"
     },
     {
+      "name": "fflate",
+      "version": "0.8.4",
+      "license": "MIT",
+      "path": "node_modules\\fflate",
+      "declaredVersion": "0.8.4",
+      "from": "packages\\pptx-import\\package.json"
+    },
+    {
       "name": "katex",
       "version": "0.19.2",
       "license": "MIT",
@@ -227,14 +235,6 @@
       "path": "node_modules\\typescript",
       "declaredVersion": "5.9.3",
       "from": "package.json"
-    },
-    {
-      "name": "unzipper",
-      "version": "0.12.5",
-      "license": "MIT",
-      "path": "node_modules\\unzipper",
-      "declaredVersion": "0.12.5",
-      "from": "packages\\pptx-import\\package.json"
     },
     {
       "name": "vite",
