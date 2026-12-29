@@ -53,6 +53,12 @@ export function sym(name: string): Expr {
   return { kind: 'sym', name };
 }
 
+/** 把有限十进制数值无损转为精确有理数 AST（避免 BigInt(8.314) 抛错）。 */
+export function numFromNumber(value: number): Expr {
+  if (!Number.isFinite(value)) throw new Error(`无法将 ${value} 转为精确有理数`);
+  return parseExpr(String(value));
+}
+
 export function unary(op: '-' | '+', arg: Expr): Expr {
   if (op === '+') return arg;
   if (arg.kind === 'num') return num(-BigInt(arg.value.n), BigInt(arg.value.d));
@@ -75,13 +81,17 @@ export function sub(left: Expr, right: Expr): Expr {
   return add(left, unary('-', right));
 }
 
+function isOne(expr: Expr): boolean {
+  return expr.kind === 'num' && expr.value.n === expr.value.d;
+}
+
 export function mul(left: Expr, right: Expr): Expr {
   if (left.kind === 'num' && right.kind === 'num') {
     return num(BigInt(left.value.n) * BigInt(right.value.n), BigInt(left.value.d) * BigInt(right.value.d));
   }
   if ((left.kind === 'num' && left.value.n === '0') || (right.kind === 'num' && right.value.n === '0')) return num(0);
-  if (left.kind === 'num' && left.value.n === '1') return right;
-  if (right.kind === 'num' && right.value.n === '1') return left;
+  if (left.kind === 'num' && isOne(left)) return right;
+  if (right.kind === 'num' && isOne(right)) return left;
   return { kind: 'binary', op: '*', left, right };
 }
 
@@ -92,7 +102,7 @@ export function div(left: Expr, right: Expr): Expr {
     return num(BigInt(left.value.n) * BigInt(right.value.d), BigInt(left.value.d) * rn);
   }
   if (left.kind === 'num' && left.value.n === '0') return num(0);
-  if (right.kind === 'num' && right.value.n === '1') return left;
+  if (right.kind === 'num' && isOne(right)) return left;
   return { kind: 'binary', op: '/', left, right };
 }
 
@@ -317,6 +327,8 @@ export function derivative(expr: Expr, variable: string): Expr {
       if (expr.op === '-') return sub(dl, dr);
       if (expr.op === '*') return add(mul(dl, right), mul(left, dr));
       if (expr.op === '/') return div(sub(mul(dl, right), mul(left, dr)), pow(right, num(2)));
+      // 常数指数幂法则：d(u^k) = k * u^(k-1)，避免引入 u'/u 造成的除零与冗余
+      if (right.kind === 'num') return mul(num(BigInt(right.value.n), BigInt(right.value.d)), pow(left, sub(right, num(1))));
       // 通用幂法则：d(u^v) = u^v * (v' ln u + v u'/u)
       return mul(pow(left, right), add(mul(dr, call('ln', [left])), div(mul(right, dl), left)));
     }

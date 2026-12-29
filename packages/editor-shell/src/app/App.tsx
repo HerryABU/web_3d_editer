@@ -36,6 +36,7 @@ import { downloadBytes, downloadFile } from './download.ts';
 import { isGgbBytes, isGgbFileName, loadGgbProject, planGgbExport } from './ggb-io.ts';
 import { isPptxBytes, isPptxName, loadPptxProject } from './pptx-import.ts';
 import { dropGeo3dShape, updateGeo3dShape } from './geo3d-drop.ts';
+import { runSymbolicCommand } from './symbolic-solver.ts';
 import {
   HTML_TIER_LABELS, buildHtmlExportArchive, planHtmlExportLive, planPdfExport, pptTransitionLabel, presetLabel,
   type HtmlExportChoice,
@@ -189,6 +190,11 @@ export function App() {
   };
 
   const handleMotionCommand = (input: string): { ok: boolean; message: string } => {
+    const symbolic = runSymbolicCommand(input);
+    if (symbolic) {
+      dispatch({ type: 'log', entry: { level: symbolic.ok ? 'info' : 'error', text: symbolic.message } });
+      return symbolic;
+    }
     const outcome = runMotionCommand(scene, input, state.selectedEntityId);
     if (!outcome.ok) return { ok: false, message: outcome.error };
     commit(outcome.scene, `动作命令：${outcome.label}`);

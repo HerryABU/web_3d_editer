@@ -1,5 +1,5 @@
 import type { ProjectDocument } from '@web3d/project-model';
-import { FORMULA_PRESETS } from '../../../app/formula-presets.ts';
+import { FORMULA_PRESETS, SYMBOL_FORMULA_PRESETS } from '../../../app/formula-presets.ts';
 import { collectProjectVariables, projectScope } from '../../../app/project-variables.ts';
 import type { RibbonAddBlock } from './types.ts';
 
@@ -27,6 +27,23 @@ export function FormulaRibbon(props: FormulaRibbonProps) {
               onClick={() => props.onAddBlock('formula', { source: preset.source, caption: preset.label })}
             >
               <span className="ribbon-command-icon">∑</span>
+              <span>{preset.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="ribbon-group">
+        <span className="ribbon-group-title">精确符号公式库（数学 · 物理 · 化学，{SYMBOL_FORMULA_PRESETS.length}）</span>
+        <div className="ribbon-command-grid">
+          {SYMBOL_FORMULA_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              className="ribbon-command"
+              data-symbol-formula={preset.id}
+              title={`${preset.hint}\n精确表达式：${preset.symbolic}`}
+              onClick={() => props.onAddBlock('formula', { source: preset.source, caption: preset.label })}
+            >
+              <span className="ribbon-command-icon">ƒ</span>
               <span>{preset.label}</span>
             </button>
           ))}
