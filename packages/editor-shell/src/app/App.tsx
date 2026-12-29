@@ -34,6 +34,7 @@ import { currentDesktopBridge } from './desktop-bridge.ts';
 import { SceneEditorWindow } from './SceneEditorWindow.tsx';
 import { downloadBytes, downloadFile } from './download.ts';
 import { isGgbBytes, isGgbFileName, loadGgbProject, planGgbExport } from './ggb-io.ts';
+import { isPptxBytes, isPptxName, loadPptxProject } from './pptx-import.ts';
 import {
   HTML_TIER_LABELS, buildHtmlExportArchive, planHtmlExportLive, planPdfExport, pptTransitionLabel, presetLabel,
   type HtmlExportChoice,
@@ -245,7 +246,7 @@ export function App() {
   const handleLoad = () => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.json,.ggb,.html,.htm,application/json,application/zip,text/html';
+    input.accept = '.json,.ggb,.pptx,.html,.htm,application/json,application/zip,text/html';
     input.setAttribute('data-load-input', 'true');
     input.onchange = async () => {
       const file = input.files?.[0];
@@ -257,6 +258,13 @@ export function App() {
           dispatch({ type: 'load-project', project: outcome.project });
           log(outcome.message);
           for (const warning of outcome.warnings) log(`GGB 导入提示：${warning}`);
+          return;
+        }
+        if (isPptxName(file.name) || isPptxBytes(bytes)) {
+          const outcome = await loadPptxProject(bytes, file.name, { engine: scene.engine, framework: project.framework });
+          dispatch({ type: 'load-project', project: outcome.project });
+          log(outcome.message);
+          for (const warning of outcome.warnings) log(`PPTX 导入提示：${warning}`);
           return;
         }
         if (/\.html?$/i.test(file.name)) {

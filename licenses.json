@@ -101,6 +101,14 @@
       "from": "package.json"
     },
     {
+      "name": "@xmldom/xmldom",
+      "version": "0.8.15",
+      "license": "MIT",
+      "path": "node_modules\\@xmldom\\xmldom",
+      "declaredVersion": "0.8.15",
+      "from": "packages\\pptx-import\\package.json"
+    },
+    {
       "name": "acorn",
       "version": "8.19.2",
       "license": "MIT",
@@ -219,6 +227,14 @@
       "path": "node_modules\\typescript",
       "declaredVersion": "5.9.3",
       "from": "package.json"
+    },
+    {
+      "name": "unzipper",
+      "version": "0.12.5",
+      "license": "MIT",
+      "path": "node_modules\\unzipper",
+      "declaredVersion": "0.12.5",
+      "from": "packages\\pptx-import\\package.json"
     },
     {
       "name": "vite",
