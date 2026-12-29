@@ -394,6 +394,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .ribbon-group-title { color: var(--muted); font-size: 10px; letter-spacing: 0.04em; white-space: nowrap; align-self: center; text-align: center; padding-top: 2px; }
 .ribbon-group-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .ribbon-command-grid { display: flex; flex-wrap: wrap; gap: 5px; }
+.ribbon-command-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
 .ribbon-command { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--ribbon-command-bg); color: var(--text); font-size: 11px; cursor: pointer; white-space: nowrap; }
 .ribbon-command:hover { border-color: var(--accent); background: var(--ribbon-command-hover-bg); }
 .ribbon-command.accent { border-color: var(--ribbon-accent-border); background: var(--ribbon-accent-bg); color: var(--ribbon-accent-text); }

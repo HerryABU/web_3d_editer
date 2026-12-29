@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { FORMULA_PRESETS, SYMBOL_FORMULA_PRESETS } from '../../src/app/formula-presets.ts';
 import { runSymbolicCommand } from '../../src/app/symbolic-solver.ts';
 
@@ -11,6 +13,11 @@ test('公式模板内置数学/物理/化学精确符号公式', () => {
   assert.ok(ids.has('chem-nernst'));
   assert.ok(ids.has('math-quadratic-root'));
   assert.ok(SYMBOL_FORMULA_PRESETS.every((item) => typeof item.source === 'string' && Boolean(item.symbolic)));
+
+  // 精确符号公式库必须挂在当前 Office Ribbon 的「公式」选项卡上，而非仅存在于旧组件
+  const tabSource = readFileSync(resolve(import.meta.dirname, '../../src/layout/ribbon/tabs/FormulaTab.tsx'), 'utf8');
+  assert.ok(tabSource.includes('SYMBOL_FORMULA_PRESETS'));
+  assert.ok(tabSource.includes('data-symbol-formula'));
 });
 
 test('控制台 /solve 支持公式库 ID 与任意等式精确求解', () => {
